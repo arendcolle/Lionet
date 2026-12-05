@@ -16,7 +16,12 @@ case "${1:-}" in
     for _ in $(seq 50); do curl -sf "http://127.0.0.1:$LIONET_PORT/" >/dev/null && { echo "Demo at http://127.0.0.1:$LIONET_PORT"; exit 0; }; sleep 0.2; done
     echo "The demo server did not start; see demo/server.log" >&2; exit 1 ;;
   record)
-    (cd demo && [ -d node_modules ] || npm ci --no-fund --no-audit) && node demo/record.mjs && node demo/encode.mjs ;;
+    APP_DEMO="${APP_DEMO:-$HOME/.claude/skills/app-demo}"
+    if [ ! -f "$APP_DEMO/scripts/record.mjs" ]; then echo "record needs the app-demo skill; set APP_DEMO" >&2; exit 1; fi
+    node "$APP_DEMO/scripts/check-script.mjs" demo/script.md
+    node "$APP_DEMO/scripts/record.mjs" demo/scenes.mjs --url "http://127.0.0.1:$LIONET_PORT" --out demo/take
+    node "$APP_DEMO/scripts/encode.mjs" demo/take -o demo/out/lionet-demo.mp4 --accent "#1f4d3a"
+    node "$APP_DEMO/scripts/inspect.mjs" demo/take demo/out/lionet-demo.mp4 --script demo/script.md ;;
   down)
     [ -f "$PID" ] && pkill -P "$(cat "$PID")" 2>/dev/null; [ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; rm -f "$PID"
     for _ in $(seq 50); do lsof -iTCP:$LIONET_PORT -sTCP:LISTEN >/dev/null 2>&1 || { echo "Stopped"; exit 0; }; sleep 0.2; done
