@@ -4,19 +4,7 @@ A script records a one-minute walkthrough of Lionet: ask a question, watch the r
 
 ## The storyboard
 
-The video walks the main flow in about 60 seconds:
-
-1. Home: recent searches, the network list and the map (3s)
-2. The question is typed and Search is clicked (5s)
-3. The progress screen while people come in, sped up (4s)
-4. A slow scroll through the results, "In your network" first, then "New" (8s)
-5. Open a new person and show "Why for this search", their facts and a source link (10s)
-6. Click Add, and the page says "Added to your network" (3s)
-7. Click "Network" in the top bar, and the new person is at the top of the list (3s)
-8. Click the East Coast cluster twice, and the map zooms in each time; scroll in on Boston, hover the new person's dot to show their name, then click it, and their card opens next to it (10s)
-9. Fly to Flanders and click the Leuven dot, and its card opens (6s)
-10. Zoom out to the whole network and scroll through the list (8s)
-11. End on the full map (2s)
+The shots, their lengths and what each proves are in `demo/script.md`. `demo/run.sh record` needs the app-demo skill installed on this Mac (`~/.claude/skills/app-demo`, or set `APP_DEMO`).
 
 The map clicks use the app's own behaviour from the map-hover change: a cluster zooms in, a dot opens its card without moving the list. The fly-over to Flanders stays a scripted move, since no click goes from Boston to Belgium.
 
@@ -46,15 +34,17 @@ The cast has 24 people in the network across US and Belgian cities, and 12 searc
 
 ## Recording and editing
 
-`demo/record.mjs` reads the question from `cast.json` and drives Chromium through Playwright 1.63.0. That is the version whose Chromium (build 1243) is already in `~/Library/Caches/ms-playwright`, so nothing new downloads. It captures frames through Chrome DevTools at 2× pixel density and logs every click and pointer move with its time.
+`demo/scenes.mjs` reads the question from `cast.json` and plays the shots of `demo/script.md`. The app-demo skill's `record.mjs` runs it in Chromium through Playwright 1.63.0 (Chromium build 1243, already in `~/Library/Caches/ms-playwright`). It captures frames through Chrome DevTools at 2× pixel density and logs every click and pointer move with its time.
 
-`demo/encode.mjs` turns the frames into `demo/out/lionet-demo.mp4`:
+The skill's `encode.mjs` turns the frames into `demo/out/lionet-demo.mp4`:
 
 - It draws the pointer and a ripple on each click from the logged moves, using `sharp`.
 - It shortens the waits the scene script marked, for example the search to about a second and typing to 2× speed.
 - It writes the MP4 with the Homebrew ffmpeg.
 
-`demo/run.sh` has three commands: `up` (run the demo test, seed and start the server), `record` (record and encode) and `down`.
+The skill's `inspect.mjs` then checks every shot of `demo/script.md` is in the take and writes a contact sheet.
+
+`demo/run.sh` has three commands: `up` (run the demo test, seed and start the server), `record` (check the script, record, encode and inspect) and `down`.
 
 ## Motion
 
@@ -76,8 +66,9 @@ The first take moved everything at one speed in straight lines, and its frames w
 | Swapping the lanes, the model and the internet for the demo | `demo/serve.py` |
 | Checking the fake search still runs on the current pipeline | `tests/test_demo.py` |
 | Starting, recording and stopping in order | `demo/run.sh` |
-| What happens on screen, and when | `demo/record.mjs` |
-| The pointer, the retiming and the MP4 | `demo/encode.mjs` |
+| The shots, their order and lengths | `demo/script.md` |
+| What happens on screen, and when | `demo/scenes.mjs` |
+| Recording, the pointer, the retiming and the MP4 | the app-demo skill |
 
 ## Inputs to handle
 
@@ -89,7 +80,7 @@ The first take moved everything at one speed in straight lines, and its frames w
 
 ## How to tell it is done
 
-`tests/test_demo.py` passes. The recorded MP4 plays all ten shots with a visible pointer, and I open it and watch it to the last frame.
+`tests/test_demo.py` passes. The recorded MP4 plays all nine shots with a visible pointer, and I open it and watch it to the last frame.
 
 ## Not doing
 

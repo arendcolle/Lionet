@@ -1,7 +1,5 @@
-node_modules/
-var/
+take/
 out/
-frames/
-take.json
 server.log
 .server.pid
+var/
