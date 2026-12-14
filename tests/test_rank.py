@@ -272,12 +272,21 @@ class OrderTest(unittest.TestCase):
         self.assertEqual(groups.count(0), 3)
 
     def test_without_a_topic_chip_a_tie_alone_is_group_0(self):
-        """A question of only an institution, or of generic words, puts everyone with a tie in group 0."""
-        for chips in (Chips(institutions=[Chip(text="MIT", origin="edited")]), Chips(topics=[Chip(text="research", origin="edited")])):
+        """A question of only an institution puts everyone with a tie and a match at it in group 0, one of generic
+        words everyone with a tie."""
+        mit = Chips(institutions=[Chip(text="MIT", origin="edited")])
+        for chips, at in ((mit, True), (Chips(topics=[Chip(text="research", origin="edited")]), False)):
             with self.subTest(chips=chips):
-                out = ranked({"tie": (2, found(words=())), "none": (1, found(words=(), kinds=(), only_openalex=False))},
-                             Question(chips=chips))
+                out = ranked({"tie": (2, found(words=(), institution=at)),
+                              "none": (1, found(words=(), kinds=(), only_openalex=False))}, Question(chips=chips))
                 self.assertEqual([(c.person_id, c.group) for c in out], [("tie", 0), ("none", 1)])
+
+    def test_under_an_institution_chip_a_tie_without_a_match_at_it_is_no_confirmed_match(self):
+        """A tied person with a topic word but no claim at the institution stands in tier 5, under the match in tier 1."""
+        ask = Question(chips=Chips(topics=[Chip(text="wind power", origin="edited")],
+                                   institutions=[Chip(text="MIT", origin="edited")], version=2))
+        out = ranked({"elsewhere": (1, found(job="known")), "at": (2, found(job="known", institution=True))}, ask)
+        self.assertEqual([(c.person_id, c.tier) for c in out], [("at", 1), ("elsewhere", 5)])
 
     def test_topic_place_and_seed_list_parts_carry_their_claims_and_details(self):
         """topic ranks by words found and names them, place ranks the inside by distance, seed_list is 1 / 61."""

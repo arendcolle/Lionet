@@ -113,6 +113,24 @@ class TopicTest(unittest.TestCase):
         self.assertFalse(of([claim("c1", value="Belgian research")], question("Belgian research")).topic.match)
 
 
+class InstitutionTest(unittest.TestCase):
+    def test_a_job_matches_while_it_may_hold_and_study_matches_at_any_time(self):
+        """On 2026-11-12 a job dated 2024 or later, undated, open-ended or dated by the read day matches; one of 2023,
+        a past job and an event the institution hosted do not; a degree of 1999 does."""
+        ask = question(institutions=["MIT"])
+        cases = {"recent": (job("c", MIT, "2024"), True), "old": (job("c", MIT, "2023"), False),
+                 "undated": (job("c", MIT, None), True),
+                 "open": (job("c", MIT, "2015").model_copy(update={"valid_from": "2015"}), True),
+                 "years": (job("c", MIT, None, relation="affiliated_with").model_copy(update={"years": [2012, 2014]}), False),
+                 "read day": (job("c", MIT, "2015").model_copy(update={"date_method": "read_date"}), True),
+                 "past job": (job("c", MIT, "2025", relation="worked_at"), False),
+                 "hosted": (job("c", MIT, "2025", relation="hosted_by"), False),
+                 "degree": (job("c", MIT, "1999", relation="studied_at"), True)}
+        for name, (fact, matches) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(of([fact], ask).institution.match, matches)
+
+
 class BelgianTest(unittest.TestCase):
     def test_each_kind_of_tie_names_its_claims_and_the_years_count_as_the_ranker_counts_them(self):
         """Seed list, Belgian degree, Belgian organization, Belgian text and Belgian place each name their claims."""
