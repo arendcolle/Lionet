@@ -103,6 +103,7 @@ def page(title: str, *body: object, refresh: int | None = None, extra_head: obje
         h.title(title),
         h.noscript(h.meta(http_equiv="refresh", content=str(refresh))) if refresh else None,
         extra_head,
+        h.script(src="/static/fresh.js", defer=True),
         h.link(rel="stylesheet", href="/static/tokens.css"),
         h.link(rel="stylesheet", href="/static/lionet.css"),
     )
