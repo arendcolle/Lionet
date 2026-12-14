@@ -81,7 +81,8 @@ class WayBackTest(unittest.TestCase):
         self.assertIn(f'href="/people/{people[0]}?search=s1&card={people[0]}&from=card"', first)
 
     def test_the_walk_line_covers_the_whole_list_and_passes_skipped_people(self):
-        """First, middle and last of three show their line; a skipped person is passed over and left out of the count."""
+        """First, middle and last of three show their line; a skipped person is passed over and left out of the count,
+        while their own page keeps its place between the same neighbours."""
         people = self.named(3)
         self.search(people)
         lines = [self.walk_line(self.get(f"/people/{p}", search="s1", card=p)) for p in people]
@@ -98,7 +99,10 @@ class WayBackTest(unittest.TestCase):
         self.assertIn(f'/people/{people[0]}?', lines[1])
         skipped = self.get(f"/people/{people[1]}", search="s1", card=people[1])
         self.assertEqual(len(self.back(skipped)), 1)
-        self.assertNotIn("lionet-walk", skipped)
+        line = self.walk_line(skipped)
+        self.assertTrue(line.startswith("<span>2 of 3</span>"), line)
+        self.assertIn(f'/people/{people[0]}?', line)
+        self.assertIn(f'/people/{people[2]}?', line)
 
     def test_a_list_of_one_has_neither_link_and_the_first_person_does_not_start_with_a_dot(self):
         one = self.named(1)[0]
@@ -123,7 +127,7 @@ class WayBackTest(unittest.TestCase):
             self.assertEqual(before, order[n - 2] if n > 1 else None)
             self.assertEqual(after, order[n] if n < len(order) else None)
         self.assertIsNone(walk(self.store, search, "no-such-card"))
-        self.assertIsNone(walk(self.store, search, people[5]))
+        self.assertEqual(walk(self.store, search, people[5])[2:], (order[4], order[5]))
         key = order[3][1]
         self.assertIn("<span>4 of 24</span>", self.get(f"/people/{key}", search="s1", card=key))
         twentieth = order[19][1]
