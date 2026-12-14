@@ -41,7 +41,7 @@ class ExporterTest(unittest.TestCase):
         response = self.client.get("/people/export.csv", params=params)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers["content-type"], "text/csv; charset=utf-8")
-        return response.text, list(csv.DictReader(io.StringIO(response.text.removeprefix("﻿"))))
+        return response.text, list(csv.DictReader(io.StringIO(response.text.removeprefix("﻿")), delimiter=";"))
 
     def network_size(self) -> int:
         return sum(len(ids) for ids in self.store.network_by_group_key().values())
@@ -57,8 +57,8 @@ class ExporterTest(unittest.TestCase):
         """Columns are the import columns, then the Belgian organizations, added and profile; cells come from the person."""
         self.imported()
         text, rows = self.export()
-        self.assertTrue(text.startswith("﻿name,email,phone,organization,role,city,state,country,linkedin_url,orcid,"
-                                        "belgian_organizations,added,profile\r\n"))
+        self.assertTrue(text.startswith("﻿name;email;phone;organization;role;city;state;country;linkedin_url;orcid;"
+                                        "belgian_organizations;added;profile\r\n"))
         self.assertEqual(list(rows[0])[:len(IMPORT_COLUMNS)], list(IMPORT_COLUMNS))
         ann = next(r for r in rows if r["name"] == "Ann Example")
         person_id = ann["profile"].rsplit("/", 1)[-1]
@@ -120,10 +120,10 @@ class ExporterTest(unittest.TestCase):
         self.imported()
         text, _ = self.export()
         lines = text.split("\n")
-        cells = next(csv.reader([lines[1]]))
+        cells = next(csv.reader([lines[1]], delimiter=";"))
         cells[1] = "made.up@example.org"
         out = io.StringIO()
-        csv.writer(out, lineterminator="\n").writerow(cells)
+        csv.writer(out, delimiter=";", lineterminator="\n").writerow(cells)
         before = self.tally()
         import_id = self.imported("\n".join([lines[0], out.getvalue().rstrip("\n"), *lines[2:]]), "lionet-network.csv")
         self.assertEqual(importer.get(self.store, import_id).counts["update"], 3)

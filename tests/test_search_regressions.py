@@ -155,7 +155,7 @@ class SearchJourney(unittest.TestCase):
                 self.assertNotIn(value, profile.text)
         export = self.client.get("/people/export.csv")
         self.assertEqual(export.status_code, 200)
-        records = csv.DictReader(io.StringIO(export.text.removeprefix("\ufeff")))
+        records = csv.DictReader(io.StringIO(export.text.removeprefix("\ufeff")), delimiter=";")
         self.assertCountEqual([(r["email"], r["phone"]) for r in records], expected)
 
     def test_same_display_name_does_not_transfer_an_unrelated_profiles_claims(self):

@@ -9,6 +9,8 @@ from lionet.store import Store
 
 COLUMNS = (*IMPORT_COLUMNS, "belgian_organizations", "added", PROFILE_COLUMN)
 FORMULA_STARTS = ("=", "+", "-", "@")
+# Excel on a Belgian or Dutch locale splits on semicolons; the importer reads both.
+DELIMITER = ";"
 
 
 def place_parts(place: str | None) -> dict[str, str]:
@@ -45,7 +47,7 @@ def orgs_cell(found: list[tuple[str, list[int]]]) -> str:
 def csv_text(store: Store, people: list[PersonView], base_url: str = "") -> str:
     """One row per person under COLUMNS, with a byte-order mark; base_url goes before each Person page path."""
     out = io.StringIO()
-    writer = csv.writer(out, lineterminator="\r\n")
+    writer = csv.writer(out, delimiter=DELIMITER, lineterminator="\r\n")
     writer.writerow(COLUMNS)
     claims: dict[str, list[Claim]] = {}
     for claim in store.claims_of([v.person_id for v in people]):
