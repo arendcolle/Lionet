@@ -337,13 +337,15 @@ class WebTest(unittest.TestCase):
         """Static files carry Cache-Control: no-cache, pages no-store.
 
         A deploy changes a file under the same URL, so a browser or proxy must check its ETag before reusing a copy.
-        A page shows the network as it is now, so Back loads it again instead of showing a stored copy.
+        A page shows the network as it is now, so Back loads it again instead of showing a stored copy, and a page
+        the browser restores from its back/forward cache reloads itself.
         """
         client = self.client()
         for path in ("/static/map.js", "/static/lionet.css"):
             with self.subTest(path=path):
                 self.assertEqual(client.get(path).headers.get("cache-control"), "no-cache")
         self.assertEqual(client.get("/").headers.get("cache-control"), "no-store")
+        self.assertIn('<script src="/static/fresh.js" defer></script>', client.get("/").text)
 
     def test_foreign_host_is_refused(self):
         client = self.client()

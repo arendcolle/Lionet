@@ -108,7 +108,7 @@ class GeoTest(unittest.TestCase):
                         llm_mode="replay", settings_json="{}", boot_id="b")
         self.store.create_search(search)
         html = self.client.get("/searches/s2/map").text
-        self.assertEqual(html.count("<script"), 2)
+        self.assertEqual(html.count("<script"), 3)
         self.assertIn("&lt;script&gt;alert(1)", html)
         for needle in ('src="/static/maplibre-gl.js"', 'src="/static/map.js"', 'href="/static/maplibre-gl.css"',
                        'data-geo="/api/searches/s2/geo"'):
