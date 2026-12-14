@@ -20,10 +20,11 @@ The cost and scoring checks run independently with Node 24 or newer.
 node --test tests/preview/score.test.mjs
 ```
 
-The other Node tests require the separate preview source and its installed dependencies. Set LIONET_PREVIEW_DIR to its root, which defaults to crate/ in the current working directory.
+Install the React app dependencies in crate/ first. Set LIONET_PREVIEW_DIR only when testing a different checkout.
 
 ```sh
-node --test tests/preview/*.test.mjs
+npm ci --prefix crate
+node --test crate/tests/*.test.mjs tests/preview/*.test.mjs
 ```
 
 The regression suite covers history, filtering, rank retention, coauthor checks, source attribution, interrupted streams, and profile refreshes. The verification suite enforces identity, exact contact values, and usable citation URLs. Each failed assertion identifies the rejected or incorrectly accepted field.
