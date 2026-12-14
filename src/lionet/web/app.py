@@ -112,6 +112,9 @@ def create_app(settings: Settings, llm: StructuredLLM | None, http: HttpClient |
         if request.url.path.startswith("/static/"):
             # A deploy changes files under the same URL, so the browser and Cloudflare check the ETag before reuse.
             response.headers["Cache-Control"] = "no-cache"
+        else:
+            # Back would show the browser's copy from before an add or a skip, so a page is fetched again each time.
+            response.headers["Cache-Control"] = "no-store"
         log_request(request, response, (time.perf_counter() - started) * 1000)
         return response
 
