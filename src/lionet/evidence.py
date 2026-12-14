@@ -28,6 +28,9 @@ GAP_YEARS = 10
 OPENALEX_RECENT = 2
 EMERITUS = re.compile(r"\bemerit(us|a|i|e)\b")
 EMPLOYER = ("works_at", "affiliated_with")
+# A job or hosted fellowship at an asked-for institution counts while it may hold: undated, open-ended or this recent.
+CURRENT_YEARS = 2
+HELD_AT = ("works_at", "affiliated_with", "hosted_by")
 OPENALEX_SCHEMES = frozenset({"openalex", "orcid"})
 DATE = re.compile(r"[0-9]{4}(-[0-9]{2}){0,2}")
 # Words of a claim that place it in Belgium, folded like name_key.
@@ -74,6 +77,7 @@ class Topic:
 class Institution:
     match: bool = False
     claim_ids: tuple[str, ...] = ()
+    required: bool = False
 
 
 @dataclass(frozen=True)
@@ -272,11 +276,25 @@ def job(claims: list[Claim], card: dict[str, frozenset[str]], today: date) -> Jo
     return "known" if has_role and has_employer else "employer" if has_employer else "none"
 
 
-def institution(claims: list[Claim], question: Question) -> Institution:
-    """The claims at the organization of an institution chip."""
+def current(claim: Claim, today: date) -> bool:
+    """Whether a job or fellowship claim may hold today: undated, open-ended, or with a year in the last CURRENT_YEARS years.
+    A claim dated by the day Lionet read its page counts as undated."""
+    if claim.valid_from and not claim.valid_to:
+        return True
+    stamps = [claim.valid_to, claim.claim_date if claim.date_method != "read_date" else None]
+    found = [*claim.years, *(int(s[:4]) for s in stamps if s and DATE.fullmatch(s))]
+    return not found or max(found) >= today.year - CURRENT_YEARS
+
+
+def institution(claims: list[Claim], question: Question, today: date) -> Institution:
+    """The claims that place the person at the organization of an institution chip: a job or hosted fellowship that
+    may hold today, or a tie of any year such as study. A past job does not. required: a "must" chip names a known
+    organization, so a person without a match there is no full match."""
     wanted = {orgs.org_id(chip.text) or chip.ref for chip in question.chips.institutions} - {None}
-    ids = tuple(c.id for c in claims if c.org_id in wanted)
-    return Institution(match=bool(ids), claim_ids=ids)
+    ids = tuple(c.id for c in claims if c.org_id in wanted and c.relation != "worked_at"
+                and (c.relation not in HELD_AT or current(c, today)))
+    required = any(c.need == "must" and (orgs.org_id(c.text) or c.ref) for c in question.chips.institutions)
+    return Institution(match=bool(ids), claim_ids=ids, required=required)
 
 
 def tie(card: dict[str, frozenset[str]], claims: list[Claim], facts: dict[str, Org], found: list[Place]) -> Tie:
@@ -395,7 +413,7 @@ def of(card: dict[str, frozenset[str]], claims: list[Claim], facts: dict[str, Or
     alive = [c for c in own if c.kind != "death"]
     found = places(alive, facts, today, names)
     return Evidence(
-        topic=topic(alive, question.chips.topics, card), institution=institution(alive, question),
+        topic=topic(alive, question.chips.topics, card), institution=institution(alive, question, today),
         belgian=tie(card, alive, facts, found), role=role(alive, card, question),
         place=where(found, question, {c.id: c for c in alive}),
         sources=len({c.source_id for c in alive}), only_openalex=only_openalex(card),
