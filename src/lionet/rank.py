@@ -201,8 +201,8 @@ def tier(found: "evidence.Evidence | None", question: Question | None, researche
     confirmed match: the researcher chose them for the question, which word matching cannot do. For anyone else
     a verdict of "no" takes the match away, and so does "partly" unless the person meets the asked role. Once
     the fit check ran (checked), a person it did not look at is no confirmed match either: a "yes" confirms a
-    person whose card shows a job, even without a topic word match. Under an institution chip, a person without a
-    match at it is no confirmed match.
+    person whose card shows a job, even without a topic word match. Under a required institution chip, a person
+    without a match at it is no confirmed match.
     """
     if found is None or found.role.fit == "fails":
         return 7
@@ -215,7 +215,7 @@ def tier(found: "evidence.Evidence | None", question: Question | None, researche
         match = False
     if current and verdict == "yes" and found.job != "none":
         match = True
-    if question is not None and question.chips.institutions and not found.institution.match:
+    if found.institution.required and not found.institution.match:
         match = researched = False
     if match or (current and researched):
         return (1 if fits else 2) if tied else (3 if fits else 4)

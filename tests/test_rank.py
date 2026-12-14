@@ -215,13 +215,14 @@ def found(*, words: tuple[str, ...] = ("wind",), match: bool = True, kinds: tupl
           years: int = 5, last: int | None = 2024, fit: str = "unknown", km: float | None = None,
           countries: tuple[str, ...] = (), institution: bool = False, only_openalex: bool = True,
           grade: str | None = None, role: str = "unknown", related: bool = False,
-          job: str = "none") -> evidence.Evidence:
+          job: str = "none", required: bool = False) -> evidence.Evidence:
     """Evidence as rank reads it, with every field a test may vary."""
     near = evidence.Place(42.4, -71.1, "Cambridge", "US", "employer", "c-place", 2024) if km is not None else None
     return evidence.Evidence(
         topic=evidence.Topic(match=match and bool(words), words=words, claim_ids=("c-topic",) if words else (),
                             related=related),
-        institution=evidence.Institution(match=institution, claim_ids=("c-inst",) if institution else ()),
+        institution=evidence.Institution(match=institution, claim_ids=("c-inst",) if institution else (),
+                                         required=required),
         belgian=evidence.Tie(kinds={k: (f"c-{k}",) for k in kinds}, years=years, last=last,
                            grade=grade or ("strong" if kinds else "none")),
         role=evidence.Role(fit=role),
@@ -277,7 +278,7 @@ class OrderTest(unittest.TestCase):
         mit = Chips(institutions=[Chip(text="MIT", origin="edited")])
         for chips, at in ((mit, True), (Chips(topics=[Chip(text="research", origin="edited")]), False)):
             with self.subTest(chips=chips):
-                out = ranked({"tie": (2, found(words=(), institution=at)),
+                out = ranked({"tie": (2, found(words=(), institution=at, required=at)),
                               "none": (1, found(words=(), kinds=(), only_openalex=False))}, Question(chips=chips))
                 self.assertEqual([(c.person_id, c.group) for c in out], [("tie", 0), ("none", 1)])
 
@@ -285,7 +286,8 @@ class OrderTest(unittest.TestCase):
         """A tied person with a topic word but no claim at the institution stands in tier 5, under the match in tier 1."""
         ask = Question(chips=Chips(topics=[Chip(text="wind power", origin="edited")],
                                    institutions=[Chip(text="MIT", origin="edited")], version=2))
-        out = ranked({"elsewhere": (1, found(job="known")), "at": (2, found(job="known", institution=True))}, ask)
+        out = ranked({"elsewhere": (1, found(job="known", required=True)),
+                      "at": (2, found(job="known", institution=True, required=True))}, ask)
         self.assertEqual([(c.person_id, c.tier) for c in out], [("at", 1), ("elsewhere", 5)])
 
     def test_topic_place_and_seed_list_parts_carry_their_claims_and_details(self):
