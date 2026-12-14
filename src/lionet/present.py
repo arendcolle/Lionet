@@ -1042,12 +1042,13 @@ def shown_for(position: int, shown: int) -> int:
 
 
 def walk(store: Store, search: Search, key: str) -> tuple[int, int, tuple[str, str] | None, tuple[str, str] | None] | None:
-    """The card's 1-based place among the people of its list who are not skipped, the size of that list and the
-    (person id, card key) before and after it; None when the key is not in a list.
+    """The card's 1-based place among the people of its list who are not skipped and the card itself, the size of
+    that list and the (person id, card key) before and after it; None when the key is not in a list.
 
-    The list is the open list, or the set-aside group the card stands in, in the order results() gives.
+    The list is the open list, or the set-aside group the card stands in, in the order results() gives. A skipped
+    card keeps its place on its own page, so that page still walks on.
     """
-    kept = [c for c in store.list_candidates(search.id, kept_only=True) if not is_skipped(store, c)]
+    kept = [c for c in store.list_candidates(search.id, kept_only=True) if c.person_id == key or not is_skipped(store, c)]
     lists = {c.person_id: group_key(c, search.chips) for c in kept}
     if key not in lists:
         return None
