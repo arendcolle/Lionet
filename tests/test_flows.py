@@ -420,7 +420,7 @@ class FlowTest(unittest.TestCase):
         response = self.client.get(href)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.headers["content-type"].startswith("text/csv"))
-        return list(csv.reader(io.StringIO(response.text.removeprefix("﻿"))))
+        return list(csv.reader(io.StringIO(response.text.removeprefix("﻿")), delimiter=";"))
 
     def walk_export(self) -> None:
         self.import_file("contacts.csv", CONTACTS)

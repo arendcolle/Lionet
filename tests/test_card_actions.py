@@ -222,7 +222,7 @@ class CardActionsTest(unittest.TestCase):
         response = self.client.get("/searches/s1/export.csv")
         self.assertEqual(response.status_code, 200)
         self.assertRegex(response.headers["content-disposition"], r'filename="lionet-search-\d{4}-\d{2}-\d{2}\.csv"')
-        rows = list(csv.DictReader(io.StringIO(response.text.lstrip("﻿"))))
+        rows = list(csv.DictReader(io.StringIO(response.text.lstrip("﻿")), delimiter=";"))
         self.assertEqual(sorted(r["name"] for r in rows), ["Ada Example", "Bob Example"])
 
     def test_the_export_leaves_out_a_person_cut_as_died(self):
@@ -233,7 +233,7 @@ class CardActionsTest(unittest.TestCase):
                 for c in self.store.list_candidates("s1")]
         self.store.save_candidates("s1", rows, [])
         text = self.client.get("/searches/s1/export.csv").text.lstrip("﻿")
-        self.assertEqual([r["name"] for r in csv.DictReader(io.StringIO(text))], ["Ada Example"])
+        self.assertEqual([r["name"] for r in csv.DictReader(io.StringIO(text), delimiter=";")], ["Ada Example"])
 
     def test_an_unknown_search_or_person_is_404(self):
         """The card routes and the export answer 404 for a search or a person that is not there, a cut person
