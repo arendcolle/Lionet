@@ -1,0 +1,7 @@
+.loading,.runner{background:url('/lion-running.svg') center/contain no-repeat}
+.loading{height:100dvh;background-size:88px auto}
+.runner{flex:none;width:36px;height:22px}
+@media(prefers-reduced-motion:reduce){
+ .loading,.runner{background-image:url('/lion.svg')}
+ .loading{background-size:54px auto}
+}
