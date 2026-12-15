@@ -372,22 +372,23 @@ class WebTest(unittest.TestCase):
         self.assertIn("matched needle", client.get(f"/debug/searches/{search_id}").text)
 
     def test_cross_site_post_is_refused(self):
-        """A POST from another origin or site creates no search; the browser's own form post (Origin null, same-origin) does."""
+        """A POST from another origin or site creates no search; the browser's own form post (Origin null, same-origin)
+        does, and so does a script's post behind a tunnel, where Origin is the public address and Host is not."""
         client = self.client(StubLLM())
         refused = ({"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"}, {"Origin": "http://evil.example"},
-                   {"Origin": "null"}, {"Origin": "null", "Sec-Fetch-Site": "cross-site"},
-                   {"Origin": "http://evil.example", "Sec-Fetch-Site": "same-origin"})
+                   {"Origin": "null"}, {"Origin": "null", "Sec-Fetch-Site": "cross-site"})
         for headers in refused:
             with self.subTest(headers=headers):
                 response = client.post("/searches", data={"question": "q"}, headers=headers, follow_redirects=False)
                 self.assertEqual(response.status_code, 403)
         self.assertEqual(self.store.list_searches(10), [])
         browser_form = {"Origin": "null", "Sec-Fetch-Site": "same-origin"}
-        for headers in ({"Origin": "http://127.0.0.1"}, browser_form, {}):
+        behind_tunnel = {"Origin": "https://lionet.example", "Sec-Fetch-Site": "same-origin"}
+        for headers in ({"Origin": "http://127.0.0.1"}, browser_form, behind_tunnel, {}):
             with self.subTest(allowed=headers):
                 response = client.post("/searches", data={"question": "q"}, headers=headers, follow_redirects=False)
                 self.assertEqual(response.status_code, 303)
-        self.assertEqual(len(self.store.list_searches(10)), 3)
+        self.assertEqual(len(self.store.list_searches(10)), 4)
 
     def test_bad_questions_are_refused_and_create_no_search(self):
         """An empty, blank or 1,001-character question gets a message; 1,000 characters is accepted."""

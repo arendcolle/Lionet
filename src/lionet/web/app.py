@@ -42,14 +42,14 @@ SECURITY_HEADERS = {
 def refusal(request: Request) -> Response | None:
     """A 403 for a state-changing request from another site or origin, else None.
 
-    Origin must be the app's own. A browser sends Origin: null from the app's own forms because of
-    Referrer-Policy: no-referrer, so null passes only when Sec-Fetch-Site says same-origin.
+    Sec-Fetch-Site decides when it is there: the browser sets it and no page can. Only without it must Origin be the
+    app's own, because a tunnel that rewrites Host makes the app's real origin look like another one.
     """
     if request.method in SAFE_METHODS:
         return None
     origin, site = request.headers.get("origin"), request.headers.get("sec-fetch-site")
-    allowed = {None, f"http://{request.headers.get('host')}"} | ({"null"} if site == "same-origin" else set())
-    if origin not in allowed or site not in (None, "same-origin", "none"):
+    own = site in ("same-origin", "none") if site else origin in (None, f"http://{request.headers.get('host')}")
+    if not own:
         return HTMLResponse(error_page("Refused", "This request comes from another site."), 403)
     return None
 
