@@ -1,5 +1,27 @@
+// Only accept complete top-level records from a length-limited discovery.
+// Never try to repair a cut-off quote, source, or verification verdict.
+function completePeople(text){
+ const prefix=/^\s*\{\s*"people"\s*:\s*\[/.exec(text)
+ if(!prefix)throw Error('Incomplete search')
+ let depth=0,quoted=false,end=0
+ for(let i=prefix[0].length;i<text.length;i++){
+  const c=text[i]
+  if(quoted&&c==='\\'){i++;continue}
+  if(c==='"')quoted=!quoted
+  if(quoted)continue
+  if(c==='{'||c==='[')depth++
+  if(c===']'&&depth===0)break
+  if(c==='}'||c===']'){
+   depth--
+   if(depth===0&&c==='}')end=i+1
+  }
+ }
+ if(!end)throw Error('Incomplete search')
+ return text.slice(0,end)+']}'
+}
+
 // Allow only observable web actions across the browser boundary.
-export async function readSearch(response,emit){
+export async function readSearch(response,emit,allowPartial=false){
  const seen=new Set()
  let text='',writing=false
  function step(id,kind,value){
@@ -25,11 +47,16 @@ export async function readSearch(response,emit){
   }
  }
  function complete(result){
-  if(result?.error||result?.status&&result.status!=='completed')throw Error('Incomplete search')
+  const limited=allowPartial&&result?.status==='incomplete'&&result.incomplete_details?.reason==='max_output_tokens'
+  if(result?.error||!limited&&result?.status&&result.status!=='completed')throw Error('Incomplete search')
   const output=result?.output||[]
   output.forEach(action)
-  return output.filter(x=>x.type==='message').flatMap(x=>x.content||[])
+  const answer=output.filter(x=>x.type==='message').flatMap(x=>x.content||[])
    .filter(x=>x.type==='output_text').map(x=>x.text).join('')||result?.output_text||text
+  if(!limited)return answer
+  const partial=completePeople(answer)
+  emit({kind:'check',label:'Search stopped early. Showing complete profiles only.'})
+  return partial
  }
  if(response.headers.get('content-type')?.includes('application/json'))return complete(await response.json())
  let buffer=''
@@ -41,7 +68,8 @@ export async function readSearch(response,emit){
    const data=event.split(/\r?\n/).filter(s=>s.startsWith('data:')).map(s=>s.slice(5).trimStart()).join('\n')
    if(!data||data==='[DONE]')continue
    const e=JSON.parse(data)
-   if(e.error||['error','response.failed','response.incomplete'].includes(e.type))throw Error('Search failed')
+   if(e.error||['error','response.failed'].includes(e.type))throw Error('Search failed')
+   if(e.type==='response.incomplete')return complete({...e.response,status:'incomplete'})
    if(e.type==='response.output_item.added'||e.type==='response.output_item.done')action(e.item)
    if(e.type==='response.output_text.delta'){
     if(!writing){emit({kind:'results',label:'Preparing results'});writing=true}

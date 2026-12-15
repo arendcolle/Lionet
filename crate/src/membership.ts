@@ -1,6 +1,5 @@
 import type {Person} from './people'
-import {samePerson} from './searchCache.ts'
-import {normalizeQuery} from './discovery.ts'
+import {nameKey,samePerson} from './searchCache.ts'
 
 export const isMember=(p:Person)=>!!(p.network||p.inNetwork||p.networkId)
 
@@ -9,14 +8,14 @@ export const isMember=(p:Person)=>!!(p.network||p.inNetwork||p.networkId)
 export function membershipIndex(network:Person[]){
  const names=new Map<string,Person[]>()
  for(const contact of network){
-  const key=normalizeQuery(contact.name)
+  const key=nameKey(contact.name)
   const matches=names.get(key)||[]
   matches.push(contact)
   names.set(key,matches)
  }
  return (p:Person)=>{
   if(isMember(p))return p
-  const matches=names.get(normalizeQuery(p.name))?.filter(n=>samePerson(n,p))
+  const matches=names.get(nameKey(p.name))?.filter(n=>samePerson(n,p))
   return matches?.length===1?{...p,inNetwork:true,networkId:matches[0].id}:p
  }
 }

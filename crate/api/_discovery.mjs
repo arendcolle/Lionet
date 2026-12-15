@@ -1,5 +1,27 @@
+// These are ways to discover people, never extra conditions for inclusion.
+const sectors=[
+ [/\b(?:bio[- ]?tech(?:nology)?|biopharma\w*|life sciences?|bioprocess\w*|biomanufacturing)\b/i,'bioprocess engineering','biomanufacturing, process development, therapeutics, and diagnostics'],
+ [/\b(?:ai|machine learning|artificial intelligence)\b/i,'machine learning','applied research, data science, and research engineering'],
+ [/\b(?:semiconductors?|microelectronics|chip design)\b/i,'microelectronics','chip design, fabrication, and process engineering'],
+ [/\b(?:cleantech|clean energy|renewable energy)\b/i,'energy storage','solar, wind, and grid engineering']
+]
+
+function sectorPlan(term){
+ const sector=sectors.find(([pattern])=>pattern.test(term))
+ if(!sector||/\b(?:excluding|except|without|not|only|co-?authors?)\b/i.test(term))return ''
+ const [,specialty,related]=sector
+ return `For an industry search, cover distinct career stages and specialties in the first search batch. Preserve explicit restrictions, including seniority, employer, geography, and dates.
+For a Belgian connection in the US, run these discovery queries first, replacing [place] with the requested location or United States:
+"${specialty}" "Belgian American Educational Foundation" [place]
+"${specialty}" Belgium [place] LinkedIn BAEF
+Also search the original sector broadly, then look for ${related} where relevant. For other regions, use the applicable local programs instead.
+Extract the names in public profiles, graduation posts, and fellowship announcements before moving on. Include relevant interns, recent graduates with jobs, specialists, and senior staff. Follow leads from education to industry. A fellowship supports a connection, not citizenship. A degree alone does not establish current employment. Label uncertain dates and roles. Do not require a fellowship or a specific specialty.`
+}
+
 export function discoveryInstructions(query){
  const term=query.normalize('NFC').trim()
+ const sector=sectorPlan(term)
+ if(sector)return sector
  if(!/^\p{L}[\p{L}\p{M}’'-]+$/u.test(term))return ''
  const name=term.charAt(0).toUpperCase()+term.slice(1)
  const searches=[

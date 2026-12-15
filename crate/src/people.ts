@@ -4,6 +4,7 @@ export {norm} from './places'
 import {inAreaQuery,type Area} from './area'
 import {combine} from './searchCache'
 import {checkedPeople} from './discovery'
+import {professionalFacts} from './profileMatch'
 import {createClient} from '@supabase/supabase-js'
 import {readActivity,type Report} from './activity'
 
@@ -102,7 +103,7 @@ async function call(mode:string,query:string,rows:Person[],signal:AbortSignal,hi
   evidence:[...p.profile?.facts||[],...p.evidence].filter(s=>s.url&&s.quote&&!/email|phone|contact/i.test(s.field)).slice(0,12)
  }:mode==='check'?{
   name:p.name,role:p.role,location:p.location,context:p.reason,
-  evidence:p.evidence.filter(s=>s.url&&s.quote&&!/email|phone|contact/i.test(s.field)).slice(0,4)
+  evidence:professionalFacts(p).filter(s=>s.url&&s.quote).slice(0,4)
  }:{name:p.name,role:position(p),location:p.location,context:[p.bio,p.reason,p.note].filter(Boolean).join(' ').slice(0,450)})
  const r=await fetch('/api/people',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({mode,query,people,activity:!!report,history:history?.slice(-6).map(({question,answer})=>({question,answer}))}),signal})
  if(report&&r.headers.get('content-type')?.includes('application/x-ndjson'))return readActivity<ResponseData>(r,report)

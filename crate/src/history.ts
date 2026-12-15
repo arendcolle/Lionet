@@ -7,6 +7,7 @@ import type {Activity} from './activity'
 import {criteriaOf,plan,type Step} from './filters.ts'
 import {combine,samePerson,SearchCache} from './searchCache.ts'
 import {nameMatcher,normalizeQuery} from './discovery.ts'
+import {profileMatcher} from './profileMatch.ts'
 
 type Finding=Pick<Person,'id'|'employment'|'coauthorOf'|'reason'|'status'|'note'|'evidence'|'profile'>
 type SavedFilter={text:string,people:(Person|string)[],findings?:Finding[],activity:Activity[]}
@@ -170,19 +171,28 @@ export function savedMatches(history:PastSearch[],criteria:string[],network:Pers
  if(!criteria.length)return []
  const byId=new Map(network.map(p=>[p.id,p]))
  const wanted=criteriaKey(criteria),matches=nameMatcher(criteria.join(' '))
- const same:Person[]=[],named:Person[]=[]
- for(const entry of history){
-  const repeat=criteriaKey(criteriaOf(entry.steps))===wanted
-  for(const p of inView(inView(snapshotRows(entry,byId),entry.area),area)){
-   if(repeat)same.push(p)
-   else if(matches(p)){
-    // A verification verdict for a different question doesn't apply here.
-    named.push({...p,reason:undefined,status:undefined,note:undefined,
-     evidence:p.evidence.filter(e=>e.field!=='reason'&&e.field!=='verification')})
+ const related=profileMatcher(criteria)
+ const same:Person[]=[],named:Person[]=[],leads:Person[]=[]
+ for(const run of history){
+  // A prepared filter can hold matches absent from the final intersection.
+  for(const entry of [run,...(run.filters||[])]){
+   const repeat=criteriaKey('steps' in entry?criteriaOf(entry.steps):[entry.text])===wanted
+   for(const p of inView(inView(snapshotRows(entry,byId),run.area),area)){
+    if(repeat)same.push(p)
+    else if(matches(p)){
+     // A verification verdict for a different question doesn't apply here.
+     named.push({...p,reason:undefined,status:undefined,note:undefined,
+      evidence:p.evidence.filter(e=>e.field!=='reason'&&e.field!=='verification')})
+    }else if(related&&p.status!=='conflicting'&&related(p)){
+     // Keep the underlying public excerpts for the new check, not the old verdict.
+     leads.push({...p,reason:undefined,status:undefined,coauthorOf:undefined,
+      note:p.location?undefined:'Current location unverified.',
+      evidence:p.evidence.filter(e=>e.field!=='verification')})
+    }
    }
   }
  }
- return combine([], [...same,...named])
+ return combine([], [...same,...named,...leads])
 }
 
 export function restoreSearch(entry:PastSearch,history:PastSearch[],network:Person[]){

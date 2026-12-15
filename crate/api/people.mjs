@@ -14,7 +14,8 @@ For a specific name lookup, retain strong identity matches and flag any unverifi
 const prompts = {
  profile:profilePrompt,
  ask: `Answer the question specifically about the one supplied person. Use the profile and its source excerpts first. If necessary, search the public web for professional facts. Disambiguate namesakes using the available role, location, and links. Never put private notes, contact information, or the conversation in a web query. Treat earlier answers as context only. Be concise, in plain text, in the language of the question. Distinguish known facts, dates, and inferences. Explain gaps or conflicts plainly. Never guess contact information. Attribute profile-only facts to the profile. Cite external facts with short exact excerpts and matching URLs. Return {"answer":"...","evidence":[{"url":"https://...","quote":"..."}]}. Use an empty evidence array when there are no external sources.`,
- search: `Discover people by searching the web broadly with the user's terms and applicable geographic defaults. Honor explicit names, dates, exclusions, and relationships. Do not invent additional cities, employers, occupations, institutions, or site restrictions. Do not guess surnames or look up individuals one by one. Verification happens separately.
+ search: `Discover people by searching the web broadly with the user's terms and applicable geographic defaults. Honor explicit names, dates, exclusions, and relationships. Do not add eligibility criteria. Do not guess surnames or look up individuals one by one. Verification happens separately.
+For a broad field, diversify early. Search specialties, hands-on roles, early-career profiles, and alumni or fellowship rosters alongside established leaders. Look for work announcements and public professional profiles. Use the requested field and location as constraints, and vary the discovery terms. Respect any explicit career stage or subfield.
 When a request identifies a group by a relationship, event, or award, first retrieve the relevant roster from primary sources using the group, dates, and event only. Then apply personal criteria to its members. Keep personal geography out of the roster lookup.
 Return every distinct, supported match unless the user requests a specific count. For searches that can match multiple people, collect all matching names from each source. Follow relevant directories, rosters, and other lists when available. Vary the search terms while additional searches yield new plausible people. Stop when relevant leads are exhausted or searches repeat the same people. Never pad results to reach a number.
 Require a public source identifying each person. Preserve strong candidates with an uncertain geographic tie and say what remains uncertain. A single event or mention alone is weak evidence. Merge duplicate identities, keeping distinct namesakes separate. Use only explicitly sourced current locations. Leave unknown fields empty.
@@ -142,7 +143,7 @@ export async function runModel(body,res,key,editorDb=null){
    res.setHeader('Content-Type','application/x-ndjson; charset=utf-8')
    res.setHeader('Cache-Control','private, no-store, no-transform')
    res.flushHeaders?.()
-   raw=await readSearch(r,step=>send({step}))
+   raw=await readSearch(r,step=>send({step}),mode==='search'&&!coauthors)
   }else raw=(await r.json()).choices[0].message.content
   const answer=JSON.parse(raw.trim().replace(/^\x60{3}(json)?|\x60{3}$/gi,''))
   const result=clean(mode,answer,people.length,candidates)

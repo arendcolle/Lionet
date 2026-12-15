@@ -1,12 +1,11 @@
 import {latest,type Employment} from './employment.ts'
 import type {Person} from './people'
-import {combine} from './searchCache.ts'
+import {combine,nameKey} from './searchCache.ts'
 
 export const normalizeQuery=(text:string)=>text.toLowerCase().normalize('NFC').trim().replace(/\s+/g,' ')
-const nameKey=(text:string)=>normalizeQuery(text).normalize('NFD').replace(/\p{M}/gu,'').replace(/[’']/g,'')
 
-// Require complete, consecutive name parts. "Robin" matches "Robin Sample",
-// while "Robi", "Robin in LA", and an employer in Robin don't qualify.
+// Require complete, consecutive name parts. "Milan" matches "Milan Liessens",
+// while "Mila", "Milan in LA", and an employer in Milan don't qualify.
 export function nameMatcher(query:string){
  const term=nameKey(query)
  return (p:Person)=>!!term&&(' '+nameKey(p.name)+' ').includes(' '+term+' ')

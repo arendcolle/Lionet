@@ -434,7 +434,7 @@ function Workspace({account,authError,pending}:{account:Account|null,authError:s
   logs.current.set(root,log)
   if(only||'roster' in joint&&joint.roster)return combined
   const {net=[],web:discovered=[],saved=[]}='web' in joint?joint:{}
-  const web=combine(discovered,common.filter(p=>!p.network))
+  const web=combine(discovered,[...common,...saved.filter(p=>!p.status)].filter(p=>!p.network))
   if(web.length){
    const controller=new AbortController();checks.current=controller;setChecking(true)
    const checkingStep=reporter(controller.signal)

@@ -5,6 +5,7 @@ import type {Person} from './people'
 type Search={criteria:string[],people:Person[],area?:Area}
 const contains=(all:string[],required:string[])=>required.every(c=>all.includes(c))
 const normalize=(s:string)=>s.trim().toLowerCase().normalize('NFC').replace(/\s+/g,' ')
+export const nameKey=(s:string)=>normalize(s).normalize('NFD').replace(/\p{M}/gu,'').replace(/[’']/g,'').replace(/(\p{L})[-‐‑](?=\p{L})/gu,'$1 ')
 
 export function samePerson(a:Person,b:Person){
  if(a.id===b.id)return true
@@ -12,7 +13,7 @@ export function samePerson(a:Person,b:Person){
  if(a.networkId&&b.networkId)return a.networkId===b.networkId
  if(a.network&&b.networkId)return a.id===b.networkId
  if(b.network&&a.networkId)return b.id===a.networkId
- if(normalize(a.name)!==normalize(b.name))return false
+ if(nameKey(a.name)!==nameKey(b.name))return false
  const links=[a.linkedin,a.website,...a.evidence.map(e=>e.url)]
  if([b.linkedin,b.website,...b.evidence.map(e=>e.url)].some(url=>url&&links.includes(url)))return true
  return !!a.location&&!!a.role&&normalize(a.location)===normalize(b.location)&&normalize(a.role)===normalize(b.role)
