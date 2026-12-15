@@ -290,6 +290,15 @@ class OrderTest(unittest.TestCase):
                       "at": (2, found(job="known", institution=True, required=True))}, ask)
         self.assertEqual([(c.person_id, c.tier) for c in out], [("at", 1), ("elsewhere", 5)])
 
+    def test_under_one_heading_people_at_a_required_institution_come_first(self):
+        """Both stand under "Tie, topic not confirmed": the one there, without a topic word, precedes the one elsewhere
+        with one, so the cap on that heading drops people elsewhere first."""
+        ask = Question(chips=Chips(topics=[Chip(text="wind power", origin="edited")],
+                                   institutions=[Chip(text="MIT", origin="edited")], version=2))
+        out = ranked({"elsewhere": (1, found(match=False, required=True)),
+                      "at": (2, found(match=False, words=(), institution=True, required=True))}, ask)
+        self.assertEqual([(c.person_id, c.tier) for c in out], [("at", 6), ("elsewhere", 5)])
+
     def test_topic_place_and_seed_list_parts_carry_their_claims_and_details(self):
         """topic ranks by words found and names them, place ranks the inside by distance, seed_list is 1 / 61."""
         out = {c.person_id: c for c in ranked({
