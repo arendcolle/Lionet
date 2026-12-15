@@ -21,7 +21,7 @@ export function HistoryDialog({items,notes,close,open,change}:Props){
        <Icon/><span><strong>{label}</strong>
         {notes.get(item.id)&&<small>{notes.get(item.id)}</small>}
         {names&&<small className="pastNames">{names}</small>}
-        <small>{date.format(item.at)} · {count} {count===1?'person':'people'}</small>
+        <small>{date.format(item.at)} · {count} {count===1?'person':'people'}{item.depth&&' · '+item.depth}</small>
        </span>
       </button>
       <button className="pastRemove" aria-label={'Remove '+label+' from history'} title="Remove from history" onClick={()=>change(items.filter(s=>s.id!==item.id))}><X/></button>

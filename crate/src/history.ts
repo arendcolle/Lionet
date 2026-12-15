@@ -4,6 +4,7 @@ import {inside,inView} from './area.ts'
 import type {Area} from './area'
 import type {Person,ProfileCheck} from './people'
 import type {Activity} from './activity'
+import type {Depth} from './searchDepth'
 import {criteriaOf,plan,type Step} from './filters.ts'
 import {combine,samePerson,SearchCache} from './searchCache.ts'
 import {nameMatcher,normalizeQuery} from './discovery.ts'
@@ -12,6 +13,7 @@ import {profileMatcher} from './profileMatch.ts'
 type Finding=Pick<Person,'id'|'employment'|'coauthorOf'|'reason'|'status'|'note'|'evidence'|'profile'>
 type SavedFilter={text:string,people:(Person|string)[],findings?:Finding[],activity:Activity[]}
 export type PastSearch={
+ depth?:Depth,
  parentId?:string|null,place?:string,
  filters?:SavedFilter[],
  findings?:Finding[],
@@ -203,7 +205,7 @@ export function restoreSearch(entry:PastSearch,history:PastSearch[],network:Pers
  for(const filter of entry.filters||[]){
   if(!criteria.includes(filter.text))continue
   const key=filterKey(filter.text,entry.networkOnly)
-  cache.remember(key,[filter.text],snapshotRows(filter,byId),entry.area)
+  cache.remember(key,[filter.text],snapshotRows(filter,byId),entry.area,entry.depth)
   logs.set(key,filter.activity)
  }
  // Seed broader views so removing a restored chip can reuse earlier results.
@@ -214,7 +216,7 @@ export function restoreSearch(entry:PastSearch,history:PastSearch[],network:Pers
   const {root}=searchKeys(s.steps,s.networkOnly)
   if(logs.has(root))continue
   const people=snapshotRows(s,byId)
-  cache.remember(root,terms,people,s.area)
+  cache.remember(root,terms,people,s.area,s.depth)
   logs.set(root,s.activity)
  }
  const {root,full}=searchKeys(entry.steps,entry.networkOnly)

@@ -27,7 +27,6 @@ for (const [index, test] of cases.entries()) {
         request.tools[0].type !== 'openrouter:web_search' ||
         request.tools[0].parameters.engine !== 'native' || options.body.length > 16000) throw Error('Unexpected request')
     called=true
-    request.max_output_tokens=3000
     request.max_tool_calls=2
     request.tools[0].parameters.max_uses=2
     const r=await fetchOriginal(url,{...options,redirect:'error',body:JSON.stringify(request)})

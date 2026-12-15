@@ -1,8 +1,9 @@
 import {latest} from './employment.ts'
 import type {Area} from './area'
 import type {Person} from './people'
+import type {Depth} from './searchDepth'
 
-type Search={criteria:string[],people:Person[],area?:Area}
+type Search={criteria:string[],people:Person[],area?:Area,depth:Depth}
 const contains=(all:string[],required:string[])=>required.every(c=>all.includes(c))
 const normalize=(s:string)=>s.trim().toLowerCase().normalize('NFC').replace(/\s+/g,' ')
 export const nameKey=(s:string)=>normalize(s).normalize('NFD').replace(/\p{M}/gu,'').replace(/[’']/g,'').replace(/(\p{L})[-‐‑](?=\p{L})/gu,'$1 ')
@@ -49,8 +50,11 @@ export class SearchCache {
 
  clear(){this.searches.clear();this.orders.clear()}
 
- direct(key:string,area?:Area){
+ depth(key:string){return this.searches.get(key)?.depth}
+
+ direct(key:string,area?:Area,depth?:Depth){
   const saved=this.searches.get(key)
+  if(depth&&saved?.depth!==depth)return
   const prev=saved?.area
   if(prev===area||prev&&area&&prev.north===area.north&&prev.south===area.south&&prev.west===area.west&&prev.east===area.east)return saved?.people
  }
@@ -69,10 +73,10 @@ export class SearchCache {
   return result
  }
 
- remember(key:string,criteria:string[],people:Person[],area?:Area){
+ remember(key:string,criteria:string[],people:Person[],area?:Area,depth:Depth='Standard'){
   const previous=this.searches.get(key)
   const direct=previous?combine(people,previous.people):people
-  this.searches.set(key,{criteria,people:direct,area})
+  this.searches.set(key,{criteria,people:direct,area,depth})
   // Only orders derived from this search or one of its broader views can be stale.
   for(const [root,search] of this.searches){
    if(contains(criteria,search.criteria)){

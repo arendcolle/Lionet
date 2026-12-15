@@ -37,7 +37,7 @@ The offline commands above run without credentials. The live runner reads a JSON
 node tests/preview/live.mjs < "$PRIVATE_CASES"
 ```
 
-Each case has query, expected (a full name), optional maxRank (default 10), and optional roster (an array of all expected names). Only query is sent to the preview's streaming discovery handler. It runs without a staff session, database writes, or automatic follow-up checks. The runner allows two web tool uses and 3,000 output tokens per call. One tool call can generate multiple search phrases.
+Each case has query, expected (a full name), optional maxRank (default 10), and optional roster (an array of all expected names). Only query is sent to the preview's streaming discovery handler. It runs without a staff session, database writes, or automatic follow-up checks. The runner requests up to two web tool uses per call and leaves output length to the provider. One tool call can generate multiple search phrases.
 
 Each output row includes elapsed seconds, reported dollars, cumulative cost, rank, count, citation presence, and roster coverage. Citation presence checks for a parseable HTTP(S) URL and an excerpt. Assess factual support separately. A missing target, rank miss, missing citation, duplicate name, missing search activity, or roster mismatch fails the run.
 

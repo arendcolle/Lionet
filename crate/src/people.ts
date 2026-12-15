@@ -4,6 +4,7 @@ export {norm} from './places'
 import {inAreaQuery,type Area} from './area'
 import {combine} from './searchCache'
 import {checkedPeople} from './discovery'
+import type {SearchPass} from './searchDepth'
 import {professionalFacts} from './profileMatch'
 import {createClient} from '@supabase/supabase-js'
 import {readActivity,type Report} from './activity'
@@ -91,7 +92,7 @@ export async function add(p:Person){
 }
 export type Turn={question:string,answer:string,evidence:Source[]}
 type ResponseData={profile?:ProfileCheck,answer?:string,evidence?:Source[],people?:{name:string,coauthorOf?:string,role:string,city:string,region:string,reason:string,evidence:Source[]}[],ids?:number[],warning?:string,items?:{id:number,employment?:Employment,networkId?:string,inNetwork?:boolean,status:string,note:string,evidence:Source[]}[],error?:string}
-async function call(mode:string,query:string,rows:Person[],signal:AbortSignal,history?:Turn[],report?:Report):Promise<ResponseData>{
+async function call(mode:string,query:string,rows:Person[],signal:AbortSignal,history?:Turn[],report?:Report,searchPass?:SearchPass):Promise<ResponseData>{
  const token=(await db?.auth.getSession())?.data.session?.access_token
  if(!token&&!localWeb)throw Error('Sign in to search.')
  const people=rows.map(p=>mode==='profile'?{
@@ -105,7 +106,7 @@ async function call(mode:string,query:string,rows:Person[],signal:AbortSignal,hi
   name:p.name,role:p.role,location:p.location,context:p.reason,
   evidence:professionalFacts(p).filter(s=>s.url&&s.quote).slice(0,4)
  }:{name:p.name,role:position(p),location:p.location,context:[p.bio,p.reason,p.note].filter(Boolean).join(' ').slice(0,450)})
- const r=await fetch('/api/people',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({mode,query,people,activity:!!report,history:history?.slice(-6).map(({question,answer})=>({question,answer}))}),signal})
+ const r=await fetch('/api/people',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({mode,query,people,searchPass,activity:!!report,history:history?.slice(-6).map(({question,answer})=>({question,answer}))}),signal})
  if(report&&r.headers.get('content-type')?.includes('application/x-ndjson'))return readActivity<ResponseData>(r,report)
  if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Search service unavailable. Reload the page and try again.')
  const data=await r.json()
@@ -122,8 +123,8 @@ export async function askPerson(p:Person,question:string,history:Turn[],signal:A
  if(!result.answer)throw Error('Could not get an answer. Try again.')
  return {question,answer:result.answer,evidence:result.evidence||[]}
 }
-export async function discover(query:string,signal:AbortSignal,report:Report):Promise<Person[]>{
- const [{people}]=await Promise.all([call('search',query,[],signal,undefined,report),ready])
+export async function discover(query:string,signal:AbortSignal,report:Report,pass:SearchPass='standard'):Promise<Person[]>{
+ const [{people}]=await Promise.all([call('search',query,[],signal,undefined,report,pass),ready])
  const found=(people||[]).map(p=>locate({id:'web-'+crypto.randomUUID(),network:false,name:p.name,coauthorOf:p.coauthorOf,role:p.role,location:join(p.city,p.region),reason:p.reason,evidence:p.evidence}))
  return combine([],found)
 }

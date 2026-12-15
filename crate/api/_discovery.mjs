@@ -35,3 +35,16 @@ ${searches.join('\n')}
 Expand beyond these examples using varied phrasing and leads from the results. Extract every plausible person with that given name, including multiple matches per source. Ignore unrelated mentions, place names, and organizations. Leave individual background checks to verification.
 For a role, topic, or explicit geographic filter instead, skip these templates and follow the original criteria.`
 }
+
+export function discoveryPlan(query,pass,base,papers){
+ if(pass==='extended'){
+  const extra=papers
+   ?'Search conference programs, proceedings, alternate versions, and institutional paper repositories. Keep the original author, date, venue, and byline requirements.'
+   :'Look beyond prominent results. Start with official directories, local-language sources, specialist associations, program archives, and participant lists relevant to the request. Try equivalent job titles and field terminology. Follow leads to current primary sources. Keep the same eligibility criteria, map scope, and dates. Distinguish past from current roles.'
+  return base+'\n'+extra
+ }
+ const plan=papers?base:base+'\n'+discoveryInstructions(query)
+ return pass==='quick'
+  ?plan+'\nPrioritize direct primary sources and high-yield rosters. Use up to three web actions. Return every supported match you discover.'
+  :plan
+}

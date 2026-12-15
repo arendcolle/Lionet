@@ -22,12 +22,13 @@ import {SearchActivity} from './SearchActivity'
 import type {Activity,Report} from './activity'
 import {type Step,change,criteriaOf,isolate,plan,without} from './filters'
 import {SearchCache,combine} from './searchCache'
+import {depths,discoverAtDepth,type Depth} from './searchDepth'
 import {prepareFilters,saveFilters,filterKey} from './filterPair'
 import {HistoryDialog} from './HistoryDialog'
 import {type PastSearch,historyContext,locateHistory,readHistory,writeHistory,storageKey,resultSnapshot,rememberSearch,restoreSearch,searchKeys,recentPage,recentPageSize,saveCheck,savedMatches,markResults} from './history'
 import {AddPerson,Login,Profile,Row,Dialog} from './Profile'
 
-type Pending={contact?:Person,area?:Area,query:string,view:'list'|'map'}
+type Pending={contact?:Person,area?:Area,query:string,view:'list'|'map',depth?:Depth}
 
 function App(){
  const pending=useRef<Pending|null>(null)
@@ -59,6 +60,7 @@ function App(){
 }
 function Workspace({account,authError,pending}:{account:Account|null,authError:string,pending:React.MutableRefObject<Pending|null>}){
  const [home,setHome]=useState(true)
+ const [depth,setDepth]=useState<Depth>(pending.current?.depth??'Standard')
  const [area,setArea]=useState<Area|undefined>(searchArea(pending.current?.area))
  const [findingPlace,setFindingPlace]=useState(false)
  const [destination,setDestination]=useState<MapPlace>()
@@ -251,6 +253,7 @@ function Workspace({account,authError,pending}:{account:Account|null,authError:s
    if(controller.signal.aborted)return
    const restored=restoreSearch(entry,history,contacts)
    reset(restored.rows,entry.networkOnly)
+   setDepth(entry.depth&&depths.includes(entry.depth)?entry.depth:'Standard')
    const savedArea=searchArea(entry.area)
    setArea(savedArea);setSearchedArea(savedArea)
    cache.current=restored.cache;logs.current=restored.logs
@@ -314,6 +317,10 @@ function Workspace({account,authError,pending}:{account:Account|null,authError:s
   return ()=>{window.removeEventListener('keydown',keys)}
  },[modal,person,mode,text,editing,asking,expanded,findingPlace])
  async function retrieve(query:string,criteria:string[],signal:AbortSignal,first:Step|null,root:string,report:Report,warn:(msg:string)=>void){
+  function webSearch(term:string,preview?:(people:Person[])=>void){
+   if(depth==='Deep')report({kind:'check',label:'Searching two sets of sources'})
+   return discoverAtDepth(depth,signal,pass=>discover(term,signal,report,pass),warn,preview)
+  }
   const coauthors=coauthorPlan(query)
   if(coauthors){
    if(account&&!networkLoad.current)report({kind:'network',label:'Loading network profiles'})
@@ -322,7 +329,7 @@ function Workspace({account,authError,pending}:{account:Account|null,authError:s
    const result=await searchCoauthors({
     requireBelgium:coauthors.requireBelgium,signal,report,
     saved:savedMatches(history,criteria,networkRows||[],area),
-    discover:()=>discover(query,signal,report),
+    discover:()=>webSearch(query),
     verify:batch=>verify(query,batch,signal,report),
     show:matches=>{
      if(!first||signal.aborted)return
@@ -370,9 +377,10 @@ function Workspace({account,authError,pending}:{account:Account|null,authError:s
     net=includeNames(nameQuery,people,local('match',query,people))
    }
   }
+  function showWeb(people:Person[]){web=inView(people,area);showEarly()}
   const [internal,external]=await Promise.allSettled([
    match().then(showEarly),
-   discover(scoped,signal,report).then(people=>{web=inView(people,area);showEarly()})
+   webSearch(scoped,showWeb).then(showWeb)
   ])
   signal.throwIfAborted()
   const combined=merge(net,web,saved)
@@ -400,7 +408,8 @@ function Workspace({account,authError,pending}:{account:Account|null,authError:s
    }
    return retrieve(text,terms,signal,primary?first:null,root,progress,primary?setNotice:label=>progress({kind:'check',label}))
   }
-  const prepared=prepareFilters({criteria,only,area,signal,cache:cache.current,logs:logs.current,
+  const webDepth=only?undefined:depth
+  const prepared=prepareFilters({criteria,only,area,depth:webDepth,signal,cache:cache.current,logs:logs.current,
    load:async text=>{
     const activity:Activity[]=[]
     report({kind:'check',label:'Searching separately · '+text})
@@ -411,7 +420,7 @@ function Workspace({account,authError,pending}:{account:Account|null,authError:s
   const [joint,pair]=await Promise.all([lookup(query,criteria,report,true).catch(error=>({error})),prepared])
   signal.throwIfAborted()
   if(pair){
-   saveFilters(pair.singles,only,area,cache.current,logs.current)
+   saveFilters(pair.singles,only,area,cache.current,logs.current,webDepth)
    if(pair.singles.length<2)setNotice('One or more individual searches failed. Select a filter to retry.')
   }
   // Coauthor matches must come from the checked paper roster.
@@ -517,10 +526,12 @@ function Workspace({account,authError,pending}:{account:Account|null,authError:s
     }
     if(signal.aborted)return
     if(action.mode==='sort')cache.current.sort(key,result)
-    else result=cache.current.remember(key,criteria,result,area)
+    else result=cache.current.remember(key,criteria,result,area,networkOnly.current?undefined:depth)
    }
    if(signal.aborted)return
    displayedRoot.current=root;displayedKey.current=key
+   const runDepth=networkOnly.current?undefined:cache.current.depth(root)
+   if(!fresh&&runDepth&&switchView)setDepth(runDepth)
    // Choosing a prepared view is navigation within the same run.
    if(criteria.length&&!failed&&!(switchView&&!fresh&&current?.filters?.length===2)){
     const only=networkOnly.current
@@ -529,10 +540,10 @@ function Workspace({account,authError,pending}:{account:Account|null,authError:s
     activeRun.current=id
     group.current||=crypto.randomUUID()
     const filters=criteria.length===2?criteria.flatMap(text=>{
-     const key=filterKey(text,only),people=cache.current.direct(key,area)
+     const key=filterKey(text,only),people=cache.current.direct(key,area,runDepth)
      return people?[{text,...resultSnapshot(people),activity:logs.current.get(key)||[]}]:[]
     }):undefined
-    const entry:PastSearch={id,filters,group:group.current,at:current?.id===id?current.at:Date.now(),steps:next,networkOnly:only,view,area,count:inView(result,area).length,
+    const entry:PastSearch={id,depth:runDepth,filters,group:group.current,at:current?.id===id?current.at:Date.now(),steps:next,networkOnly:only,view,area,count:inView(result,area).length,
      parentId:current?.id===id?current.parentId:current?.id??null,
      place:area?(destination?.name??(current?.area===area?current.place:undefined)):undefined,
      ...resultSnapshot((cache.current.get(keys.root)||result).map(enrich)),order:keys.full!==keys.root?result.map(p=>p.id):undefined,
@@ -562,8 +573,11 @@ function Workspace({account,authError,pending}:{account:Account|null,authError:s
   if(!criteriaOf(steps).length)return run('People')
   await apply(steps,true)
  }
+ const showDepth=!networkOnly.current&&mode!=='sort'&&!steps.some(s=>s.id===editing&&s.mode==='sort')
+ const rerun=showDepth&&editing===null&&!text.trim()&&criteriaOf(steps).length>0&&depth!==cache.current.depth(displayedRoot.current)
  async function submit(e:FormEvent){
   e.preventDefault()
+  if(rerun&&loaded&&!busy)return apply(steps,true)
   await run(text.trim())
  }
  async function run(q:string){
@@ -575,7 +589,7 @@ function Workspace({account,authError,pending}:{account:Account|null,authError:s
   }
   if(!account&&!localWeb){
    if(!db){setNotice('Search is unavailable. Check the server configuration.');return}
-   pending.current={query:q,view,area};setModal('login');return
+   pending.current={query:q,view,area,depth};setModal('login');return
   }
   const previous=steps.find(s=>s.id===editing)
   const action:Mode=previous?.mode??(home?'search':q.startsWith('/sort ')?'sort':q.startsWith('/filter ')?'filter':mode==='sort'?'sort':'filter')
@@ -678,7 +692,12 @@ function Workspace({account,authError,pending}:{account:Account|null,authError:s
     {!busy&&!checking&&activity.some(s=>s.kind!=='results')&&<button type="button" className="promptIcon" title="Search activity" aria-label="Search activity" aria-expanded={expanded} onClick={toggleActivity}><Pulse/></button>}
     {!busy&&mode==='search'&&editing===null&&<button type="button" className="promptIcon" aria-label="Search locations" title="Search locations" aria-pressed="false"
      onClick={()=>{setExpanded(false);setFindingPlace(true)}}><MapPin/></button>}
-    {busy?<button key="cancel" type="button" className="send" aria-label="Cancel" onClick={cancel}><X/></button>:<button key="apply" type="submit" className="send" disabled={!loaded||!text.trim()} aria-label="Apply"><ArrowUp/></button>}
+    {showDepth&&<label className="searchDepth" title={depth==='Deep'?'Deep search runs two web searches per query and can cost more.':'Search depth'}>
+     <span>{depth}</span>
+     <input type="range" min="0" max="2" step="1" value={depths.indexOf(depth)} disabled={!!busy}
+      aria-label="Search depth" aria-valuetext={depth} onChange={e=>setDepth(depths[e.currentTarget.valueAsNumber])}/>
+    </label>}
+    {busy?<button key="cancel" type="button" className="send" aria-label="Cancel" onClick={cancel}><X/></button>:<button key="apply" type="submit" className="send" disabled={!loaded||!text.trim()&&!rerun} aria-label={rerun?'Search again at '+depth+' depth':'Apply'}><ArrowUp/></button>}
    </form>
    </>}
   </div>

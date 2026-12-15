@@ -2,6 +2,7 @@ import type {Activity} from './activity'
 import {inView,type Area} from './area.ts'
 import {normalizeQuery} from './discovery.ts'
 import type {Person} from './people'
+import type {Depth} from './searchDepth'
 import {combine,samePerson,type SearchCache} from './searchCache.ts'
 
 export type SingleFilter={text:string,people:Person[],activity:Activity[]}
@@ -24,14 +25,15 @@ export function overlap(a:Person[],b:Person[]){
 }
 
 type Options={
+ depth?:Depth,
  criteria:string[],only:boolean,area?:Area,signal:AbortSignal,cache:SearchCache,logs:Map<string,Activity[]>,
  load:(text:string)=>Promise<SingleFilter>
 }
-export async function prepareFilters({criteria,only,area,signal,cache,logs,load}:Options){
+export async function prepareFilters({criteria,only,area,signal,cache,logs,load,depth}:Options){
  if(criteria.length!==2||normalizeQuery(criteria[0])===normalizeQuery(criteria[1]))return
  const results=await Promise.allSettled(criteria.map(async text=>{
   const key=filterKey(text,only)
-  const saved=cache.direct(key,area)
+  const saved=cache.direct(key,area,depth)
   if(saved)return {text,people:inView(saved,area),activity:logs.get(key)??[]}
   const result=await load(text)
   return {...result,people:inView(result.people,area)}
@@ -41,10 +43,10 @@ export async function prepareFilters({criteria,only,area,signal,cache,logs,load}
  return {singles,common:singles.length===2?overlap(singles[0].people,singles[1].people):[]}
 }
 
-export function saveFilters(singles:SingleFilter[],only:boolean,area:Area|undefined,cache:SearchCache,logs:Map<string,Activity[]>){
+export function saveFilters(singles:SingleFilter[],only:boolean,area:Area|undefined,cache:SearchCache,logs:Map<string,Activity[]>,depth?:Depth){
  for(const {text,people,activity} of singles){
   const key=filterKey(text,only)
-  if(!cache.direct(key,area))cache.remember(key,[text],people,area)
+  if(!cache.direct(key,area,depth))cache.remember(key,[text],people,area,depth)
   logs.set(key,activity)
  }
 }
