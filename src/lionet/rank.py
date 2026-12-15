@@ -253,12 +253,13 @@ def order_key(found: "evidence.Evidence | None", question: Question | None, leve
               verdict: FitVerdict | None = None) -> tuple:
     """The new section's order before score: tier, heading, abroad last, role met (then the fit verdict, then the
     topic), own words before related words, tie grade, place, then more topic words; version-2 chips put the place
-    before the tie grade, under a required place tiers 5 to 7 put it right after the heading, an old first record last
-    under its heading and a retired-looking person last in its tier. BLANK is for people without evidence. In tiers 1
+    before the tie grade, under a required place tiers 5 to 7 put it right after the heading, a person without a match
+    at a required institution and an old first record last under their heading, and a retired-looking person last in
+    its tier. BLANK is for people without evidence. In tiers 1
     to 4 a "partly" verdict stands last; below them the order is yes, partly, no verdict, no."""
     legacy = question is None or question.chips.version < 2
     if found is None:
-        return BLANK if legacy else (7, 4, 0, 7, 0, *BLANK[2:4], 2, True, *BLANK[4:])
+        return BLANK if legacy else (7, 4, 0, 0, 7, 0, *BLANK[2:4], 2, True, *BLANK[4:])
     place = place_fit(found, question)
     grade = found.belgian.grade
     spot = PLACES.get(place, 0) if legacy else SPOTS.get(place, 0)
@@ -271,7 +272,8 @@ def order_key(found: "evidence.Evidence | None", question: Question | None, leve
     if legacy:
         return (level, heading(level, grade), *tail)
     under, aged = heading(level, grade), old(found.age)
-    return (LAST_TIER[under] if aged else level, under, aged, level, retired(found.age), *tail)
+    elsewhere = found.institution.required and not found.institution.match
+    return (LAST_TIER[under] if aged or elsewhere else level, under, elsewhere, aged, level, retired(found.age), *tail)
 
 
 def aside(section: Section, found: "evidence.Evidence | None", question: Question | None,
