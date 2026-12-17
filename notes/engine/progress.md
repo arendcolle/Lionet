@@ -109,3 +109,21 @@ Both methods share every step and contract. A method is one row in `src/lionet/m
 | R9 | An unknown method name failed only inside a search | Fixed. The server refuses to start |
 | R10, R11 | Three places read the last check's answer, one of them once per card | Fixed. `store.last_fit` is the only reader |
 | R12 | Opus looks again only at the runs named on the command line | Kept. Every run in a comparison is judged before it is scored |
+
+### Third score, all 32 tuning questions (run 3, before the review fixes)
+
+| | `classic` | `research` run 2 | `research` run 3 |
+|---|---|---|---|
+| Good people in the first ten places | 35% | 82% | 85% |
+| Good among the people shown | 35% | 82% | 87% |
+| Invited people found in the first 20 | 18 of 102 | 29 of 102 | 31 of 102 |
+| Cost a search at list price | $0.81 | $1.25 | $1.21 |
+
+- By domain: digital 95, stage 95, climate 92, visual 88, business 85, government 85, health 78, society 62.
+- Society is low because one question has 4 answers in total (a professor of Dutch studies in the Bay Area). The list now shows those 4 and stops, where run 2 filled the page with stored people nobody confirmed.
+- Misses by cause: neighbouring kind of work 34 (was 47), left the job 4, wrong place 3.
+- 4 searches at once: first people after 18 s, done after 195 s (median).
+
+### Held-out test, cut to fit a usage limit
+
+The owner set a limit on subscription usage on 2026-12-18. The held-out test therefore runs on 16 of the 32 held-out questions, two per domain, chosen by script to mirror the full set on organizer and tie. The new method runs first. The six tuning questions that the review fixes touch were not rerun; the held-out run uses the fixed code.
