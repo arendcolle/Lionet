@@ -147,16 +147,7 @@ def second_pass(ctx: StepContext, resolved: ResolveOut, chips: Chips, first: Dee
     if deepened.claim_ids:
         if linked is not None:
             link(ctx, linked)
-        rank_and_save(ctx, resolved, chips, stored_fit(ctx))
-
-
-def stored_fit(ctx: StepContext) -> FitOut:
-    """The output of the search's last fit step that ended ok, else an empty one."""
-    for step in reversed(ctx.store.list_steps(ctx.search_id)):
-        if step.step == "fit" and step.status == "ok":
-            output = ctx.store.get_payload(step.id)[1]
-            return FitOut.model_validate_json(output) if output else FitOut()
-    return FitOut()
+        rank_and_save(ctx, resolved, chips, ctx.store.last_fit(ctx.search_id))
 
 
 def first_heading(ctx: StepContext) -> int:
@@ -180,7 +171,7 @@ def refinish(ctx: StepContext, search: Search) -> None:
     if not stored:
         raise ValueError(f"search {search.id} has no stored lane outputs")
     resolved = run_step(ctx, "resolve", resolve.run, ResolveIn(outs=in_lane_order(outs)))
-    rank_and_save(ctx, resolved, search.chips, stored_fit(ctx))
+    rank_and_save(ctx, resolved, search.chips, ctx.store.last_fit(ctx.search_id))
 
 
 def run_lane(ctx: StepContext, lane: Lane, given: LaneIn) -> tuple[LaneOut, bool]:

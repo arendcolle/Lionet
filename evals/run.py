@@ -13,7 +13,7 @@ from pathlib import Path
 from evals.questions import DATA, QUESTIONS, Question, load
 from lionet import config, llm, net, present, score
 from lionet.config import Settings
-from lionet.contracts import FitOut, PublishOut
+from lionet.contracts import PublishOut
 from lionet.store import Store
 from lionet.worker import Worker, now
 
@@ -42,9 +42,7 @@ def people(store: Store, search_id: str) -> list[dict]:
     """The first KEEP open people as the results page lists them, each with its pages, lanes, tier and verdict."""
     found, today = store.get_search(search_id), now().date()
     ranked = {c.person_id: c for c in store.list_candidates(search_id, kept_only=True)}
-    fits = [FitOut.model_validate_json(store.get_payload(s.id)[1]) for s in store.list_steps(search_id)
-            if s.step == "fit" and s.status == "ok"]
-    fit = fits[-1] if fits else FitOut()
+    fit = store.last_fit(search_id)
     rows = []
     for card in present.results(store, found, today, shown=KEEP).cards:
         person, candidate = card.person, ranked[card.key]
