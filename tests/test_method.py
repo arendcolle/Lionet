@@ -123,8 +123,9 @@ class WholeRankTest(unittest.TestCase):
                    for n, p in enumerate(found, 1)]
         out = rank.fuse("s", entries, {"known": "in_list"}, {}, found, ASK,
                         {"yes": "yes", "partly": "partly", "no": "no", "known": "no"}, [], whole=True)
-        new = [c for c in out if c.section == "new" and not c.cut_reason and not c.aside]
-        self.assertLess([c.person_id for c in new].index("yes"), [c.person_id for c in new].index("words"))
+        new = {c.person_id: c.tier for c in out if c.section == "new" and not c.cut_reason and not c.aside}
+        self.assertEqual(new, {"yes": 3, "partly": 4, "lead": 5, "words": 7})
+        self.assertEqual(list(new), ["yes", "partly", "lead", "words"])
         self.assertEqual({c.person_id for c in out if c.aside == "unfit"}, {"no", "known"})
 
 

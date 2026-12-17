@@ -409,7 +409,7 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
 
     belgian holds the belgian_years parts, found the evidence and verdicts the fit check's answers, by first person id; unsure
     names the people it sent and got no verdict for, who stay as they were. With whole, a yes or partly covers place, tie
-    and institution too, so only a death cuts or sets such a person aside. Section network holds
+    and institution too, so only a death cuts or sets such a person aside, and whole_tier gives the tiers. Section network holds
     entries with a hit person in the list; equal scores are ordered by the first person id. People
     cut for no Belgian evidence who match the topic come back, up to EXEMPT_CAP; OpenAlex-only people are capped.
     Kept people set aside stand after the open ones, by ASIDES; headings 3 and 4 keep HEADING_CAP people each.
@@ -427,8 +427,9 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
         checked = bool(verdicts) and section == "new" and not any(p in unsure for p in e.person_ids)
         passed = whole and section == "new" and verdict in ("yes", "partly")
         level = tier(ev, question, "scout" in e.lane_ranks, verdict, checked)
-        if passed or (whole and level <= 4):
-            level = whole_tier(ev, verdict)
+        if whole:
+            # Nobody the researcher left out and the check did not confirm stands in the open list.
+            level = whole_tier(ev, verdict) if passed or level <= 4 else 7
         reason = None if passed else cut_reason(section, ev, question) if ev else unread_cut(section, e, entry_parts)
         rows.append(Row(BLANK if section == "network" else order_key(ev, question, level, verdict), e, section, entry_parts, ev,
                         level, reason, None if passed else aside(section, ev, question, verdict), passed))
