@@ -93,3 +93,19 @@ Both methods share every step and contract. A method is one row in `src/lionet/m
 
 148, 152 and 163 s, first people after 13 to 21 s. Reading the question 9 s, research 70 to 80 s, reading pages 30 to 50 s, check 14 to 25 s.
 `classic` on the same three questions: 117, 168 and 94 s, and its lookups after that ended at 117, 313 and 141 s.
+
+### Review of the whole change (Opus, 2026-12-18)
+
+| | Finding | Outcome |
+|---|---|---|
+| R1 | The check never saw a researched person whom the word matches had cut for place or tie | Fixed. The check takes the researcher's people in its order, cut or not, except after a death |
+| R2 | A researched person without a verdict stands above a "partly" | Kept. In run 2, 8 of 9 such people were good answers against 45 of 76 with "partly" |
+| R3 | A test used a real person's name | Fixed |
+| R4 | An old first record lowered a person the check confirmed | Fixed |
+| R5 | When the check fails, the list keeps the order of the word matches | Kept as the fallback. A failed check must not empty the list |
+| R6 | A long staff list could use all 24 checks | Fixed. At most 6 checks go to the staff's own network |
+| R7 | A network person with "partly" stands first on the page | Open, for the owner. None of the 26 network people in a first ten of run 2 was a good answer |
+| R8 | A one-word name no longer matched an initial | Fixed |
+| R9 | An unknown method name failed only inside a search | Fixed. The server refuses to start |
+| R10, R11 | Three places read the last check's answer, one of them once per card | Fixed. `store.last_fit` is the only reader |
+| R12 | Opus looks again only at the runs named on the command line | Kept. Every run in a comparison is judged before it is scored |
