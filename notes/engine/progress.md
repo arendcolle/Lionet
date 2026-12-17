@@ -84,11 +84,12 @@ Both methods share every step and contract. A method is one row in `src/lionet/m
 
 ### Fixed after run 2
 
-- A partial match with a tie stood above a full match without one. This was 17 of the 56 misses.
-- A stored person whom nobody confirmed filled the list when a question has few answers. They now stand in the folded group.
+- A partial match with a tie stood above a full match without one. This was 16 of the 56 misses.
+- A stored person whom nobody confirmed filled the list when a question has few answers (10 of the 56). They now stand in the folded group.
 - A middle initial on the page hid the person the researcher named.
 - A page that names twenty people took up to 45 s in one call. It now takes several calls of at most six people.
 
 ### Time of one search with nothing else running (run `time-research-1`, before the last fix)
 
 148, 152 and 163 s, first people after 13 to 21 s. Reading the question 9 s, research 70 to 80 s, reading pages 30 to 50 s, check 14 to 25 s.
+`classic` on the same three questions: 117, 168 and 94 s, and its lookups after that ended at 117, 313 and 141 s.
