@@ -43,8 +43,8 @@ class MethodTest(unittest.TestCase):
 class LeadNameTest(unittest.TestCase):
     def test_a_middle_initial_on_the_page_does_not_hide_the_person_the_researcher_named(self):
         """Staff pages write a middle initial that press pages leave out."""
-        self.assertTrue(scout_lane.same_person("George Zodrow", "George R. Zodrow"))
-        self.assertFalse(scout_lane.same_person("George Zodrow", "Gina R. Zodrow"))
+        self.assertTrue(scout_lane.same_person("Anna Peeters", "Anna R. Peeters"))
+        self.assertFalse(scout_lane.same_person("Anna Peeters", "Bram R. Peeters"))
 
 
 class CheckTest(unittest.TestCase):
@@ -54,10 +54,11 @@ class CheckTest(unittest.TestCase):
         self.store.create_search(Search(id="s1", question=TEXT, status="done", code_sha="abc", dirty=False, llm_mode="replay",
                                         settings_json="{}", boot_id="boot", created_at=datetime(2026, 11, 3, tzinfo=UTC)))
 
-    def candidate(self, name: str, at: int, lane: str = "seeds", section: str = "new", aside: str | None = None) -> Candidate:
+    def candidate(self, name: str, at: int, lane: str = "seeds", section: str = "new", aside: str | None = None,
+                  cut: str | None = None) -> Candidate:
         found = self.store.resolve_person([Identifier(scheme="seed", value=name)], name)
         return Candidate(search_id="s1", person_id=found.id, person_ids=[found.id], section=section, rank=at, score=1.0,
-                         lane_ranks={lane: at}, hit_person_ids=[found.id], tier=3, aside=aside)
+                         lane_ranks={lane: at}, hit_person_ids=[found.id], tier=3, aside=aside, cut_reason=cut)
 
     def run_check(self, people: list[Candidate], answer):
         self.store.save_candidates("s1", people, [])
@@ -79,12 +80,17 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(card.why, "Leads a wind company.")
 
     def test_the_network_goes_first_then_the_researched_people_and_the_limit_cuts_the_rest(self):
-        """Whoever can stand at the top of the page is checked before anyone else."""
+        """Whoever can stand at the top of the page is checked first, and a researched person also when the word matches
+        cut them or set them aside, since the check judges place and tie itself. A death stays a cut."""
         stored = [self.candidate(f"Stored {n}", n) for n in range(1, check.MAX_PEOPLE + 1)]
-        researched, known = self.candidate("Ann Lead", 90, "scout"), self.candidate("Bea Known", 1, section="network")
-        picked = check.candidates([*stored, researched, known, self.candidate("Cas Away", 1, "scout", aside="outside")])
+        known = [self.candidate(f"Known {n}", n, section="network") for n in range(1, check.MAX_NETWORK + 2)]
+        named = [self.candidate("Ann Lead", 3, "scout"), self.candidate("Cas Away", 1, "scout", aside="outside"),
+                 self.candidate("Dee Untied", 2, "scout", cut="no_tie")]
+        died, hidden = self.candidate("Eli Gone", 4, "scout", cut="died"), self.candidate("Fay Cut", 1, cut="no_tie")
+        picked = check.candidates([*stored, *named, *known, died, hidden])
+        first = [*known[:check.MAX_NETWORK], named[1], named[2], named[0]]
         self.assertEqual([c.person_id for c in picked],
-                         [c.person_id for c in [known, researched, *stored[:check.MAX_PEOPLE - 2]]])
+                         [c.person_id for c in [*first, *stored[:check.MAX_PEOPLE - len(first)]]])
 
     def test_a_failed_call_leaves_one_person_unsure_and_the_others_with_a_verdict_and_reason(self):
         """One failed look-up never costs the other people their verdict."""
@@ -127,6 +133,18 @@ class WholeRankTest(unittest.TestCase):
         self.assertEqual(new, {"yes": 3, "partly": 4, "lead": 5, "words": 7})
         self.assertEqual(list(new), ["yes", "partly", "lead", "words"])
         self.assertEqual({c.person_id for c in out if c.aside == "unfit"}, {"no", "known"})
+
+    def test_a_yes_lifts_a_cut_for_a_missing_tie_and_an_old_record_moves_a_confirmed_person_nowhere(self):
+        """The check judged the tie and what the person does today, so the word matches no longer cut or lower them."""
+        ask = Question(chips=Chips(topics=[Chip(text="wind energy", origin="edited")],
+                                   tie=Chip(text="Belgian", origin="edited"), version=2), country="US")
+        old = evidence.Evidence(age=evidence.Age(back=40, first=1986))
+        found = {"old": old, "fresh": evidence.Evidence(), "untied": evidence.Evidence()}
+        entries = [Entry(name_key=p, person_ids=[p], hit_person_ids=[p], lane_ranks={"scout": n}) for n, p in enumerate(found, 1)]
+        plain = {c.person_id: c.cut_reason for c in rank.fuse("s", entries, {}, {}, found, ask)}
+        out = rank.fuse("s", entries, {}, {}, found, ask, {"old": "yes", "fresh": "yes"}, [], whole=True)
+        self.assertEqual(plain, dict.fromkeys(found, "no_tie"))
+        self.assertEqual([(c.person_id, c.cut_reason) for c in out], [("old", None), ("fresh", None), ("untied", "no_tie")])
 
 
 if __name__ == "__main__":

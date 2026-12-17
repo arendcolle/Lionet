@@ -5,6 +5,8 @@ from lionet.steps import StepContext, as_of, fan_out
 
 TASK = "check"
 MAX_PEOPLE = 24
+# A long staff list must not use up the check before the researcher's people.
+MAX_NETWORK = 6
 FACTS = 12
 
 
@@ -13,10 +15,18 @@ def records_of(candidate: Candidate) -> list[str]:
 
 
 def candidates(ranked: list[Candidate]) -> list[Candidate]:
-    """The first MAX_PEOPLE kept people whom nobody set aside: the staff's own network, which stands first on the page,
-    then those the researcher named, since it chose them for the question, then the others by rank."""
+    """The first MAX_PEOPLE people to check: MAX_NETWORK of the staff's own network, which stands first on the page, then
+    the people the researcher named, in its order, then the other kept people by rank.
+
+    The researcher's people count also when the word matches cut them or set them aside, except for a death: the
+    check judges the place, the tie and the institution itself.
+    """
     open_ = [c for c in ranked if c.cut_reason is None and c.aside is None]
-    return sorted(open_, key=lambda c: (c.section != "network", "scout" not in c.lane_ranks, c.rank))[:MAX_PEOPLE]
+    network = [c for c in open_ if c.section == "network"][:MAX_NETWORK]
+    named = sorted((c for c in ranked if c.section == "new" and "scout" in c.lane_ranks and c.cut_reason != "died"),
+                   key=lambda c: c.lane_ranks["scout"])
+    others = [c for c in open_ if c.section == "new" and "scout" not in c.lane_ranks]
+    return [*network, *named, *sorted(others, key=lambda c: c.rank)][:MAX_PEOPLE]
 
 
 def facts(name: str, claims: list[Claim], urls: dict[str, str]) -> str:
@@ -35,7 +45,7 @@ def run(ctx: StepContext, inp: FitIn) -> FitOut:
     """
     if inp.chips.version < 2:
         return FitOut(note="chips stored before this round, so no check")
-    people = candidates(ctx.store.list_candidates(ctx.search_id, kept_only=True))
+    people = candidates(ctx.store.list_candidates(ctx.search_id))
     if not people:
         return FitOut(note="nobody to check")
     claims: dict[str, list[Claim]] = {}
