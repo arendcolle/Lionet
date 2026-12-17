@@ -738,9 +738,11 @@ def heading_of(candidate: Candidate) -> str:
 
 def is_open(candidate: Candidate, chips: Chips | None) -> bool:
     """Whether the candidate stands in the open list the count and the map read: always on chips before version 2,
-    else a network person, one without a tier, or one not set aside under headings 1 to 3."""
-    if chips is None or chips.version < 2 or candidate.section == "network" or candidate.tier is None:
+    else a network person or one without a tier whom nobody set aside, or one not set aside under headings 1 to 3."""
+    if chips is None or chips.version < 2 or candidate.tier is None:
         return True
+    if candidate.section == "network":
+        return candidate.aside is None
     return candidate.aside is None and rank.heading(candidate.tier, candidate.fit.tie_grade if candidate.fit else "none") <= 3
 
 

@@ -4,7 +4,7 @@ from lionet.llm import FixtureMissing
 from lionet.steps import StepContext, as_of, fan_out
 
 TASK = "check"
-MAX_PEOPLE = 20
+MAX_PEOPLE = 24
 FACTS = 12
 
 
@@ -13,10 +13,10 @@ def records_of(candidate: Candidate) -> list[str]:
 
 
 def candidates(ranked: list[Candidate]) -> list[Candidate]:
-    """The first MAX_PEOPLE kept people of the new section whom nobody set aside: those the researcher named first,
-    since it chose them for the question, then the others by rank."""
-    open_ = [c for c in ranked if c.section == "new" and c.cut_reason is None and c.aside is None]
-    return sorted(open_, key=lambda c: ("scout" not in c.lane_ranks, c.rank))[:MAX_PEOPLE]
+    """The first MAX_PEOPLE kept people whom nobody set aside: the staff's own network, which stands first on the page,
+    then those the researcher named, since it chose them for the question, then the others by rank."""
+    open_ = [c for c in ranked if c.cut_reason is None and c.aside is None]
+    return sorted(open_, key=lambda c: (c.section != "network", "scout" not in c.lane_ranks, c.rank))[:MAX_PEOPLE]
 
 
 def facts(name: str, claims: list[Claim], urls: dict[str, str]) -> str:

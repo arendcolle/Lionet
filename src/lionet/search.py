@@ -139,7 +139,10 @@ def finish(ctx: StepContext, outs: list[LaneOut], chips: Chips, first: DeepenOut
 
 def second_pass(ctx: StepContext, resolved: ResolveOut, chips: Chips, first: DeepenOut, linked: list[str] | None) -> None:
     """Look up the people the first pass left out, picked from the list saved after the fit check; when that added
-    claims, link the employers of linked again (when given) and rank and save with the stored fit verdicts."""
+    claims, link the employers of linked again (when given) and rank and save with the stored fit verdicts. A method
+    without lookups makes no pass."""
+    if not method.of(ctx.settings).lookups:
+        return
     deepened = look_up(ctx, DeepenIn(chips=chips, skip=first.picked, used=first.gaps))
     if deepened.claim_ids:
         if linked is not None:
@@ -204,9 +207,12 @@ def run(ctx: StepContext, search: Search) -> Callable[[], None]:
     each lane ends but the last, then the steps after the lanes.
 
     The first lookup pass starts after the seeds publish, beside the other lanes, and the steps after the lanes wait
-    for it. The web_topic lane starts once every lane before it has ended and been published. A lane that raises keeps
-    its error row and counts as an empty output; raises RuntimeError when every lane did.
+    for it. The method says which lanes run and whether the lookup passes do. The web_topic lane starts once every lane
+    before it has ended and been published. A lane that raises keeps its error row and counts as an empty output; raises
+    RuntimeError when every lane did.
     """
+    how = method.of(ctx.settings)
+    lanes = [lane for lane in LANES if how.lanes is None or lane.name in how.lanes]
     inp = ParseIn(question=search.question)
     if search.chips is not None:
         chips = skip_step(ctx, "parse", inp, ParseOut(chips=search.chips)).chips
@@ -219,25 +225,25 @@ def run(ctx: StepContext, search: Search) -> Callable[[], None]:
         except Exception:  # noqa: BLE001 the error is kept on the step row and a lane builds the index when it needs it
             pass
     lane_in = LaneIn(search_id=search.id, chips=chips, depth=search.depth, question=search.question)
-    outs: list[LaneOut | None] = [None] * len(LANES)
+    outs: list[LaneOut | None] = [None] * len(lanes)
     failed, started = 0, None
-    with ThreadPoolExecutor(max_workers=len(LANES) + 1, thread_name_prefix="lionet-lane") as pool:
+    with ThreadPoolExecutor(max_workers=len(lanes) + 1, thread_name_prefix="lionet-lane") as pool:
         def submit(i: int, given: LaneIn) -> Future[tuple[LaneOut, bool]]:
-            return pool.submit(copy_context().run, run_lane, ctx, LANES[i], given)
+            return pool.submit(copy_context().run, run_lane, ctx, lanes[i], given)
 
         def ready(i: int) -> bool:
-            if LANES[i].name == FIRST:
+            if lanes[i].name == FIRST:
                 return True
-            if any(outs[j] is None for j, lane in enumerate(LANES) if lane.name == FIRST):
+            if any(outs[j] is None for j, lane in enumerate(lanes) if lane.name == FIRST):
                 return False
-            return LANES[i].name != WAITS or None not in outs[:i]
+            return lanes[i].name != WAITS or None not in outs[:i]
 
-        waiting, pending = list(range(len(LANES))), {}
+        waiting, pending = list(range(len(lanes))), {}
         while waiting or pending:
             for i in [i for i in waiting if ready(i)]:
                 waiting.remove(i)
                 given = lane_in
-                if LANES[i].name == WAITS:
+                if lanes[i].name == WAITS:
                     given = lane_in.model_copy(update={"first_heading": first_heading(ctx)})
                 pending[submit(i, given)] = i
             done, _ = wait(pending, return_when=FIRST_COMPLETED)
@@ -246,12 +252,12 @@ def run(ctx: StepContext, search: Search) -> Callable[[], None]:
                 outs[i], error = future.result()
                 failed += error
                 filled = [o for o in outs if o is not None]
-                if len(filled) < len(LANES):
+                if len(filled) < len(lanes):
                     given = PublishIn(lanes=[o.lane for o in filled], chips=chips)
                     run_step(ctx, "publish", publish(filled, outs[i]), given)
-                    if LANES[i].name == FIRST:
+                    if lanes[i].name == FIRST and how.lookups:
                         started = pool.submit(copy_context().run, first_pass, ctx, chips)
-    if failed == len(LANES):
+    if failed == len(lanes):
         raise RuntimeError("every lane failed")
     first = started.result() if started else DeepenOut()
     return finish(ctx, in_lane_order(outs), chips, first)

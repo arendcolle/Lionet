@@ -286,9 +286,11 @@ def order_key(found: "evidence.Evidence | None", question: Question | None, leve
 def aside(section: Section, found: "evidence.Evidence | None", question: Question | None,
           verdict: FitVerdict | None) -> Aside | None:
     """Why a person stands outside the open list: outside a required area, abroad under a US place, or a fit check
-    "no". None in the network section, without evidence or on chips stored before version 2."""
-    if section == "network" or found is None or question is None or question.chips.version < 2:
+    "no". In the network section only a "no" does. None without evidence or on chips stored before version 2."""
+    if found is None or question is None or question.chips.version < 2:
         return None
+    if section == "network":
+        return "unfit" if verdict == "no" else None
     place = place_fit(found, question)
     if place == "outside" and parse.place_must(question.chips):
         return "outside"
@@ -424,6 +426,8 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
         checked = bool(verdicts) and section == "new" and not any(p in unsure for p in e.person_ids)
         passed = whole and section == "new" and verdict in ("yes", "partly")
         level = whole_tier(ev, verdict) if passed else tier(ev, question, "scout" in e.lane_ranks, verdict, checked)
+        # A researched person past the check's limit stands after everyone it said yes to.
+        level += whole and not passed and level in (1, 3)
         reason = None if passed else cut_reason(section, ev, question) if ev else unread_cut(section, e, entry_parts)
         rows.append(Row(BLANK if section == "network" else order_key(ev, question, level, verdict), e, section, entry_parts, ev,
                         level, reason, None if passed else aside(section, ev, question, verdict), passed))
