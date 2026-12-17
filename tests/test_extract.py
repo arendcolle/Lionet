@@ -452,6 +452,14 @@ class ExtractTest(unittest.TestCase):
             self.read_all([self.source(text)], leads, stub)
             self.assertEqual([(task, list(data)) for task, data in stub.data], [("extract", ["page"])] * 2)
 
+    def test_a_page_with_many_leads_takes_several_short_calls_that_together_name_each_lead_once(self):
+        """No lead is lost or asked twice when a long list of names is split over calls."""
+        names, stub = [f"Person {chr(65 + n)}mith" for n in range(extract.LEADS_PER_CALL * 2 + 1)], RecordingLLM()
+        self.read_all([self.source("Page one")], [names], stub)
+        blocks = [data["leads"].split("\n") for _, data in stub.data]
+        self.assertEqual(sorted(len(b) for b in blocks), [1, extract.LEADS_PER_CALL, extract.LEADS_PER_CALL])
+        self.assertEqual(sorted(n for b in blocks for n in b), names)
+
     def test_a_lead_name_holding_its_closing_tag_fails_its_chunk_only_and_wrong_length_leads_raise(self):
         """A TagError from a lead name gives a chunk row for that page while the next page is read.
 

@@ -3,6 +3,7 @@ import re
 from bisect import bisect_right
 from collections.abc import Callable
 from datetime import date
+from itertools import batched
 from urllib.parse import urlsplit
 
 from pydantic import ValidationError
@@ -46,6 +47,8 @@ EDGE = "<>()[]{}\"',.;:"
 # An email or phone counts as a person's when it starts this near a place the text writes their name.
 CONTACT_REACH = 300
 CHUNK_CHARS = 6_000
+# A call takes as long as its answer, and a page that names twenty leads took 45 seconds in one call.
+LEADS_PER_CALL = 6
 # A relation quote is looked for this far from the start of its mention quote, so each speaker keeps their own line.
 NEAR_CHARS = 1_500
 # A lead's place stands this near the lead's name on a page, and its quote is cut to this many characters.
@@ -209,9 +212,11 @@ def anchored(source: Source, start: int, end: int, mention: PageMention, person:
     return _attached(source, end, span, mention)
 
 
-def leads_block(names: list[str]) -> str:
-    """The names with white space collapsed, empty and repeated ones left out, one per line."""
-    return "\n".join(dict.fromkeys(n for n in (" ".join(name.split()) for name in names) if n))
+def leads_blocks(names: list[str]) -> list[str]:
+    """The names with white space collapsed, empty and repeated ones left out, one per line and LEADS_PER_CALL to a
+    block; one empty block without names."""
+    lines = dict.fromkeys(n for n in (" ".join(name.split()) for name in names) if n)
+    return ["\n".join(part) for part in batched(lines, LEADS_PER_CALL)] or [""]
 
 
 def read_all(ctx: StepContext, sources: list[Source],
@@ -219,16 +224,17 @@ def read_all(ctx: StepContext, sources: list[Source],
     """Every person each page names, in page order, from one extract call per chunk, ctx.settings.llm_workers at once.
 
     With leads (leads[i] for sources[i], ValueError if the lengths differ), a page with lead names is read for those
-    people only, by the extract_leads task.
+    people only, by the extract_leads task, one call per chunk and block of names.
 
     The answers are checked on the calling thread, page by page and chunk by chunk. A chunk whose call fails gives a
     row with the error and a warning; any other exception is raised once every call is logged.
     """
     if leads is not None and len(leads) != len(sources):
         raise ValueError(f"{len(leads)} lead lists for {len(sources)} pages")
-    blocks = [leads_block(names) for names in leads or [[] for _ in sources]]
-    spans = [chunks(source.text) for source in sources]
-    parts = [(source, start, end, block) for source, block, cuts in zip(sources, blocks, spans) for start, end in cuts]
+    blocks = [leads_blocks(names) for names in leads or [[] for _ in sources]]
+    spans = [[(i, start, end, block) for i, (start, end) in enumerate(chunks(source.text), 1) for block in mine]
+             for source, mine in zip(sources, blocks)]
+    parts = [(source, start, end, block) for source, mine in zip(sources, spans) for _, start, end, block in mine]
 
     def ask(part: tuple[Source, int, int, str]) -> list[PageMention]:
         source, start, end, block = part
@@ -238,11 +244,11 @@ def read_all(ctx: StepContext, sources: list[Source],
 
     answers = iter(fan_out(ask, parts, ctx.settings.llm_workers))
     pages = []
-    for source, cuts in zip(sources, spans):
+    for source, mine in zip(sources, spans):
         found: list[Located] = []
         considered: list[Considered] = []
-        for i, (start, end) in enumerate(cuts, 1):
-            people, where = next(answers), f"chunk {i} of {len(cuts)} [{start}:{end}]"
+        for i, start, end, _ in mine:
+            people, where = next(answers), f"chunk {i} of {mine[-1][0]} [{start}:{end}]"
             if isinstance(people, (TagError, LLMCallError, ValidationError, FixtureMissing)):
                 ctx.log.warning("extract on %s, %s: %s: %s", source.url, where, type(people).__name__, people)
                 considered.append(Considered(person_key=source.url, name="", stage="chunk", kept=False,
