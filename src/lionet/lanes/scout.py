@@ -1,5 +1,5 @@
 """Scout lane: a web researcher names people and pages, Lionet reads the pages itself and keeps only the leads on them."""
-from lionet import extract, pageread, scout
+from lionet import extract, method, pageread, scout
 from lionet.contracts import (
     ClaimDraft,
     Considered,
@@ -75,8 +75,9 @@ def run(ctx: StepContext, inp: LaneIn) -> LaneOut:
         return LaneOut(lane=name, query="", total_seen=0, considered=[web.note(reason)])
     if ctx.http is None or ctx.llm is None:
         raise RuntimeError("the scout lane needs an HTTP client and an LLM")
-    leads, considered = scout.find(ctx, inp.question, inp.chips)
-    query = "; ".join(scout.angles(inp.chips))
+    researcher = method.of(ctx.settings).researcher
+    leads, considered = scout.find(ctx, inp.question, inp.chips, researcher)
+    query = "; ".join(researcher.angles(inp.chips))
     wanted, rows = to_read(leads)
     considered += rows
     givers = {key: [lead for lead in leads if key in {scout.page_key(p) for p in lead.pages[:PAGES_PER_LEAD]}]

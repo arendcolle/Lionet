@@ -7,7 +7,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextvars import copy_context
 from functools import partial
 
-from lionet import deepen, fitcheck, geo, orgs, parse, rank, resolve
+from lionet import deepen, geo, method, orgs, parse, rank, resolve
 from lionet.contracts import (
     Chips,
     CitiesIn,
@@ -85,7 +85,7 @@ def publish(outs: list[LaneOut], done: LaneOut) -> Callable[[StepContext, Publis
 
 def rank_and_save(ctx: StepContext, resolved: ResolveOut, chips: Chips, fit: FitOut) -> None:
     ranked = run_step(ctx, "rank", rank.run,
-                      RankIn(entries=resolved.entries, chips=chips, verdicts=fit.verdicts, unsure=fit.unsure))
+                      RankIn(entries=resolved.entries, chips=chips, verdicts=fit.verdicts, unsure=fit.unsure, whole=fit.whole))
     run_step(ctx, "save", save, SaveIn(candidates=ranked.candidates, flags=resolved.flags))
 
 
@@ -129,7 +129,7 @@ def finish(ctx: StepContext, outs: list[LaneOut], chips: Chips, first: DeepenOut
     resolved = run_step(ctx, "resolve", resolve.run, ResolveIn(outs=outs))
     rank_and_save(ctx, resolved, chips, FitOut())
     try:
-        fit = run_step(ctx, "fit", fitcheck.run, FitIn(question=ctx.store.get_search(ctx.search_id).question, chips=chips))
+        fit = run_step(ctx, "fit", method.of(ctx.settings).fit.run, FitIn(question=ctx.store.get_search(ctx.search_id).question, chips=chips))
     except Exception:  # noqa: BLE001 any error is kept on the step row and the ranking before it stands
         fit = FitOut()
     if fit.verdicts:

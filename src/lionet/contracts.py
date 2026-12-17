@@ -882,6 +882,7 @@ class RankIn(Model):
     chips: Chips
     verdicts: dict[str, FitVerdict] = {}
     unsure: list[str] = []
+    whole: bool = False
 
 
 class RankOut(Model):
@@ -896,6 +897,9 @@ class FitIn(Model):
 
 class FitOut(Model):
     verdicts: dict[str, FitVerdict] = {}
+    reasons: dict[str, str] = {}
+    # Whether a verdict covers the whole question: the job, the place, the tie and the institution.
+    whole: bool = False
     unsure: list[str] = []
     note: str = ""
 
@@ -907,6 +911,11 @@ class FitRow(Model):
 
 class FitAnswer(Model):
     people: list[FitRow] = []
+
+
+class CheckAnswer(Model):
+    fit: FitVerdict
+    reason: str = ""
 
 
 class SaveIn(Model):

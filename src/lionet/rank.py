@@ -217,11 +217,18 @@ def tier(found: "evidence.Evidence | None", question: Question | None, researche
         match = True
     if found.institution.required and not found.institution.match:
         match = researched = False
-    if match or (current and researched):
+    if match or (current and researched and verdict is None):
         return (1 if fits else 2) if tied else (3 if fits else 4)
     if tied:
         return 5 if found.topic.words else 6
     return 6 if found.topic.words else 7
+
+
+def whole_tier(found: "evidence.Evidence | None", verdict: FitVerdict) -> int:
+    """The tier for a yes or partly on the whole question, which outranks the word matches: 1 and 2 with a tie on the
+    card, 3 and 4 without."""
+    tied = found is not None and found.belgian.grade in TIED
+    return (1 if tied else 3) + (verdict == "partly")
 
 
 def heading(level: int, tie_grade: TieGrade) -> int:
@@ -339,6 +346,7 @@ class Row(NamedTuple):
     level: int
     reason: CutReason | None
     aside: Aside | None
+    passed: bool
 
 
 def exempt(rows: list[Row], question: Question | None) -> set[int]:
@@ -392,12 +400,13 @@ def over_cap(kept: list[Row], question: Question | None) -> set[int]:
 def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
          belgian: dict[str, ScorePart] | None = None, found: dict[str, "evidence.Evidence"] | None = None,
          question: Question | None = None, verdicts: dict[str, FitVerdict] | None = None,
-         unsure: list[str] | None = None) -> list[Candidate]:
+         unsure: list[str] | None = None, whole: bool = False) -> list[Candidate]:
     """Score each entry by the sum of its parts, order the new section by tier, then score, and number each section,
     kept entries apart from cut ones.
 
     belgian holds the belgian_years parts, found the evidence and verdicts the fit check's answers, by first person id; unsure
-    names the people it sent and got no verdict for, who stay as they were. Section network holds
+    names the people it sent and got no verdict for, who stay as they were. With whole, a yes or partly covers place, tie
+    and institution too, so only a death cuts or sets such a person aside. Section network holds
     entries with a hit person in the list; equal scores are ordered by the first person id. People
     cut for no Belgian evidence who match the topic come back, up to EXEMPT_CAP; OpenAlex-only people are capped.
     Kept people set aside stand after the open ones, by ASIDES; headings 3 and 4 keep HEADING_CAP people each.
@@ -413,13 +422,14 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
         # A merge can change a card's first record, so any of its records may carry the answer.
         verdict = next((verdicts[p] for p in e.person_ids if p in verdicts), None)
         checked = bool(verdicts) and section == "new" and not any(p in unsure for p in e.person_ids)
-        level = tier(ev, question, "scout" in e.lane_ranks, verdict, checked)
-        reason = cut_reason(section, ev, question) if ev else unread_cut(section, e, entry_parts)
+        passed = whole and section == "new" and verdict in ("yes", "partly")
+        level = whole_tier(ev, verdict) if passed else tier(ev, question, "scout" in e.lane_ranks, verdict, checked)
+        reason = None if passed else cut_reason(section, ev, question) if ev else unread_cut(section, e, entry_parts)
         rows.append(Row(BLANK if section == "network" else order_key(ev, question, level, verdict), e, section, entry_parts, ev,
-                        level, reason, aside(section, ev, question, verdict)))
+                        level, reason, None if passed else aside(section, ev, question, verdict), passed))
     rows.sort(key=lambda r: (*r.key, -score(r.parts), r.entry.person_ids[0]))
     back = exempt(rows, question)
-    rows = [r._replace(reason=(None if n in back else r.reason or no_tie(r.section, r.found, question))
+    rows = [r._replace(reason=(None if n in back or r.passed else r.reason or no_tie(r.section, r.found, question))
                         or death_cut(r.section, r.found, question))
             for n, r in enumerate(rows)]
     rows.sort(key=lambda r: 0 if r.reason else ASIDES.index(r.aside))
@@ -473,4 +483,4 @@ def run(ctx: StepContext, inp: RankIn) -> RankOut:
         found[e.person_ids[0]] = evidence.of({p: schemes.get(p, frozenset()) for p in on_card},
                                              [c for p in on_card for c in by_person.get(p, [])], facts, question, today, names)
     return RankOut(candidates=fuse(ctx.search_id, inp.entries, statuses, belgian_list(inp.entries, claims, facts),
-                                   found, question, inp.verdicts, unsure=inp.unsure))
+                                   found, question, inp.verdicts, unsure=inp.unsure, whole=inp.whole))
