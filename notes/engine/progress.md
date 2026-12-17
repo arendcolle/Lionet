@@ -20,3 +20,14 @@ Both methods share every step and contract. A method is one row in `src/lionet/m
 `check` returns the same `FitOut` (yes, partly, no) as `fitcheck`, so `rank` stays the only owner of the order. One change in `rank.tier`: a person the researcher found counts as confirmed only when no verdict says otherwise. In `classic` those people have no verdict, so nothing changes there.
 
 `LIONET_METHOD` picks the method, default `classic`. The model belongs to the method and not to `llm.MODEL`. The prompt hash contains the model, so recorded answers for `classic` stay valid.
+- The switch is built: `method.py`, `check.py`, prompts `research.md` and `check.md`, `AGENTS` in `llm.py`. `LIONET_MODELS=task=model` swaps a model for a test. The old pipeline's 1251 tests pass unchanged.
+- First live question on `research` ("program directors of theaters in New York City"): the first ten all fit, $1.39, 202 s. Of that, the researcher took 83 s, reading its pages another 80 s, the check 20 s.
+- Subagents share one budget of 200 web searches a turn. Work that searches a lot runs through `evals/agent.py`, one `claude -p` session per call.
+- H6 and H7 wait: the MagicX public key and the Treg token in the Keychain were cut at 128 characters by the password prompt, and both services refuse them. MagicX is a typing aid that needs a catalog set up in its web editor, and it returns suggestions for the next words. It does not replace `parse` on the server.
+
+### The gold set
+
+- 130 real events collected, 65 used. 64 questions: 8 domains with 8 each, half for tuning and half held out, plus 7 questions a customer typed. `python -m evals.run NAME --method M --questions tune`, then `evals.judge NAME`, then `evals.scorecard NAME`.
+- Who gets invited, from the 372 guests of those events: 48% lead an organization or department, 47% are established experts or makers, 5% are early in their career. 48% work in the event's area. At Belgian events 51% have a tie to Belgium, and 17 of 27 guest lists mix people with and without one.
+- Rules that follow. Rank people who lead or are established above people early in their career. Place limits the list only when the question asks for people from there. A tie is a bonus unless the question asks for it.
+- The judge was tested on 122 people with a known answer. Sonnet: 46 of 58 invited people scored good and 63 of 64 people from another subject a miss, $1.43. Opus: 48 of 58 and 60 of 64, $4.33. They agree on 114. Sonnet gives up sooner on people with little on the web, so Opus looks again at its "unknown" answers.

@@ -16,7 +16,7 @@ from lionet.contracts import clean_name, name_key
 
 LABELS = DATA / "labels.json"
 CALIBRATION = DATA / "calibration"
-MODEL = "opus"
+MODEL, SECOND = "sonnet", "opus"
 BATCH = 4
 TOP = 10
 
@@ -129,6 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("runs", nargs="*")
     parser.add_argument("--calibrate", help="a model to test on people with a known answer")
     parser.add_argument("--top", type=int, default=TOP)
+    parser.add_argument("--model", default=MODEL)
     args = parser.parse_args(argv)
     if args.calibrate:
         calibrate(args.calibrate, [q for q in load("tune") if q.invited])
@@ -136,7 +137,14 @@ def main(argv: list[str] | None = None) -> int:
     questions = {q.id: q for q in load()}
     pairs = [Pair(question=qid, name=p["name"], said=said(p)) for run in args.runs for qid, r in results(run).items()
              if qid in questions for p in r["people"][:args.top]]
-    print(f"${label(pairs, questions):.2f}")
+    usd = label(pairs, questions, args.model)
+    # The cheaper judge gives up sooner on people with little on the web, so the stronger one looks again.
+    labels = read()
+    unsure = [p for p in pairs if (found := labels.get(p.key())) and found["wrong"] == "unknown" and found["by"] != SECOND]
+    LABELS.write_text(json.dumps({k: v for k, v in labels.items() if k not in {p.key() for p in unsure}}, indent=1,
+                                 ensure_ascii=False))
+    usd += label(unsure, questions, SECOND)
+    print(f"${usd:.2f}")
     return 0
 
 
