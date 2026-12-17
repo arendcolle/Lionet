@@ -7,6 +7,7 @@ from pathlib import Path
 from lionet import check, evidence, method, present, rank, search
 from lionet.config import Settings
 from lionet.contracts import Candidate, CheckAnswer, Chip, Chips, Entry, FitIn, FitOut, Identifier, Question, Search, StepRun
+from lionet.lanes import scout as scout_lane
 from lionet.llm import FixtureMissing
 from lionet.steps import StepContext
 from lionet.worker import new_id, now
@@ -37,6 +38,13 @@ class MethodTest(unittest.TestCase):
             if path.stem in ("method", "check", "scout", "search", "rank", "extract", "llm") or path.parent.name == "lanes":
                 self.assertFalse([n for n in names if n.startswith("lionet.") and n.split(".")[1] in pages
                                   and path.parent.name != "web"], path.name)
+
+
+class LeadNameTest(unittest.TestCase):
+    def test_a_middle_initial_on_the_page_does_not_hide_the_person_the_researcher_named(self):
+        """Staff pages write a middle initial that press pages leave out."""
+        self.assertTrue(scout_lane.same_person("George Zodrow", "George R. Zodrow"))
+        self.assertFalse(scout_lane.same_person("George Zodrow", "Gina R. Zodrow"))
 
 
 class CheckTest(unittest.TestCase):

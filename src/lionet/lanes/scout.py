@@ -23,11 +23,12 @@ JOBS = ("works_at", "worked_at", "affiliated_with")
 
 
 def same_person(lead: str, found: str) -> bool:
-    """Whether a page's name is the lead: the same words, or the same last word with an initial for the first word."""
+    """Whether a page's name is the lead: the same words, the same first and last word around others, so a middle name on
+    one side does not hide the person, or the same last word with an initial for the first word."""
     a, b = (name_key(clean_name(x)).split() for x in (lead, found))
-    if not a or not b:
-        return False
-    return a == b or (a[-1] == b[-1] and any(len(x[0]) == 1 and y[0].startswith(x[0]) for x, y in ((a, b), (b, a))))
+    if len(a) < 2 or len(b) < 2 or a[-1] != b[-1]:
+        return bool(a) and a == b
+    return a[0] == b[0] or any(len(x[0]) == 1 and y[0].startswith(x[0]) for x, y in ((a, b), (b, a)))
 
 
 def note(ctx: StepContext, inp: LaneIn) -> str | None:
