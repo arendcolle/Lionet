@@ -4,9 +4,9 @@ import unittest
 from datetime import UTC, datetime
 from pathlib import Path
 
-from lionet import check, evidence, method, rank, search
+from lionet import check, evidence, method, present, rank, search
 from lionet.config import Settings
-from lionet.contracts import Candidate, CheckAnswer, Chip, Chips, Entry, FitIn, Identifier, Question, Search
+from lionet.contracts import Candidate, CheckAnswer, Chip, Chips, Entry, FitIn, FitOut, Identifier, Question, Search, StepRun
 from lionet.llm import FixtureMissing
 from lionet.steps import StepContext
 from lionet.worker import new_id, now
@@ -57,6 +57,18 @@ class CheckTest(unittest.TestCase):
         return check.run(StepContext(search_id="s1", store=self.store, llm=llm, http=None, now=now, new_id=new_id,
                                      log=logging.getLogger("lionet.step"), settings=self.settings),
                          FitIn(question=TEXT, chips=ASK.chips))
+
+    def test_the_card_shows_what_the_last_finished_check_said(self):
+        """The reason has one home, the check's stored answer, and the card reads it there."""
+        ann = self.candidate("Ann Good", 1)
+        self.store.save_candidates("s1", [ann], [])
+        for at, reason in enumerate(("An older answer.", "Leads a wind company.")):
+            given = StepRun(id=f"fit{at}", search_id="s1", seq=0, step="fit", status="running", started_at=now(), input_model="FitIn")
+            kept = self.store.start_step(given, "{}")
+            self.store.finish_step(kept.model_copy(update={"status": "ok", "ended_at": now()}),
+                                   FitOut(reasons={ann.person_id: reason}).model_dump_json())
+        (card,) = present.results(self.store, self.store.get_search("s1"), now().date()).cards
+        self.assertEqual(card.why, "Leads a wind company.")
 
     def test_the_network_goes_first_then_the_researched_people_and_the_limit_cuts_the_rest(self):
         """Whoever can stand at the top of the page is checked before anyone else."""

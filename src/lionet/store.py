@@ -223,6 +223,14 @@ class Store:
         ).fetchone()
         return (row[0], row[1]) if row else None
 
+    def fit_reason(self, search_id: str, person_id: str) -> str | None:
+        """What the search's last finished check said about the person, None when it gave no reason."""
+        row = self.conn.execute(
+            "SELECT r.value FROM step_runs s JOIN step_payloads p ON p.step_run_id = s.id, "
+            "json_each(p.output_json, '$.reasons') r WHERE s.search_id = ? AND s.step = 'fit' AND s.status = 'ok' "
+            "AND r.key = ? ORDER BY s.seq DESC LIMIT 1", (search_id, person_id)).fetchone()
+        return row[0] if row else None
+
     def add_call(self, call: StepCall) -> None:
         row = call.model_dump()
         self.conn.execute(

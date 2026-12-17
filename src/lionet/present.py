@@ -933,7 +933,8 @@ def card_view(store: Store, search: Search, candidate: Candidate, view: PersonVi
         old = age.first if rank.old(age) else None
     shown = view.model_copy(update={"place": None}) if line else view
     base = {"key": candidate.person_id, "section": candidate.section, "reason": reason, "fit": fit,
-            "person": shown, "aside_line": line, "old_year": old}
+            "person": shown, "aside_line": line, "old_year": old,
+            "why": store.fit_reason(search.id, candidate.person_id)}
     event = latest(store, view.person_id)
     if skipped:
         undo = LastView(event_id=event.id, kind="skip", words=DONE["skip"]) if event and event.kind == "skip" else None
