@@ -50,3 +50,21 @@ Both methods share every step and contract. A method is one row in `src/lionet/m
 7. Repeat the whole tuning set, then the held-out set once, judged by Opus. Then a timing run with one search at a time and `--live`.
 8. Import test: engine modules never import `present`, `web` or `evals`.
 9. Final review, pull request, result page for the owner.
+
+### The researcher alone, eight tuning questions (one per domain)
+
+| Setting | Good | Partly | Miss | First ten full of good people | Cost a question |
+|---|---|---|---|---|---|
+| Opus, normal effort | 135 | 43 | 3 | 100% | $1.04 |
+| Opus, low effort | 79 | 24 | 6 | 89% | $0.35 |
+| Sonnet, normal effort | 53 | 13 | 2 | 62% | $0.32 |
+
+- Each setting ran two starting points, three when the question has a tie. Calls took 83 to 96 s at the median with 18 running side by side.
+- Kept Opus at normal effort. Whatever is lost after this step is lost in page reading, the check or the ranking.
+- Page reading takes as long as its longest call. Those calls read pages that name many leads and write 5,000 to 9,700 tokens.
+
+### MagicX and treg
+
+- Both stored keys stop at 128 characters, because the macOS password prompt cuts longer input. Both services refuse them, so neither was tested on real searches.
+- MagicX is an autocomplete that suggests the next words while someone types. It needs a catalog made in its web editor. It belongs in the front end and does not replace reading the question on the server.
+- treg would sit in one place, the lookup of a person's job today. The check already does that with web search, at about 2 cents a person.
