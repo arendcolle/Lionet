@@ -1,7 +1,6 @@
 """Real events with the people who were invited, each name checked on the event's own pages."""
 import argparse
 import json
-import logging
 import sys
 import tempfile
 from datetime import date
@@ -13,8 +12,8 @@ from evals.taxonomy import Domain, Organizer, Role
 from lionet import config, net, pageread
 from lionet.contracts import clean_name, name_key
 from lionet.store import Store
-from lionet.steps import StepContext
-from lionet.worker import new_id, now
+from lionet.steps import StepContext, run_step
+from lionet.worker import Worker
 
 OLDEST = date(2024, 9, 1)
 MIN_PEOPLE = 3
@@ -57,31 +56,39 @@ def on_page(name: str, text: str) -> bool:
         any(w == last and first in words[i + 1:i + 3] for i, w in enumerate(words)))
 
 
-def context(folder: Path) -> StepContext:
-    """A context that can read web pages, with its own database in folder and the shared page cache."""
-    settings = config.from_env().model_copy(update={"var_dir": folder})
-    store = Store(settings.db_path)
-    store.migrate()
-    return StepContext(search_id="evals", store=store, llm=None, http=net.Client(settings), now=now, new_id=new_id,
-                       log=logging.getLogger("evals"), settings=settings)
+class Pages(BaseModel):
+    urls: list[str]
 
 
-def check(path: Path) -> tuple[list[Event], list[str]]:
-    """The events of the file that pass, with only the people found on a page, and one line per problem."""
+def read_pages(urls: list[str]) -> dict[str, pageread.Read]:
+    """Each page as Lionet reads it, with its robots rules and pauses, from a search in a throwaway database."""
+    reads: dict[str, pageread.Read] = {}
+
+    def step(ctx: StepContext, inp: Pages) -> Pages:
+        reads.update((r.url, r) for r in pageread.read_all(ctx, inp.urls))
+        return inp
+
+    with tempfile.TemporaryDirectory() as folder:
+        settings = config.from_env().model_copy(update={"var_dir": Path(folder)})
+        store = Store(settings.db_path)
+        store.migrate()
+        worker = Worker(store, settings, None, net.Client(settings))
+        worker.execute(worker.create_search("event pages").id, lambda ctx, _: run_step(ctx, "pages", step, Pages(urls=urls)))
+        worker.shutdown()
+        store.close()
+    return reads
+
+
+def check(raw: list[dict]) -> tuple[list[Event], list[str]]:
+    """The events that pass, with only the people found on a page, and one line per problem."""
     problems, good = [], []
-    raw = json.loads(path.read_text())
-    if not isinstance(raw, list):
-        return [], ["the file must hold a JSON list of events"]
     events = []
     for n, item in enumerate(raw, 1):
         try:
             events.append(Event.model_validate(item))
         except ValidationError as exc:
             problems += [f"event {n}: {'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors()]
-    with tempfile.TemporaryDirectory() as folder:
-        ctx = context(Path(folder))
-        urls = list(dict.fromkeys(str(u) for e in events for u in e.pages))
-        reads = {r.url: r for r in pageread.read_all(ctx, urls)} if urls else {}
+    reads = read_pages(list(dict.fromkeys(str(u) for e in events for u in e.pages)))
     for event in events:
         if event.date < OLDEST:
             problems.append(f"{event.title}: {event.date} is before {OLDEST}")
@@ -107,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("file", type=Path)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args(argv)
-    good, problems = check(args.file)
+    good, problems = check(json.loads(args.file.read_text()))
     print("\n".join(problems))
     print(f"{len(good)} events pass with {sum(len(e.people) for e in good)} people")
     if args.out:
