@@ -31,3 +31,22 @@ Both methods share every step and contract. A method is one row in `src/lionet/m
 - Who gets invited, from the 372 guests of those events: 48% lead an organization or department, 47% are established experts or makers, 5% are early in their career. 48% work in the event's area. At Belgian events 51% have a tie to Belgium, and 17 of 27 guest lists mix people with and without one.
 - Rules that follow. Rank people who lead or are established above people early in their career. Place limits the list only when the question asks for people from there. A tie is a bonus unless the question asks for it.
 - The judge was tested on 122 people with a known answer. Sonnet: 46 of 58 invited people scored good and 63 of 64 people from another subject a miss, $1.43. Opus: 48 of 58 and 60 of 64, $4.33. They agree on 114. Sonnet gives up sooner on people with little on the web, so Opus looks again at its "unknown" answers.
+
+### First score, 16 tuning questions (runs `classic-1` and `research-1`, partly labelled)
+
+- `classic` 32% good of the first ten, `research` 56% with the 35 people that had no label counted as misses. Where labels are complete: climate 52% against 85%, digital 22% against 85%.
+- Of the people the check called "yes", 83 of 87 are good. 87 of the 90 good people in `research` came through the researcher, 2 only from the web lane and 1 only from the stored lists.
+- People the staff already have in their list (section network) stand first on the page. None of the 26 in a top ten was a good answer. In `classic`, 50 of 65 people from the stored lists were misses.
+- Plan usage: about 4% of the week for 50 searches with labels.
+
+### Next, in order of gain per hour
+
+1. `research` runs only the lanes that earn a place (seeds for the first 15 s, scout). Drop web, web_topic, openalex and linkedin there, and drop the two lookup passes, because the check already looks up today's job.
+2. The check also covers the first people of the network section. A "no" sets them aside, so they stop standing first.
+3. A person without a "yes" or "partly" never stands above one who has it.
+4. Read each angle's pages as soon as that angle answers, and read them side by side. Reading took as long as the research (80 s).
+5. Try the researcher alone with other models and more, shorter angles (`scratchpad/probe.py NAME MODEL ANGLES IDS`), score the leads, then pick.
+6. Prompt rule from the events: leaders and established people first, early career last.
+7. Repeat the whole tuning set, then the held-out set once, judged by Opus. Then a timing run with one search at a time and `--live`.
+8. Import test: engine modules never import `present`, `web` or `evals`.
+9. Final review, pull request, result page for the owner.
