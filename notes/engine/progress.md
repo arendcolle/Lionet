@@ -68,3 +68,27 @@ Both methods share every step and contract. A method is one row in `src/lionet/m
 - Both stored keys stop at 128 characters, because the macOS password prompt cuts longer input. Both services refuse them, so neither was tested on real searches.
 - MagicX is an autocomplete that suggests the next words while someone types. It needs a catalog made in its web editor. It belongs in the front end and does not replace reading the question on the server.
 - treg would sit in one place, the lookup of a person's job today. The check already does that with web search, at about 2 cents a person.
+
+### Second score, all 32 tuning questions, every person labelled
+
+| | `classic` | `research` (run 2) |
+|---|---|---|
+| Good people in the first ten | 35% | 82% |
+| Invited people found in the first 20 | 18 of 102 | 29 of 102 |
+| Cost a search at list price | $0.81 | $1.25 |
+
+- `research` is better in all 8 domains and equal or better on all 32 questions. By domain: climate 95, digital 92, visual 92, stage 90, business 80, health 78, government 70, society 62.
+- 17% of the people the researcher names are lost, because Lionet cannot read the page (74 of 835) or does not find the name on it (71).
+- The order among people with a "yes" makes no difference that the labels can show (0.963 as it is, 0.962 in the researcher's order, 0.946 at random), so it stays.
+- The judge now asks Opus again about every "wrong place", because Sonnet took the city of an event for a condition.
+
+### Fixed after run 2
+
+- A partial match with a tie stood above a full match without one. This was 17 of the 56 misses.
+- A stored person whom nobody confirmed filled the list when a question has few answers. They now stand in the folded group.
+- A middle initial on the page hid the person the researcher named.
+- A page that names twenty people took up to 45 s in one call. It now takes several calls of at most six people.
+
+### Time of one search with nothing else running (run `time-research-1`, before the last fix)
+
+148, 152 and 163 s, first people after 13 to 21 s. Reading the question 9 s, research 70 to 80 s, reading pages 30 to 50 s, check 14 to 25 s.
