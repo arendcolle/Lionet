@@ -138,9 +138,9 @@ def main(argv: list[str] | None = None) -> int:
     pairs = [Pair(question=qid, name=p["name"], said=said(p)) for run in args.runs for qid, r in results(run).items()
              if qid in questions for p in r["people"][:args.top]]
     usd = label(pairs, questions, args.model)
-    # The cheaper judge gives up sooner on people with little on the web, so the stronger one looks again.
+    # The cheaper judge gives up sooner and takes an event's city for a condition, so the stronger one looks again.
     labels = read()
-    unsure = [p for p in pairs if (found := labels.get(p.key())) and found["wrong"] == "unknown" and found["by"] != SECOND]
+    unsure = [p for p in pairs if (found := labels.get(p.key())) and found["wrong"] in ("unknown", "place") and found["by"] != SECOND]
     LABELS.write_text(json.dumps({k: v for k, v in labels.items() if k not in {p.key() for p in unsure}}, indent=1,
                                  ensure_ascii=False))
     usd += label(unsure, questions, SECOND)

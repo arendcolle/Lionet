@@ -224,11 +224,12 @@ def tier(found: "evidence.Evidence | None", question: Question | None, researche
     return 6 if found.topic.words else 7
 
 
-def whole_tier(found: "evidence.Evidence | None", verdict: FitVerdict) -> int:
-    """The tier for a yes or partly on the whole question, which outranks the word matches: 1 and 2 with a tie on the
-    card, 3 and 4 without."""
+def whole_tier(found: "evidence.Evidence | None", verdict: FitVerdict | None) -> int:
+    """The tier under a check on the whole question, which outranks the word matches: a yes is 1 with a tie on the card
+    and 3 without; a partly, or a researched person past the check's limit, is 5 with a tie and 4 without, since a tie
+    never lifts someone above a person who fits."""
     tied = found is not None and found.belgian.grade in TIED
-    return (1 if tied else 3) + (verdict == "partly")
+    return (1 if tied else 3) if verdict == "yes" else (5 if tied else 4)
 
 
 def heading(level: int, tie_grade: TieGrade) -> int:
@@ -425,9 +426,9 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
         verdict = next((verdicts[p] for p in e.person_ids if p in verdicts), None)
         checked = bool(verdicts) and section == "new" and not any(p in unsure for p in e.person_ids)
         passed = whole and section == "new" and verdict in ("yes", "partly")
-        level = whole_tier(ev, verdict) if passed else tier(ev, question, "scout" in e.lane_ranks, verdict, checked)
-        # A researched person past the check's limit stands after everyone it said yes to.
-        level += whole and not passed and level in (1, 3)
+        level = tier(ev, question, "scout" in e.lane_ranks, verdict, checked)
+        if passed or (whole and level <= 4):
+            level = whole_tier(ev, verdict)
         reason = None if passed else cut_reason(section, ev, question) if ev else unread_cut(section, e, entry_parts)
         rows.append(Row(BLANK if section == "network" else order_key(ev, question, level, verdict), e, section, entry_parts, ev,
                         level, reason, None if passed else aside(section, ev, question, verdict), passed))

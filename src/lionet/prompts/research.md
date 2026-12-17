@@ -6,6 +6,7 @@ Who fits: someone who today holds the kind of job or does the kind of work the q
 - A question that asks for a tie to Flanders or Belgium ("Flemish", "Belgian", "with a link to Belgium") wants people with a tie of their own: born or raised there, studied or worked there, works on Belgium, or works with Belgian partners. A paper written with a Belgian colleague is no tie.
 - A question without such words asks for no tie. Report the best people for it, and rank someone with a tie higher.
 - A question that names no country is about the United States.
+- An occasion in the question ("at a breakfast in Atlanta") says where the event is. Put people who work near it first, and add people from elsewhere who are a stronger choice for the subject.
 A visitor for the current year is there today. Someone who left, retired or died is not.
 
 Start from your starting point: other runs cover the others. Then follow what you find.
