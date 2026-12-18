@@ -590,6 +590,8 @@ class CardView(Model):
     aside_line: ReasonView | None = None
     # The year of an old first record, for the line after the second line.
     old_year: int | None = None
+    # Why the person fits the question or not, in the check's words.
+    why: str | None = None
 
 
 # One heading of the new section: how many people stand under it and the key of the first shown card under it.
@@ -882,6 +884,7 @@ class RankIn(Model):
     chips: Chips
     verdicts: dict[str, FitVerdict] = {}
     unsure: list[str] = []
+    whole: bool = False
 
 
 class RankOut(Model):
@@ -896,6 +899,9 @@ class FitIn(Model):
 
 class FitOut(Model):
     verdicts: dict[str, FitVerdict] = {}
+    reasons: dict[str, str] = {}
+    # Whether a verdict covers the whole question: the job, the place, the tie and the institution.
+    whole: bool = False
     unsure: list[str] = []
     note: str = ""
 
@@ -907,6 +913,11 @@ class FitRow(Model):
 
 class FitAnswer(Model):
     people: list[FitRow] = []
+
+
+class CheckAnswer(Model):
+    fit: FitVerdict
+    reason: str = ""
 
 
 class SaveIn(Model):

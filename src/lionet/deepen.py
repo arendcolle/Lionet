@@ -22,11 +22,10 @@ from lionet.contracts import (
     PersonMention,
     Search,
     Source,
-    clean_name,
-    name_key,
     page_source,
 )
-from lionet.lanes.scout import same_person, titled
+from lionet.lanes.scout import same_person as named_as
+from lionet.lanes.scout import titled
 from lionet.llm import FixtureMissing
 from lionet.steps import StepContext, as_of, fan_out, run_step
 
@@ -123,13 +122,6 @@ def same_one(text: str, claims: list[Claim], facts: dict[str, Org], identifiers:
                     return f"{c.relation.replace('_', ' ')} {org}"
     return next((f"{i.scheme} {i.value}" for i in identifiers if i.scheme in ("orcid", "openalex") and i.value in text),
                 None)
-
-
-def named_as(person: str, found: str) -> bool:
-    """Whether a page's name is the person: the researcher lane's rule, or the same first and last word around others,
-    so a middle name on one side does not hide the person."""
-    a, b = (name_key(clean_name(x)).split() for x in (person, found))
-    return same_person(person, found) or (len(a) > 1 and len(b) > 1 and a[0] == b[0] and a[-1] == b[-1])
 
 
 def chosen_pages(answer: LookupAnswer) -> tuple[list[LookupPage], list[str]]:

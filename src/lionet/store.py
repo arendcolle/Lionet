@@ -22,6 +22,7 @@ from lionet.contracts import (
     ClaimDraft,
     Event,
     EventKind,
+    FitOut,
     Identifier,
     IdentifierScheme,
     ImportRecord,
@@ -222,6 +223,13 @@ class Store:
             "SELECT input_json, output_json FROM step_payloads WHERE step_run_id = ?", (step_run_id,)
         ).fetchone()
         return (row[0], row[1]) if row else None
+
+    def last_fit(self, search_id: str) -> FitOut:
+        """The output of the search's last fit step that ended ok, else an empty one."""
+        row = self.conn.execute(
+            "SELECT p.output_json FROM step_runs s JOIN step_payloads p ON p.step_run_id = s.id "
+            "WHERE s.search_id = ? AND s.step = 'fit' AND s.status = 'ok' ORDER BY s.seq DESC LIMIT 1", (search_id,)).fetchone()
+        return FitOut.model_validate_json(row[0]) if row and row[0] else FitOut()
 
     def add_call(self, call: StepCall) -> None:
         row = call.model_dump()

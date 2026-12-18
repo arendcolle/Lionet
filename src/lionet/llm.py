@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 from subprocess import PIPE, Popen, TimeoutExpired
-from typing import Literal, Protocol
+from typing import Literal, NamedTuple, Protocol
 
 from pydantic import BaseModel
 
@@ -26,6 +26,20 @@ BASES = {"extract_leads": "extract", "extract_person": "extract"}
 TOOLS = {"scout": "WebSearch", "lookup": "WebSearch"}
 MODEL = "haiku"
 DATA_NAME = re.compile(r"[a-z][a-z_]*")
+
+
+class Agent(NamedTuple):
+    """A task that searches and opens web pages on its own, on a stronger model than MODEL."""
+
+    model: str
+    tools: str
+    timeout_s: int
+
+
+AGENTS = {
+    "research": Agent("opus", "WebSearch,WebFetch", 240),
+    "check": Agent("sonnet", "WebSearch,WebFetch", 120),
+}
 
 
 class StructuredLLM(Protocol):
@@ -68,6 +82,13 @@ def user_turn(data: dict[str, str]) -> str:
     return "\n\n".join(blocks)
 
 
+def agent_of(task: str, default: str = MODEL, models: dict[str, str] | None = None) -> Agent:
+    """How a task runs: its row in AGENTS, else default with the task's TOOLS and TIMEOUTS. models names another model
+    for a task."""
+    agent = AGENTS.get(task) or Agent(default, TOOLS.get(task, ""), TIMEOUTS.get(task, TIMEOUT_S))
+    return agent._replace(model=(models or {}).get(task, agent.model))
+
+
 def prompt_sha(system: str, user: str, schema_text: str, model: str) -> str:
     """sha256 over the rendered prompt, the schema and the model, in that order."""
     return hashlib.sha256(f"{system}\0{user}\0{schema_text}\0{model}".encode()).hexdigest()
@@ -90,12 +111,13 @@ class ClaudeCli:
         if settings.env == "test":
             raise RuntimeError("ClaudeCli refuses to run under LIONET_ENV=test; use FixtureLLM in replay mode")
         self.model = model
+        self.models = settings.models
         self.slots = proc_slots(settings.llm_procs)
         self.api_key, self.secrets = settings.anthropic_api_key, settings.secrets()
 
-    def argv(self, system: str, schema_text: str, tools: str = "") -> list[str]:
+    def argv(self, system: str, schema_text: str, tools: str = "", model: str | None = None) -> list[str]:
         return [
-            "claude", "-p", "--model", self.model, "--output-format", "json", f"--json-schema={schema_text}",
+            "claude", "-p", "--model", model or self.model, "--output-format", "json", f"--json-schema={schema_text}",
             f"--tools={tools}", *(["--allowedTools", *tools.split(",")] if tools else []),
             "--setting-sources=", "--strict-mcp-config", "--no-session-persistence",
             f"--system-prompt={system}",
@@ -115,22 +137,22 @@ class ClaudeCli:
         structured output; pydantic's ValidationError when the answer breaks the schema.
         """
         system, user, schema_text = system_prompt(task), user_turn(data), schema_json(schema)
-        sha = prompt_sha(system, user, schema_text, self.model)
+        asked, tools, timeout_s = agent_of(task, self.model, self.models)
+        sha = prompt_sha(system, user, schema_text, asked)
         with self.slots:
             recorder, started = current_recorder(), time.monotonic()
-            timeout_s = TIMEOUTS.get(task, TIMEOUT_S)
 
             def fail(message: str, returncode: int | None, stderr: str) -> LLMCallError:
                 ms = round((time.monotonic() - started) * 1000)
                 # Redact before LLMCallError cuts stderr short, which would leave part of a key unmatched.
                 error = LLMCallError(redact(message, self.secrets), returncode, redact(stderr, self.secrets), ms)
                 recorder.record("llm", f"{task} {sha[:12]}: {user}", ms, status=returncode, error=str(error),
-                                model=self.model, prompt_sha=sha)
+                                model=asked, prompt_sha=sha)
                 return error
 
             try:
                 proc = Popen(
-                    self.argv(system, schema_text, TOOLS.get(task, "")), stdin=PIPE, stdout=PIPE, stderr=PIPE,
+                    self.argv(system, schema_text, tools, asked), stdin=PIPE, stdout=PIPE, stderr=PIPE,
                     text=True, env=self.child_env(), start_new_session=True,
                 )
             except OSError as exc:
@@ -154,7 +176,7 @@ class ClaudeCli:
                 raise fail("claude result has no structured_output", proc.returncode, stderr or str(payload.get("result")))
             usage = payload.get("usage", {})
             tokens_in = sum(usage.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
-            model = next(iter(payload.get("modelUsage", {})), self.model)
+            model = next(iter(payload.get("modelUsage", {})), asked)
             cost = float(payload.get("total_cost_usd", 0.0))
             ms = round((time.monotonic() - started) * 1000)
             recorder.record("llm", f"{task} {sha[:12]}: {user}", ms, status=proc.returncode, tokens_in=tokens_in,
@@ -173,15 +195,17 @@ class FixtureLLM:
     Prefer mode serves a fixture when one exists, else calls `cli`, and never writes a fixture.
     """
 
-    def __init__(self, directory: Path, mode: Literal["record", "replay", "prefer"], cli: StructuredLLM | None = None):
+    def __init__(self, directory: Path, mode: Literal["record", "replay", "prefer"], cli: StructuredLLM | None = None,
+                 models: dict[str, str] | None = None):
         if mode in ("record", "prefer") and cli is None:
             raise ValueError(f"{mode} mode needs a cli to call")
         self.directory, self.mode, self.cli = directory, mode, cli
         self.model = getattr(cli, "model", MODEL)
+        self.models = models or {}
 
     def structured[T: BaseModel](self, task: str, data: dict[str, str], schema: type[T]) -> LLMResult[T]:
         system, user, schema_text = system_prompt(task), user_turn(data), schema_json(schema)
-        sha = prompt_sha(system, user, schema_text, self.model)
+        sha = prompt_sha(system, user, schema_text, agent_of(task, self.model, self.models).model)
         key = f"{task}-{sha[:16]}"
         path = self.directory / f"{key}.json"
         if self.mode == "record":
@@ -209,6 +233,6 @@ def from_settings(settings: Settings) -> StructuredLLM:
     The other modes use settings.fixtures_dir.
     """
     if settings.llm_mode == "live":
-        return FixtureLLM(settings.var_dir / "llm", "record", ClaudeCli(settings))
+        return FixtureLLM(settings.var_dir / "llm", "record", ClaudeCli(settings), settings.models)
     cli = ClaudeCli(settings) if settings.llm_mode in ("record", "prefer") else None
-    return FixtureLLM(settings.fixtures_dir, settings.llm_mode, cli)
+    return FixtureLLM(settings.fixtures_dir, settings.llm_mode, cli, settings.models)

@@ -738,9 +738,11 @@ def heading_of(candidate: Candidate) -> str:
 
 def is_open(candidate: Candidate, chips: Chips | None) -> bool:
     """Whether the candidate stands in the open list the count and the map read: always on chips before version 2,
-    else a network person, one without a tier, or one not set aside under headings 1 to 3."""
-    if chips is None or chips.version < 2 or candidate.section == "network" or candidate.tier is None:
+    else a network person or one without a tier whom nobody set aside, or one not set aside under headings 1 to 3."""
+    if chips is None or chips.version < 2 or candidate.tier is None:
         return True
+    if candidate.section == "network":
+        return candidate.aside is None
     return candidate.aside is None and rank.heading(candidate.tier, candidate.fit.tie_grade if candidate.fit else "none") <= 3
 
 
@@ -931,7 +933,8 @@ def card_view(store: Store, search: Search, candidate: Candidate, view: PersonVi
         old = age.first if rank.old(age) else None
     shown = view.model_copy(update={"place": None}) if line else view
     base = {"key": candidate.person_id, "section": candidate.section, "reason": reason, "fit": fit,
-            "person": shown, "aside_line": line, "old_year": old}
+            "person": shown, "aside_line": line, "old_year": old,
+            "why": next((why for p, why in store.last_fit(search.id).reasons.items() if p in candidate.person_ids), None)}
     event = latest(store, view.person_id)
     if skipped:
         undo = LastView(event_id=event.id, kind="skip", words=DONE["skip"]) if event and event.kind == "skip" else None

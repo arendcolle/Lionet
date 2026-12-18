@@ -1,5 +1,5 @@
 """Scout lane: a web researcher names people and pages, Lionet reads the pages itself and keeps only the leads on them."""
-from lionet import extract, pageread, scout
+from lionet import extract, method, pageread, scout
 from lionet.contracts import (
     ClaimDraft,
     Considered,
@@ -23,11 +23,13 @@ JOBS = ("works_at", "worked_at", "affiliated_with")
 
 
 def same_person(lead: str, found: str) -> bool:
-    """Whether a page's name is the lead: the same words, or the same last word with an initial for the first word."""
+    """Whether a page's name is the lead: the same words, the same last word with an initial for the first word, or the
+    same first and last word around others, so a middle name on one side does not hide the person."""
     a, b = (name_key(clean_name(x)).split() for x in (lead, found))
-    if not a or not b:
+    if not a or not b or a[-1] != b[-1]:
         return False
-    return a == b or (a[-1] == b[-1] and any(len(x[0]) == 1 and y[0].startswith(x[0]) for x, y in ((a, b), (b, a))))
+    initial = any(len(x[0]) == 1 and y[0].startswith(x[0]) for x, y in ((a, b), (b, a)))
+    return a == b or initial or (len(a) > 1 and len(b) > 1 and a[0] == b[0])
 
 
 def note(ctx: StepContext, inp: LaneIn) -> str | None:
@@ -75,8 +77,9 @@ def run(ctx: StepContext, inp: LaneIn) -> LaneOut:
         return LaneOut(lane=name, query="", total_seen=0, considered=[web.note(reason)])
     if ctx.http is None or ctx.llm is None:
         raise RuntimeError("the scout lane needs an HTTP client and an LLM")
-    leads, considered = scout.find(ctx, inp.question, inp.chips)
-    query = "; ".join(scout.angles(inp.chips))
+    researcher = method.of(ctx.settings).researcher
+    leads, considered = scout.find(ctx, inp.question, inp.chips, researcher)
+    query = "; ".join(researcher.angles(inp.chips))
     wanted, rows = to_read(leads)
     considered += rows
     givers = {key: [lead for lead in leads if key in {scout.page_key(p) for p in lead.pages[:PAGES_PER_LEAD]}]
