@@ -127,3 +127,42 @@ Both methods share every step and contract. A method is one row in `src/lionet/m
 ### Held-out test, cut to fit a usage limit
 
 The owner set a limit on subscription usage on 2026-12-18. The held-out test therefore runs on 16 of the 32 held-out questions, two per domain, chosen by script to mirror the full set on organizer and tie. The new method runs first. The six tuning questions that the review fixes touch were not rerun; the held-out run uses the fixed code.
+
+### Held-out test (2026-12-18)
+
+All 32 held-out questions after all: the meter showed room. They come from real events and were never used for tuning. Each method ran once, on engine code `f9b154f`, four searches at once, and every person in a first ten has a label.
+
+| | `classic` | `research` |
+|---|---|---|
+| Good people in the first ten | 46% | 90% |
+| Invited people found in the first 20 | 23 of 109 | 46 of 109 |
+| First people (median) | 24 s | 18 s |
+| Finished list (median) | 210 s | 213 s |
+| Cost a search at list price | $0.91 | $1.28 |
+
+- `research` is better in all 8 domains and on each of the 32 questions.
+- By domain, `classic` then `research`: business 42 and 92, climate 52 and 100, digital 32 and 82, government 50 and 92, health 42 and 80, society 38 and 80, stage 57 and 98, visual 50 and 95.
+- By tie: required 44 and 83, wished 41 and 91, not asked 49 and 93.
+- The 32 misses of `research` in a first ten: 25 do a neighbouring kind of work (an advisor where an investor was asked), 2 lack the tie, 2 the place, 2 left the job, 1 is unclear. 4 of the 25 are people from the staff's own network with "partly".
+- The check now sees people the word matches had cut. On the first 16 questions, 30 people cut for a missing tie got "yes" or "partly" from the check.
+
+### Against the bar in the plan
+
+| Bar | Result |
+|---|---|
+| 80% good in the first ten on held-out questions | 90% |
+| At least as good as `classic` in every domain | Yes, by 30 to 50 points |
+| First people within 15 s | 18 s with four searches at once. Alone: 13, 15 and 21 s |
+| Finished within 3 min | 213 s with four at once. Alone: 148, 152 and 163 s, measured before the page-reading fix |
+| At most $1.50 a search | $1.28 |
+| The old method runs with one setting | `LIONET_METHOD=classic`, the default |
+
+### What is left
+
+- The customer's 7 questions were not run on the new method, to stay under the usage limit.
+- People from the staff's own network with "partly" stand first on the page. The decision is on the to-do list.
+- 17% of the researcher's people are lost on pages Lionet cannot read. The text of a search result could stand in for the page.
+- Speed: the researcher waits 9 s for `parse`, and the check runs 24 people in two waves of 12.
+- H2 (several short searches side by side) was not tested. H6 and H7 wait for two keys that were stored cut off.
+- The page does not show the check's reason yet. The back end gives it as `CardView.why`.
+- `evals.scorecard` reads the tuning questions unless it gets `--questions held_out`.
