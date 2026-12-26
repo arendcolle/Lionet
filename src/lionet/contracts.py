@@ -596,6 +596,8 @@ class CardView(Model):
     old_year: int | None = None
     # Why the person fits the question or not, in the check's words.
     why: str | None = None
+    # The last event the person was asked for and their answer.
+    asked_before: str | None = None
 
 
 # One heading of the new section: how many people stand under it and the key of the first shown card under it.
