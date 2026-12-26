@@ -37,6 +37,7 @@ export function clauses(keys, n, { colleague, noun }) {
     if (w === "fit") out.push(`${s ? "fits" : "fit"} this ${noun}`);
     if (w === "invite") out.push(`${s ? "is" : "are"} invited to this ${noun}`);
     if (w === "no") out.push(`${s ? "is" : "are"} not asked this time`);
+    if (w === "out") out.push(`${s ? "was" : "were"} looked at and not proposed`);
     if (w === "later") out.push(`${s ? "waits" : "wait"} for later`);
   }
   return list(out);

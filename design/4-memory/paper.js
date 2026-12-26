@@ -22,7 +22,7 @@ export function handoverPaper({ s, data, today, esc, history, note, theirs, ends
 export function listPaper({ data, s, now, today, esc, holds, decided, contact, isGuest }) {
   const row = (p) => {
     const c = contact(p);
-    return `<li><h3>${full(p, esc)}</h3><p class="job">${esc(p.role)}, ${esc(p.org)}</p><p>${esc(p.reason)}</p><p class="tail">${[isGuest(p) ? (c ? `Knows ${esc(c.name)}` : "Asked before") : "New to us", s.answers[p.id] ? capital(DID[s.answers[p.id]]) : "No answer yet"].join(". ")}.</p></li>`;
+    return `<li><h3>${full(p, esc)} <span>${isGuest(p) ? (c ? `Knows ${esc(c.name)}` : "Asked before") : "New to us"}.${s.answers[p.id] ? ` ${capital(DID[s.answers[p.id]])}.` : ""}</span></h3><p class="job">${esc(p.role)}, ${esc(p.org)}</p><p>${esc(p.reason)}</p></li>`;
   };
   const kinds = data.seats.map((x) => {
     const people = data.people.filter((p) => p.kind === x.kind && holds(p));
@@ -30,6 +30,7 @@ export function listPaper({ data, s, now, today, esc, holds, decided, contact, i
     return people.length ? `<section class="kind"><h2>${esc(x.label)}<small>${people.length} of ${x.count}</small></h2><ol>${people.map(row).join("")}${empty > 0 ? `<li class="empty">${capital(count(empty, "place", "places"))} still empty.</li>` : ""}</ol></section>` : `<section class="kind"><h2>${esc(x.label)}<small>0 of ${x.count}</small></h2><ol><li class="empty">Nobody yet.</li></ol></section>`;
   });
   const total = data.people.filter(holds).length;
+  const come = data.people.filter((p) => holds(p) && s.answers[p.id] === "comes").length;
   const small = (p, text) => `<li><b>${esc(p.name)}</b>, ${esc(p.role)}, ${esc(p.org)}. ${esc(text)}</li>`;
   const rest = [
     ["Sent regrets", data.people.filter((p) => s.answers[p.id] === "declined").map((p) => small(p, ""))],
@@ -37,7 +38,7 @@ export function listPaper({ data, s, now, today, esc, holds, decided, contact, i
     ["Later", data.people.filter((p) => decided(p)?.what === "later").map((p) => small(p, ""))],
     ["Looked at, not proposed", data.people.filter((p) => p.verdict === "no" && s.event.found.includes(p.id)).map((p) => small(p, p.reason))],
   ].filter(([, x]) => x.length);
-  return sheet(`<header><p>${esc(s.office)}</p><h1>${esc(now.title)}</h1><p>${day(now.date)}, ${data.event.time}. ${esc(now.place)}. ${capital(number(total))} of ${number(data.event.places)} places.</p></header>
+  return sheet(`<header><p>${esc(s.office)}</p><h1>${esc(now.title)}</h1><p>${day(now.date)}, ${data.event.time}. ${esc(now.place)}. ${capital(number(total))} of ${number(data.event.places)} places${come ? `, ${count(come, "comes", "come")}` : ""}.</p></header>
     ${kinds.join("")}
     ${rest.length ? `<div class="rest"><h1>What we decided about the others</h1>${rest.map(([h, x]) => `<h2>${h}</h2><ul>${x.join("")}</ul>`).join("")}</div>` : ""}
     <footer>This order is mine. Check it with protocol. Printed ${day(today)}</footer>`);

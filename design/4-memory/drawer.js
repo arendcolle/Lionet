@@ -5,37 +5,41 @@ const NAME = 19; // a strip lower than this cannot show a name
 const sum = (items, f) => items.reduce((total, item) => total + f(item), 0);
 
 // Slots run from the back of the drawer to the front. Returns the top edge, the width factor and the visible height of each.
-export function arrange(slots, up, open, { height, phone }) {
-  const tops = phone ? fromTheFront(slots, up) : fromAbove(slots, up, open, height);
+export function arrange(slots, up, hand, { height, phone }) {
+  const tops = phone ? fromTheFront(slots, up) : fromAbove(slots, up, hand, height);
   const bottom = phone ? tops.height : height;
   let nearest = bottom;
   for (let i = slots.length - 1; i >= 0; i--) {
     tops[i].seen = nearest - tops[i].top;
     nearest = Math.min(nearest, tops[i].top);
   }
-  return Object.assign(tops, { height: bottom, tight: tops.tight });
+  return Object.assign(tops, { height: bottom });
 }
 
-function fromAbove(slots, up, open, height) {
+// `hand` is where the cards are parted when there are too many to read at once: the card that lies under it, or null for the front.
+function fromAbove(slots, up, hand, height) {
   const room = height - 72;
   const tabs = slots.filter((s) => s.tab).length;
   const cards = slots.length - tabs;
   const share = room / (tabs * 34 + cards * 29 + 34);
+  const pressed = share <= 0.8;
   let gap;
-  if (share > 0.8) {
-    const k = Math.min(1, share);
-    const tab = Math.max(29, 34 * k);
+  if (!pressed) {
+    const tab = Math.max(29, 34 * Math.min(1, share));
     const card = Math.min(29, (room - 34 - tabs * tab) / cards);
     gap = (s) => (s.tab ? tab : card);
   } else {
-    // Too many to read at once: the drawer parts at one event and presses the others together.
-    const parted = slots.filter((s) => !s.tab && s.section === open).length;
     const left = room - tabs * 28 - 34;
-    const edge = Math.max(2.5, Math.min(7, (left - parted * 22) / Math.max(1, cards - parted)));
-    const wide = Math.min(28, (left - (cards - parted) * edge) / Math.max(1, parted));
-    const even = left / Math.max(1, cards);
-    gap = (s) => (s.tab ? 28 : wide < NAME ? even : s.section === open ? wide : edge);
+    const edge = Math.max(2, Math.min(5, (left / cards) * 0.4));
+    const parted = Math.min(cards, Math.floor((left - cards * edge) / (24 - edge)));
+    const wide = edge + (left - cards * edge) / parted;
+    const line = slots.filter((s) => !s.tab);
+    const at = hand === "even" ? -1 : hand ? line.findIndex((s) => s.id === hand) : cards - 1;
+    const start = Math.round((at / Math.max(1, cards - 1)) * (cards - parted));
+    const open = new Set(at < 0 || parted < 3 ? [] : line.slice(start, start + parted));
+    gap = (s) => (s.tab ? 28 : !open.size ? left / cards : open.has(s) ? wide : edge);
   }
+  const width = (y) => 1 - 0.17 * Math.min(1, (height - y) / height);
   const total = sum(slots, gap);
   let y = height - 34;
   const out = slots.map(() => null);
@@ -44,10 +48,10 @@ function fromAbove(slots, up, open, height) {
     const g = gap(slots[i]);
     y -= g * (1.06 - 0.12 * ((done + g / 2) / total));
     done += g;
-    out[i] = { base: y, top: y, scale: 1 - 0.17 * Math.min(1, (height - y) / height) };
+    out[i] = { base: y, top: y, scale: width(y) };
   }
   // A raised card always keeps its name clear of the raised card in front of it.
-  for (let step = 74; step >= 4; step -= 2) {
+  for (let step = 74; step >= 24; step -= 2) {
     let front = Infinity;
     for (let i = slots.length - 1; i >= 0; i--) {
       if (!up.has(slots[i].id)) continue;
@@ -55,9 +59,17 @@ function fromAbove(slots, up, open, height) {
       front = out[i].top;
     }
     tight = step;
-    if (front >= 8) break;
+    if (front >= 8) return Object.assign(out, { tight, pressed });
   }
-  return Object.assign(out, { tight });
+  // Too many stand up for that: the others are pressed to their edges, and the raised ones share the whole drawer.
+  const down = slots.filter((s) => !up.has(s.id)).length;
+  tight = (height - 42 - down * 3) / (slots.length - down);
+  y = height - 34;
+  for (let i = slots.length - 1; i >= 0; i--) {
+    y -= up.has(slots[i].id) ? tight : 3;
+    out[i] = { base: y, top: y, scale: width(y) };
+  }
+  return Object.assign(out, { tight, pressed });
 }
 
 // On a phone you stand in front of the drawer: raised cards above, the edges of the others below.
@@ -88,15 +100,15 @@ export function drawer(stage, stack, { onCard, onTab, onHand }) {
   const items = new Map();
   let slots = [];
   let up = new Set();
-  let open = null;
   let places = [];
-  let hand = -1;
+  let hand = -1; // the slot under the pointer or the focus
+  let part = null; // the card at which a full drawer is parted
   let ready = false;
 
   function layout() {
     const phone = small.matches;
     const width = stage.clientWidth;
-    places = arrange(slots, up, open, { height: stage.clientHeight, phone });
+    places = arrange(slots, up, slots.some((s) => s.id === part) ? part : null, { height: stage.clientHeight, phone });
     stack.style.setProperty("--cast", up.size > 4 ? `0 ${places.tight < 36 ? -2 : -5}px ${places.tight < 36 ? 3 : 9}px rgb(0 0 0 / .2)` : "");
     stack.style.height = phone ? `${places.height}px` : "";
     const front = phone ? width : width - 40;
@@ -107,7 +119,7 @@ export function drawer(stage, stack, { onCard, onTab, onHand }) {
       const place = places[i];
       const w = front * place.scale;
       const raised = up.has(slot.id) && !slot.tab;
-      const lift = i === hand && !raised ? (place.seen < NAME ? 28 : 8) : 0;
+      const lift = i === hand && !raised && !(places.pressed && !up.size) ? (place.seen < NAME ? 28 : 8) : 0;
       const was = li.dataset.up === "yes";
       li.dataset.up = raised ? "yes" : "no";
       li.style.setProperty("--time", raised && !was ? "220ms" : i === hand || lift ? "90ms" : was && !raised ? "150ms" : "200ms");
@@ -131,7 +143,7 @@ export function drawer(stage, stack, { onCard, onTab, onHand }) {
   }
 
   function update(next) {
-    ({ slots, up, open } = next);
+    ({ slots, up } = next);
     const keep = new Set(slots.map((s) => s.key));
     for (const [key, li] of items) if (!keep.has(key)) { li.remove(); items.delete(key); }
     slots.forEach((slot, i) => {
@@ -181,13 +193,22 @@ export function drawer(stage, stack, { onCard, onTab, onHand }) {
     const to = line[Math.max(0, Math.min(line.length - 1, at + move))];
     if (to) { const b = items.get(to.key).firstChild; rove(b); b.focus(); }
   });
-  const touch = (i) => { if (i !== hand) { hand = i; layout(); } };
+  const touch = (i) => {
+    if (i === hand) return;
+    hand = i;
+    if (i >= 0 && !up.size && !slots[i].tab) part = slots[i].id;
+    layout();
+  };
   stack.addEventListener("focusin", (e) => e.target.matches(":focus-visible") && touch(slots.findIndex((s) => items.get(s.key).firstChild === e.target)));
   stack.addEventListener("focusout", () => touch(-1));
 
   // A finger along the edges lifts the card under it, so a pressed drawer can still be read.
   const under = (e) => {
     const y = e.clientY - stage.getBoundingClientRect().top;
+    if (places.pressed && !up.size) {
+      const even = arrange(slots, up, "even", { height: stage.clientHeight });
+      return even.findLastIndex((p) => p.top <= y);
+    }
     if (hand >= 0 && places[hand] && y >= places[hand].top - 28 && y < places[hand].top + 5) return hand;
     for (let i = slots.length - 1; i >= 0; i--) if (places[i].top <= y) return i;
     return -1;
