@@ -60,6 +60,26 @@ def profile(row: dict, picked: PickedProfile, day: str) -> dict:
             "education": [{"schoolName": tie}] if tie and picked.studied else []}
 
 
+def people(ctx: StepContext, question: str, rows: list[dict], considered: list[Considered], lane: LaneName = name) -> list[LaneHit]:
+    """Let a model pick who fits the question from the profiles, and store the picked with what their own text states.
+
+    One failed reading call leaves the others and adds a note to considered.
+    """
+    day = as_of(ctx).date().isoformat()
+
+    def read(start: int) -> list[tuple[dict, PickedProfile]]:
+        mine = rows[start:start + PER_CALL]
+        listed = "\n\n".join(f"{n}. {who(r)}\n{flat(r['description'])[:CHARS]}" for n, r in enumerate(mine, 1))
+        answer = ctx.llm.structured("profiles", {"question": question, "today": day, "people": listed}, PickedProfiles).value
+        return [(mine[p.number - 1], p) for p in answer.people if 1 <= p.number <= len(mine)]
+
+    answers = fan_out(read, range(0, len(rows), PER_CALL), ctx.settings.llm_workers)
+    considered += [web.note(f"a reading call failed: {type(a).__name__}: {a}") for a in answers if isinstance(a, Exception)]
+    groups = [a for a in answers if not isinstance(a, Exception)]
+    picked = [g[at] for at in range(max(map(len, groups), default=0)) for g in groups if at < len(g)]
+    return linkedin.people(ctx, [profile(r, p, day) for r, p in picked], considered, lane=lane)
+
+
 def run(ctx: StepContext, inp: LaneIn) -> LaneOut:
     """Write descriptions of the people wanted, search each, let a model pick from the profiles and store the picked.
 
@@ -73,18 +93,6 @@ def run(ctx: StepContext, inp: LaneIn) -> LaneOut:
         raise lists[0]
     considered = [web.note(f"{t}: {f if isinstance(f, Exception) else f'{len(f)} profiles'}") for t, f in zip(texts, lists)]
     rows = merge([found for found in lists if not isinstance(found, Exception)])
-    day = as_of(ctx).date().isoformat()
-
-    def read(start: int) -> list[tuple[dict, PickedProfile]]:
-        mine = rows[start:start + PER_CALL]
-        listed = "\n\n".join(f"{n}. {who(r)}\n{flat(r['description'])[:CHARS]}" for n, r in enumerate(mine, 1))
-        answer = ctx.llm.structured("profiles", {"question": inp.question, "today": day, "people": listed}, PickedProfiles).value
-        return [(mine[p.number - 1], p) for p in answer.people if 1 <= p.number <= len(mine)]
-
-    answers = fan_out(read, range(0, len(rows), PER_CALL), ctx.settings.llm_workers)
-    considered += [web.note(f"a reading call failed: {type(a).__name__}: {a}") for a in answers if isinstance(a, Exception)]
-    groups = [a for a in answers if not isinstance(a, Exception)]
-    picked = [g[at] for at in range(max(map(len, groups), default=0)) for g in groups if at < len(g)]
-    hits = linkedin.people(ctx, [profile(r, p, day) for r, p in picked], considered, lane=name)
+    hits = people(ctx, inp.question, rows, considered)
     ctx.log.info("profiles lane: %d searches, %d profiles, %d people", len(texts), len(rows), len(hits))
     return LaneOut(lane=name, query="; ".join(texts), total_seen=len(rows), hits=hits, considered=considered)
