@@ -12,6 +12,7 @@ from lionet.contracts import (
     GuestFacts,
     GuestList,
     GuestStatus,
+    Search,
     Suggestion,
     name_key,
 )
@@ -35,10 +36,10 @@ PART = re.compile(r"[,;:()|]|\.\s|\.$")
 WORD = re.compile(r"[^\W_]+(?:['’.][^\W_]+)*")
 FILLER = parse.FUNCTION_WORDS | parse.GENERIC_WORDS | {name_key(w) for w in """
 since now based works work working worked leads leading led heads runs including years year also ex former formerly new
-named closed launched raised joined spoke speaks speaking talks writes wrote covers directs studies says plus several
+named closed opened launched raised joined spoke speaks speaking talks writes wrote covers directs studies says plus several
 january february march april may june july august september october november december first senior
 researches webinar webinars profile team staff member recent recently co ltd inc llc corp company firm demo
-living lives appeared premiered founded born conference panelist speaker area tie ties jan feb aug sept oct nov dec u.s
+living lives appeared premiered founded born conference panelist speaker area tie jan feb aug sept oct nov dec u.s
 """.split()}
 JOINING = {"of", "and", "the", "for", "in", "on", "de", "van"}
 
@@ -79,7 +80,9 @@ def _phrases(guest: Guest, shared: set[str], weight: dict[str, float]) -> list[s
             around = [w[0] for w in words[max(at - 1, 0):at] + words[end:end + 1]]
             cut_out = end == at + 1 and words[at][0][0].isupper() and any(w[0].isupper() for w in around)
             if end > at and not cut_out:
-                found.setdefault(part[words[at].start():words[end - 1].end()], sum(weight[k] for k in keys[at:end] if k in shared))
+                # "New" weighs nothing and belongs to the name after it: New York.
+                start = at - (at > 0 and words[at - 1][0] == "New")
+                found.setdefault(part[words[start].start():words[end - 1].end()], sum(weight[k] for k in keys[at:end] if k in shared))
             at = max(end, at + 1)
     kept: list[str] = []
     for text, heavy in sorted(found.items(), key=lambda f: -f[1]):
@@ -135,9 +138,11 @@ class _Likeness:
         near = next((b for b in before if _near(b, guest)), guest)
         one, two = sorted((name_key(_city(g)) for g in (near, guest)), key=len)
         town = f"also in {_city(guest)}" if two.startswith(one) else f"in {_city(guest)}, near {_city(near)}"
+        # A tie that only names the town says nothing beside the town.
+        tie = guest.tie if name_key(_city(guest)) not in name_key(guest.tie or "") or not guest.place else None
         for alike, add, words in ((lambda a, b: _same(a.employer, b.employer), SAME_EMPLOYER, f"also at {guest.employer}"),
                                   (_near, SAME_PLACE, town),
-                                  (lambda a, b: _same(a.tie, b.tie), SAME_TIE, f"also {(guest.tie or '')[:1].lower()}{(guest.tie or '')[1:]}")):
+                                  (lambda a, b: bool(tie) and _same(a.tie, b.tie), SAME_TIE, f"also {(tie or '')[:1].lower()}{(tie or '')[1:]}")):
             if any(alike(b, guest) for b in before):
                 score += add
                 held |= {k for g in (*before, guest) for k in name_key(f"{words} {g.place}").split()}
@@ -215,7 +220,7 @@ def ask_more(guests: list[Guest], places: int) -> tuple[int | None, str]:
     count = Counter(g.status for g in guests)
     yes, no, open_ = count["yes"] + count["came"], count["no"], count["asked"]
     if yes >= places:
-        return 0, "Every place is filled."
+        return 0, "Every place is filled." + (f" {yes - places} more said yes than there are places." if yes > places else "")
     if yes + no < MIN_ANSWERS:
         return None, (f"Too early to say how many more to ask: {yes + no} of the {MIN_ANSWERS} answers Lionet needs for that "
                       f"{'is' if yes + no == 1 else 'are'} in.")
@@ -228,17 +233,22 @@ def ask_more(guests: list[Guest], places: int) -> tuple[int | None, str]:
     return more, f"Ask {more} more {'person' if more == 1 else 'people'}: {rests}"
 
 
-def more_like(question: str, guests: list[Guest], refusal: Guest) -> str:
+def more_like(question: str, guests: list[Guest], refusal: Guest | None) -> str:
     """The question of a new search for more people like the one who said no: their role, field and place, never a name.
 
-    The field is in words that the check writes small and uses for at least one other person on the list.
+    The field is in words that the check writes small and uses for at least one other person on the list. Without a
+    refusal it asks for other people than before.
     """
+    if refusal is None:
+        return question.rstrip(" ?.") + ", other people than before"
     likeness, role = _Likeness(guests), re.split(r"[,;(|]| of | at | for ", refusal.role or "")[0].strip()
     others = set().union(*(likeness.words[g.person_id] for g in guests if g.person_id != refusal.person_id))
     field = {w for w, small in likeness.words[refusal.person_id].items() if small} & others
     field -= set(name_key(f"{role} {refusal.place or ''}").split())
     place = f"in {refusal.place}" if refusal.place else ""
-    kind = [x for x in (role, *_phrases(refusal, field, likeness.weight)[:2], place) if x]
+    # One word alone is too thin to search on.
+    phrases = [p for p in _phrases(refusal, field, likeness.weight) if len(field & set(name_key(p).split())) > 1][:2]
+    kind = [x for x in (role, *phrases, place) if x]
     return question.rstrip(" ?.") + (f", ideally {', '.join(kind)}" if kind else ", other people than before")
 
 
@@ -261,20 +271,58 @@ def create(store: Store, *, title: str, day: date, places: int, search_id: str, 
     return found
 
 
-def add_people(store: Store, list_id: str, people: list[GuestFacts]) -> int:
-    """Add the people of a further search behind the guests there are; returns how many came in.
+def purge(store: Store, today: date) -> int:
+    """Delete every event past its end date; returns how many."""
+    return store.delete_guest_lists_past(today)
 
-    Someone on the list already, by record or by name, is left out.
-    """
+
+def load(store: Store, list_id: str, today: date) -> tuple[GuestList, list[Guest]] | None:
+    """The event with its guests in list order; None for an unknown one and for one past its end date, which is deleted."""
+    purge(store, today)
+    found = store.get_guest_list(list_id)
+    return (found, store.guests_of(list_id)) if found else None
+
+
+def every(store: Store, today: date) -> list[tuple[GuestList, list[Guest]]]:
+    """Every event with its guests, the latest first, after the ones past their end date are deleted."""
+    purge(store, today)
+    return [(found, store.guests_of(found.id)) for found in store.guest_lists()]
+
+
+def delete(store: Store, list_id: str) -> None:
+    """Delete the event with its guests' statuses and history; the people stay in the searches that found them."""
+    store.delete_guest_list(list_id)
+
+
+def link_search(store: Store, list_id: str, search_id: str) -> None:
+    """Note that staff started this search to find more people for the event."""
+    store.add_guest_search(list_id, search_id)
+
+
+def searches(store: Store, list_id: str) -> list[Search]:
+    return store.guest_searches(list_id)
+
+
+def of_search(store: Store, search_id: str) -> GuestList | None:
+    """The event a further search was started for."""
+    return store.guest_list_of(search_id)
+
+
+def fresh(store: Store, guests: list[Guest], people: list[GuestFacts]) -> list[GuestFacts]:
+    """The people who are not among the guests yet, by record or by name."""
+    known, held = set(store.canonical_ids([g.person_id for g in guests]).values()), {name_key(g.name) for g in guests}
+    whole = store.canonical_ids([p.person_id for p in people])
+    names = {i: name_key(p.display_name) for i, p in store.get_persons(list(set(whole.values()))).items()}
+    return [p for p in people if whole[p.person_id] not in known and names[whole[p.person_id]] not in held]
+
+
+def add_people(store: Store, list_id: str, people: list[GuestFacts]) -> int:
+    """Add the fresh people of a further search behind the guests there are; returns how many came in."""
     with store.tx():
         guests = store.guests_of(list_id)
-        known, held = set(store.canonical_ids([g.person_id for g in guests]).values()), {name_key(g.name) for g in guests}
-        whole = store.canonical_ids([p.person_id for p in people])
-        names = {i: name_key(p.display_name) for i, p in store.get_persons(list(set(whole.values()))).items()}
-        fresh = [p for p in people if whole[p.person_id] not in known and names[whole[p.person_id]] not in held]
-        last = max((g.rank for g in guests), default=0)
-        store.add_guests(list_id, [p.model_copy(update={"rank": last + n}) for n, p in enumerate(fresh, 1)])
-    return len(fresh)
+        new, last = fresh(store, guests, people), max((g.rank for g in guests), default=0)
+        store.add_guests(list_id, [p.model_copy(update={"rank": last + n}) for n, p in enumerate(new, 1)])
+    return len(new)
 
 
 def mark(store: Store, list_id: str, person_id: str, status: GuestStatus, now: datetime) -> bool:
@@ -318,4 +366,4 @@ def asked_before(store: Store, person_ids: list[str], today: date, but: str | No
     last, more = found[0], len(found) - 1
     answer = {"yes": "said yes", "no": "said no", "came": "came"}.get(last.status, "no answer yet" if last.day >= today else "no answer")
     month = f"{last.day:%B}" if last.day.year == today.year else f"{last.day:%B %Y}"
-    return f"Asked for “{last.title}” in {month}, {answer}" + (f", and for {more} earlier {'event' if more == 1 else 'events'}" if more else "")
+    return f"Asked for “{last.title}” in {month}, {answer}" + (f", and for {more} other {'event' if more == 1 else 'events'}" if more else "")

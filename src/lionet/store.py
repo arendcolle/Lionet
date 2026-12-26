@@ -1047,3 +1047,9 @@ class Store:
         rows = self.conn.execute("SELECT s.* FROM guest_searches g JOIN searches s ON s.id = g.search_id "
                                  "WHERE g.list_id = ? ORDER BY s.created_at DESC", (list_id,))
         return [self._search(r) for r in rows]
+
+    def guest_list_of(self, search_id: str) -> GuestList | None:
+        """The guest list staff started this further search for, if any."""
+        row = self.conn.execute("SELECT l.* FROM guest_searches g JOIN guest_lists l ON l.id = g.list_id WHERE g.search_id = ?",
+                                (search_id,)).fetchone()
+        return GuestList.model_validate(dict(row)) if row else None
