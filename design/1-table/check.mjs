@@ -1,7 +1,7 @@
 // node design/1-table/check.mjs: the rules of the sentence and the geometry of the plans.
 import assert from "node:assert/strict";
-import { arrange, share, sides } from "./room.js";
-import { lack, count } from "./sentence.js";
+import { apart, arrange, share, sides } from "./room.js";
+import { lack, count, rivals, warnings } from "./sentence.js";
 
 const seats = [{ kind: "port_leader", label: "Port leaders", count: 2, why: "Ports." }, { kind: "press", label: "Press", count: 1, why: "News." }];
 const p = (id, kind, org, more = {}) => ({ id, name: id, kind, org, link: null, known: null, history: [], ...more });
@@ -19,7 +19,15 @@ assert.equal(say([p("d", "port_leader", "Z"), c]), "Nobody here has a tie with F
 assert.equal(say([a, c], [b]), "One port leader is still missing.");
 assert.equal(say([a, c]), "One place stays empty.");
 assert.equal(say([a, c], [b], { stage: [null] }), "Nobody on the stage yet.");
+assert.equal(say([a], [c], { ready: [c] }), "Nobody from the press invited yet.");
+assert.equal(say([a, c], [b], { ready: [b] }), "One more port leader to invite.");
 assert.equal(count(84), "eighty-four");
+
+const guest = (id, kind, org, note, more = {}) => ({ ...p(id, kind, org, { known: note && { note } }), name: `A ${id}`, flags: [], ...more });
+const wout = guest("w", "wind", "S", "Reliable guest. Do not seat beside competitors.", { history: [{ outcome: "declined", date: "2025-10-08" }, { outcome: "came", date: "2024-10-08" }], flags: ["speaks Dutch", "outspoken critic"] });
+assert.deepEqual(warnings(wout), ["Outspoken critic", "Sent regrets in 2025", "Do not seat beside competitors"]);
+const table = [guest("l", "port", "L"), guest("i", "wind", "I"), wout, guest("n", "wind", "N"), guest("o", "official", "O"), guest("t", "official", "T"), guest("f", "artist", "F")];
+assert.equal(apart(table, 1, rivals).map((x) => x.id).join(""), "linotwf");
 assert.deepEqual(lack({ seats, invited: [a, p("e", "press", "V", { known: {} })], waiting: [b, c], places: 3, open: 1, finished: true, stage: null, fine: [] }).wanted, ["b", "c"]);
 
 assert.deepEqual(sides([3, 3, 2, 2, 1, 1]), [0, 2, 4]);

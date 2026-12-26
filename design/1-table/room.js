@@ -121,6 +121,24 @@ export function share(counts, n) {
 }
 
 // A whole plan as one drawing. On the first screen all five are drawn with 16 px places, so to one scale.
+// Moves one place so that nobody sits beside a guest they must not sit beside, and keeps the kinds as whole as it can.
+export function apart(places, left, clash) {
+  const cost = (list) => list.reduce((sum, p, i) => {
+    if (i === 0 || i === left) return sum + 1;
+    const q = list[i - 1];
+    return sum + (clash(p, q) || clash(q, p) ? 100 : 0) + (p.kind === q.kind ? 0 : 1);
+  }, 0);
+  let [best, low] = [places, cost(places)];
+  if (low < 100) return places;
+  places.forEach((_, i) => places.forEach((_, j) => {
+    const list = [...places];
+    if ((i < left) === (j < left)) list.splice(j, 0, ...list.splice(i, 1));
+    else [list[i], list[j]] = [list[j], list[i]];
+    if (cost(list) < low) [best, low] = [list, cost(list)];
+  }));
+  return best;
+}
+
 export function plan(name, kinds, stage = [], wide = 0) {
   const s = 16;
   const marks = [], slabs = [], bars = [];

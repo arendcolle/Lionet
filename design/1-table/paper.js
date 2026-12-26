@@ -4,7 +4,7 @@ import { shape, plan as drawing } from "./room.js";
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const isIndependent = (p) => p.org === "Independent";
 
-export function sheets(S, data, { split, day, count }) {
+export function sheets(S, data, { split, day, count, alerts }) {
   const e = data.event;
   const index = (kind) => S.seats.findIndex((s) => s.kind === kind);
   const guest = (place) => (S.answers[place.who] === "invited" ? data.person[place.who] : null);
@@ -55,11 +55,11 @@ export function sheets(S, data, { split, day, count }) {
   const row = (p) => {
     const f = p.facts[0];
     const from = f.source ? `${esc(f.source.name)}, ${day(f.source.date)}` : "I could not find a page that says this.";
-    const doubt = f.state === "confirmed" ? "" : ` <em>${f.state === "one source" ? "One source" : "Not confirmed"}.</em>`;
+    const know = alerts(p, S.places.find((x) => x.who === p.id));
     const title = p.role.endsWith(p.title) ? "" : `${p.title} `;
-    return `<li><h3>${esc(title + p.name)}<span>, ${esc(p.role)}${isIndependent(p) ? "" : `, ${esc(p.org)}`}${S.stage?.includes(p.id) ? ", on the stage" : ""}.${doubt}</span></h3><p>${esc(p.reason)}${p.link ? ` ${esc(p.link)}` : ""}</p><p class="from">${from}</p></li>`;
+    return `<li><h3>${esc(title + p.name)}<span>, ${esc(p.role)}${isIndependent(p) ? "" : `, ${esc(p.org)}`}${S.stage?.includes(p.id) ? ", on the stage" : ""}.</span></h3><p>${esc(p.reason)}${p.link ? ` ${esc(p.link)}` : ""}${know.length ? ` <b>${esc(know.join(". "))}.</b>` : ""}</p><p class="from">${from}</p></li>`;
   };
   const empty = S.places.length - guests.length;
-  const names = guests.length ? `<article class="sheet names">${head}<ol>${order.map(row).join("")}</ol><p class="foot">${empty ? `${count(empty)[0].toUpperCase()}${count(empty).slice(1)} ${empty === 1 ? "place is" : "places are"} still empty. ` : ""}I do not know your order of precedence. Check this order with protocol.</p></article>` : "";
+  const names = guests.length ? `<article class="sheet names">${head}<p class="private">For your office only. This sheet has notes on your guests.</p><ol>${order.map(row).join("")}</ol><p class="foot">${empty ? `${count(empty)[0].toUpperCase()}${count(empty).slice(1)} ${empty === 1 ? "place is" : "places are"} still empty. ` : ""}I do not know your order of precedence. Check this order with protocol.</p></article>` : "";
   return plan + cards.join("") + names;
 }

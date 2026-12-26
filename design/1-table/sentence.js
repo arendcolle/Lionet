@@ -32,14 +32,17 @@ function nobody(seat) {
 
 const names = (list) => list.map((p) => p.name).join(list.length > 2 ? ", " : " and ");
 const atDoor = (n, what) => (n ? `${capital(count(n))} of the others ${n === 1 ? "is" : "are"} ${what}.` : "");
+const ready = (list) => (list.length ? `${capital(count(list.length))} ${list.length === 1 ? "stands" : "stand"} ready.` : "");
 const isKnown = (p) => p.known || p.history.length > 0;
 
-// room: { seats, invited, waiting, places, open, finished, stage, fine }
+// room: { seats, invited, ready, waiting, places, open, finished, stage, fine }
+// ready holds the people who stand at a place and are not invited yet.
 // waiting holds the people who still can be invited, open counts the empty places. wanted in the answer names who would solve it.
 export function lack(room) {
   const { seats, invited, waiting, finished } = room;
   const filled = (kind) => invited.filter((p) => p.kind === kind).length;
   const can = (kind) => waiting.some((p) => p.kind === kind);
+  const standing = (kind) => (room.ready || []).filter((p) => p.kind === kind);
   const asked = seats.filter((s) => s.count > 0);
   const total = room.places;
   if (!total) return { before: "A room without places.", rule: "none" };
@@ -54,7 +57,8 @@ export function lack(room) {
   if (first) {
     const [before, key] = nobody(first);
     const gone = finished && !can(first.kind);
-    return { before, key, after: gone ? "." : " yet.", more: gone ? "I found nobody I would put there." : first.why, kind: first.kind, rule: "kind" };
+    const here = standing(first.kind);
+    return { before, key, after: here.length ? " invited yet." : gone ? "." : " yet.", more: ready(here) || (gone ? "I found nobody I would put there." : first.why), kind: first.kind, rule: "kind" };
   }
 
   const houses = Map.groupBy(invited.filter((p) => p.org !== "Independent"), (p) => p.org);
@@ -70,9 +74,26 @@ export function lack(room) {
   if (!room.open) return { before: `${capital(count(total))} places, ${count(total)} people.`, more: "I would open the door.", rule: "full" };
 
   const short = asked.map((s) => ({ s, n: s.count - filled(s.kind) })).filter((x) => x.n > 0 && (can(x.s.kind) || !finished)).sort((a, b) => b.n - a.n)[0];
+  const here = short && standing(short.s.kind);
+  if (here?.length) return { before: `${capital(count(short.n))} more `, key: people(short.s, short.n), after: " to invite.", more: ready(here), kind: short.s.kind, rule: "missing" };
   if (short) return { before: `${capital(count(short.n))} `, key: people(short.s, short.n), after: short.n === 1 ? " is still missing." : " are still missing.", more: short.s.why, kind: short.s.kind, rule: "missing" };
   return { before: `${capital(count(room.open))} ${room.open === 1 ? "place stays" : "places stay"} empty.`, more: "I found nobody I would put there.", rule: "gaps" };
 }
+
+// What to know before you decide on someone: old regrets, a flag, and what a colleague asks you to do.
+const PAST = { declined: "Sent regrets", "no answer": "Did not answer" };
+const HARMLESS = ["speaks Dutch", "moved in 2026"];
+const lastName = (p) => p.name.slice(p.name.indexOf(" ") + 1);
+export function warnings(p, others = []) {
+  const isShared = others.some((x) => x.id !== p.id && lastName(x) === lastName(p));
+  const flags = p.flags.filter((f) => !HARMLESS.includes(f) && (f !== "same family name as another guest" || isShared));
+  const past = p.history.filter((h) => PAST[h.outcome]).map((h) => `${PAST[h.outcome]} in ${h.date.slice(0, 4)}`);
+  const asks = (p.known?.note || "").split(/\.\s*/).filter((s) => /^(Do not|Never|Agree|Ask) /.test(s));
+  return [...flags.map(capital), ...past, ...asks];
+}
+
+// Two guests a colleague wants apart.
+export const rivals = (p, q) => /not seat beside competitors/i.test(p.known?.note) && p.kind === q.kind && p.org !== q.org;
 
 // What the room loses without this person, judged against everyone who stands in it.
 export function without(person, standing, seat) {
