@@ -21,8 +21,9 @@ export function sheets(S, data, { split, day, count }) {
   let inner;
   if (isTable) {
     const rows = Math.max(S.left, S.places.length - S.left);
-    const side = (list, name) => list.map((place, r) => spot(place, name, `style="grid-row:${r + 1}"`)).join("");
-    inner = `<div class="drawn-table" style="--rows:${rows};--pitch:${Math.min(88, Math.floor(590 / rows))}px"><div class="slab"></div>${side(S.places.slice(0, S.left), "left")}${side(S.places.slice(S.left), "right")}</div>`;
+    const label = (list, place, r, name) => (r && list[r - 1].kind === place.kind ? "" : `<b class="run ${name}" style="grid-row:${r + 1}">${esc(S.seats[index(place.kind)].label)}</b>`);
+    const side = (list, name) => list.map((place, r) => label(list, place, r, name) + spot(place, name, `style="grid-row:${r + 1}"`)).join("");
+    inner = `<div class="drawn-table" style="--rows:${rows};--pitch:${Math.min(104, Math.floor(630 / rows))}px"><div class="slab"></div>${side(S.places.slice(0, S.left), "left")}${side(S.places.slice(S.left), "right")}</div>`;
   } else if (guests.length) {
     const up = S.stage?.filter(Boolean) || [];
     const kinds = S.seats.map((s) => [s, S.places.filter((p) => p.kind === s.kind && !up.includes(p.who))]).filter(([, l]) => l.length);

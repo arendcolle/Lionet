@@ -1,5 +1,5 @@
 import { load, play, next, memory } from "../shared/lionet.js";
-import { shape, block, sides, share, plan as drawing, look } from "./room.js";
+import { shape, block, arrange, sides, share, plan as drawing, look } from "./room.js";
 import { lack, without, count, capital, people } from "./sentence.js";
 import { sheets } from "./paper.js";
 import { morph } from "./morph.js";
@@ -14,8 +14,8 @@ const PLANS = {
   dinner: { label: "Dinner", words: /dinner|lunch|breakfast|supper|table/i, file: "event.json" },
   panel: { label: "Panel", words: /panel|debate|stage|podium|discussion/i, file: "panel.json" },
   reception: { label: "Reception", words: /reception|drinks|party/i, places: 84 },
-  mentor: { label: "Mentor day", words: /mentor/i, places: 12 },
-  trade: { label: "Trade mission", words: /mission|trade|matchmaking|compan/i, places: 12 },
+  mentor: { label: "Mentor day", words: /mentor/i, places: 12, unit: "pairs" },
+  trade: { label: "Trade mission", words: /mission|trade|matchmaking|compan/i, places: 12, unit: "tables" },
 };
 const ORDER = ["dinner", "panel", "reception", "mentor", "trade"];
 
@@ -30,6 +30,7 @@ let focusNext = null;
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const day = (d) => new Date(`${d}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const label = (long, short) => `<span class="long">${long}</span><span class="short">${short}</span>`;
 const clock = (t) => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 export const split = (p) => [p.name.slice(0, p.name.indexOf(" ")), p.name.slice(p.name.indexOf(" ") + 1)];
 
@@ -168,7 +169,10 @@ function placeFor(p) {
   return place;
 }
 
+// The next person to open is one the sentence asks for, so the words and the room stay together.
 function nextToDecide(from) {
+  const asked = S.places.find((p) => p.kind === lack(view()).kind && toDecide(p));
+  if (asked) return asked;
   const i = S.places.indexOf(from);
   const round = [...S.places.slice(i + 1), ...S.places.slice(0, i + 1)];
   const order = [...round.filter((p) => p.kind === from?.kind), ...round.filter((p) => p.kind !== from?.kind)];
@@ -198,6 +202,7 @@ function view() {
     invited: all(standing.filter(isIn)),
     waiting: [...all(standing.filter((id) => !isIn(id))), ...door()],
     open: S.places.filter((p) => !isIn(p.who)).length,
+    flanders: data.event.understood.find((l) => l.label === "Flanders")?.value,
   };
 }
 
@@ -255,7 +260,7 @@ function placeText(place) {
     const p = data.person[place.who];
     const [first, last] = split(p);
     const said = words(p, place);
-    const under = S.reasons && !S.open ? p.reason : said || (p.org === "Independent" ? p.role : p.org);
+    const under = S.reasons && !S.open ? `${said ? `${said}. ` : ""}${p.reason}` : said || (p.org === "Independent" ? p.role : p.org);
     return `<span class="who"><span class="first">${esc(first)}</span> <span class="last">${esc(last)}</span><span class="under${said ? " said" : ""}">${esc(under)}</span></span>`;
   }
   const mine = S.places.filter((p) => p.kind === place.kind);
@@ -294,7 +299,7 @@ function stepper(seat) {
 
 function tally(kind) {
   const mine = S.places.filter((p) => p.kind === kind);
-  return `${mine.filter((p) => isIn(p.who)).length} of ${mine.length}`;
+  return `${mine.filter((p) => isIn(p.who)).length} of ${mine.length} invited`;
 }
 
 function table(about) {
@@ -332,7 +337,7 @@ function stageView(about) {
 
 const inRows = (kind) => S.places.filter((p) => p.kind === kind && !S.stage?.includes(p.who || "-"));
 
-function blockView(seat, about, isOpen, canClose, width) {
+function blockView(seat, about, isOpen, canClose, size) {
   const i = indexOf(seat.kind);
   const all = S.places.filter((p) => p.kind === seat.kind);
   const mine = inRows(seat.kind);
@@ -340,7 +345,7 @@ function blockView(seat, about, isOpen, canClose, width) {
   const up = all.length - mine.length;
   const colour = `--c:${look(seat.kind, i)[1]}`;
   if (S.step === "set") {
-    return `<section class="block set${all.length ? "" : " none"}" style="${colour}"><header><b>${esc(seat.label)}</b>${stepper(seat)}</header><p class="why">${esc(seat.why)}</p>${block(S.plan, seat.kind, i, mine.map(() => ({ state: "empty", sure: true })), width, 3)}</section>`;
+    return `<section class="block set${all.length ? "" : " none"}" style="${colour}"><header><b>${esc(seat.label)}</b>${stepper(seat)}</header><p class="why">${esc(seat.why)}</p>${block(S.plan, seat.kind, i, mine.map(() => ({ state: "empty", sure: true })), size)}</section>`;
   }
   const head = `<b>${esc(seat.label)}</b><span>${tally(seat.kind)}</span>`;
   if (isOpen) {
@@ -349,9 +354,9 @@ function blockView(seat, about, isOpen, canClose, width) {
   const wait = all.filter(toDecide).length;
   const free = all.filter((p) => !p.who).length;
   const note = [wait && `${wait} to decide`, free && `${free} empty`, up && `${up} on the stage`].filter(Boolean).join(", ");
-  const names = all.filter((p) => isIn(p.who)).map((p) => split(data.person[p.who])[1]).join(", ");
-  const drawn = block(S.plan, seat.kind, i, mine.map((p) => ({ state: state(p), sure: sure(p.who) })), width, 3);
-  return `<button type="button" class="block closed${asked}" data-do="open-block" data-kind="${seat.kind}" aria-expanded="false" style="${colour}"><span class="head">${head}</span>${drawn}<span class="note">${note || "Everyone invited"}</span>${names && !S.open ? `<span class="names">${esc(names)}</span>` : ""}</button>`;
+  const names = S.open || S.front ? "" : all.filter((p) => isIn(p.who)).map((p) => split(data.person[p.who])[1]).join(", ");
+  const drawn = block(S.plan, seat.kind, i, mine.map((p) => ({ state: state(p), sure: sure(p.who) })), size);
+  return `<button type="button" class="block closed${asked}" data-do="open-block" data-kind="${seat.kind}" aria-expanded="false" style="${colour}"><span class="head">${head}</span>${drawn}${note ? `<span class="note">${note}</span>` : ""}${names ? `<span class="names">${esc(names)}</span>` : ""}</button>`;
 }
 
 function blocks(about) {
@@ -359,19 +364,20 @@ function blocks(about) {
   const few = S.places.length <= 16 && S.step === "people";
   const front = S.step === "people" && !few && seats.find((s) => s.kind === S.front);
   const rest = front ? seats.filter((s) => s !== front) : seats;
-  const width = small.matches ? 310 : front ? (S.open ? 116 : 190) : S.open ? 230 : 340;
-  const all = rest.map((s) => blockView(s, about, few, false, width));
+  const width = small.matches ? 310 : front ? (S.open ? 124 : 196) : S.open ? 224 : 344;
+  const size = { width, rows: 2, most: Math.min(...rest.map((s) => arrange(S.plan, Math.max(1, inRows(s.kind).length), { width, rows: 2 }).s)) };
+  const all = rest.map((s) => blockView(s, about, few, false, size));
   const bar = S.plan === "dinner" && !small.matches ? `<div class="slab long"></div>` : "";
-  if (small.matches) return stageView(about) + seats.map((s) => blockView(s, about, few || s === front, !few, width)).join("");
-  return `${stageView(about)}${front ? blockView(front, about, true, true, width) : ""}<div class="blocks n${rest.length}">${bar ? all.slice(0, 3).join("") + bar + all.slice(3).join("") : all.join("")}</div>`;
+  if (small.matches) return stageView(about) + seats.map((s) => blockView(s, about, few || s === front, !few, size)).join("");
+  return `${stageView(about)}${front ? blockView(front, about, true, true) : ""}<div class="blocks n${rest.length}">${bar ? all.slice(0, 3).join("") + bar + all.slice(3).join("") : all.join("")}</div>`;
 }
 
 function doorView() {
   const list = S.seats.map((s) => [s, door(s.kind).length]).filter(([, n]) => n);
   const passed = S.seen.filter((id) => data.person[id].verdict === "no" || ["no", "regrets"].includes(answer(id))).length;
   if (!list.length && !passed) return "";
-  const at = list.map(([s, n]) => `${n} ${people(s, n)}`).join(", ");
-  return `<div class="door">${list.length ? `<button type="button" data-do="door" aria-expanded="${S.open?.list === "door"}"><b>At the door</b> ${at}</button>` : ""}${passed ? `<button type="button" data-do="passed" aria-expanded="${S.open?.list === "passed"}"><b>Not in the room</b> ${passed}</button>` : ""}</div>`;
+  const at = list.reduce((a, [, n]) => a + n, 0);
+  return `<div class="door">${list.length ? `<button type="button" data-do="door" aria-expanded="${S.open?.list === "door"}"><b>At the door</b> ${at} ${at === 1 ? "person" : "people"}</button>` : ""}${passed ? `<button type="button" data-do="passed" aria-expanded="${S.open?.list === "passed"}"><b>Not in the room</b> ${passed} ${passed === 1 ? "person" : "people"}</button>` : ""}</div>`;
 }
 
 function room(about) {
@@ -416,7 +422,7 @@ function personView(p, place) {
     <p class="job">${esc(p.role)}${p.org === "Independent" ? "" : `, ${esc(p.org)}`}, ${esc(p.city)}. ${certain(p.facts[0])}</p>
     <p class="reason">${esc(p.reason)}${p.verdict === "partly" ? " <b>Fits partly.</b>" : ""}</p>
     ${claim(p.facts[0])}
-    ${p.link ? `<p class="tie">${esc(p.link)}</p>` : ""}
+    ${p.link ? `<p class="tie"><b>A tie with Flanders.</b> ${esc(p.link)}</p>` : ""}
     ${flags.length ? `<p class="flags">${flags.map((f) => capital(esc(f))).join(". ")}.</p>` : ""}
     ${p.known ? `<div class="slip"><p>${esc(p.known.note)}</p><footer>${esc(by.name)}, in touch since ${p.known.since}</footer></div>` : ""}
     ${place ? `<p class="without">Without ${esc(p.name)}: ${without(p, standing, seat)}.</p>` : ""}
@@ -511,13 +517,14 @@ function headline() {
 
 function start() {
   const plan = S.typed ?? null;
+  const scale = small.matches ? 0.6 : Math.min(1.3, Math.max(1, (innerHeight - 480) / 330));
   const cards = ORDER.map((k) => {
     const d = k === basePlan ? base : { seats: base.seats, event: { places: k === "dinner" ? 12 : k === "panel" ? 40 : PLANS[k].places, on_stage: 4 } };
     const n = (plan === k && S.number) || d.event.places;
     const stage = k === "panel" ? Array(Math.min(4, n)).fill(null) : [];
     const numbers = share(base.seats.map((s) => s.count), Math.max(0, n - stage.length));
-    const art = drawing(k, base.seats.map((s, i) => Array.from({ length: numbers[i] }, () => ({ kind: s.kind, index: i, state: "empty", sure: true }))), stage);
-    return `<button type="button" class="choice${plan === k ? " typed" : ""}" data-do="choose" data-plan="${k}"><span class="art">${art.svg}</span><span class="name">${PLANS[k].label}</span><span class="size">${n} places</span></button>`;
+    const art = drawing(k, base.seats.map((s, i) => Array.from({ length: numbers[i] }, () => ({ kind: s.kind, index: i, state: "empty", sure: true }))), stage, scale);
+    return `<button type="button" class="choice${plan === k ? " typed" : ""}" data-do="choose" data-plan="${k}"><span class="art">${art.svg}</span><span class="name">${PLANS[k].label}</span><span class="size">${n} ${PLANS[k].unit || "places"}</span></button>`;
   });
   const back = S.last ? `<button type="button" data-do="back">Back to the ${esc(PLANS[S.last.plan].label.toLowerCase())}</button>` : "";
   return `<div class="start"><header class="top"><p class="brand">Lionet</p><nav>${back}</nav></header>
@@ -532,7 +539,7 @@ function setting() {
   const foreign = S.said && !/port|wind|harbour|quay|offshore/i.test(S.said) && S.said.trim().split(/\s+/).length > 4;
   const lines = data.drawn ? [{ label: "Subject", value: capital(subject.replace(/^on /, "")) }] : e.understood;
   return `<div class="page set"><header class="top"><p class="brand">Lionet</p><p class="event">${headline()}</p><nav><button type="button" data-do="new">Another room</button></nav></header>
-  <div class="say"><h1><span>${capital(count(n))} ${n === 1 ? "place" : "places"}, as I read it.</span> <span class="more">Change the numbers until this is your room.</span></h1><button type="button" class="main big" data-do="find" ${n ? "" : "disabled"}>${S.seen.length ? "Back to the people" : "Find people for this room"}</button></div>
+  <div class="say"><h1><span>This is the room as I read it.</span> <span class="more">${capital(count(n))} ${n === 1 ? "place" : "places"}. Change the numbers until it is yours.</span></h1><button type="button" class="main big" data-do="find" ${n ? "" : "disabled"}>${S.seen.length ? "Back to the people" : "Find people for this room"}</button></div>
   <main><dl class="understood">${lines.map((l) => `<div><dt>${esc(l.label)}</dt><dd>${esc(l.value)}</dd></div>`).join("")}</dl>${foreign ? `<p class="proto">This prototype only knows people for ports and offshore wind. The room below is for that subject.</p>` : ""}${room({})}</main></div>`;
 }
 
@@ -540,15 +547,15 @@ function inviting() {
   const l = lack(view());
   const complete = ["full", "gaps"].includes(l.rule) || isFull();
   const wide = S.plan === "dinner" && S.places.length <= 16 && !small.matches && !S.open && S.places.some((p) => p.who);
-  return `<div class="page people${S.open ? " with" : ""}"><header class="top"><p class="brand">Lionet</p><p class="event">${headline()}</p><nav>${wide ? `<button type="button" data-do="reasons" aria-pressed="${!!S.reasons}">Show the reasons</button>` : ""}<button type="button" data-do="change">Change the places</button><button type="button" data-do="new">Another room</button>${small.matches && S.plan === "dinner" ? `<button type="button" data-do="picture">See the plan</button>` : ""}</nav></header>
-  <div class="say">${sentence(l)}<button type="button" class="${complete ? "main big" : "big"}" data-do="paper">Print the room</button>${logView(l)}</div>
+  return `<div class="page people${S.open ? " with" : ""}"><header class="top"><p class="brand">Lionet</p><p class="event">${headline()}</p><nav>${wide ? `<button type="button" data-do="reasons" aria-pressed="${!!S.reasons}">Show the reasons</button>` : ""}<button type="button" data-do="change">${label("Change the places", "Places")}</button><button type="button" data-do="new">${label("Another room", "New")}</button>${complete ? "" : `<button type="button" data-do="paper">${label("Print the room", "Print")}</button>`}${small.matches ? `<button type="button" data-do="picture">See the plan</button>` : ""}</nav></header>
+  <div class="say">${sentence(l)}${complete ? `<button type="button" class="main big" data-do="paper">Print the room</button>` : "<span></span>"}${logView(l)}</div>
   <div class="work"><main>${room(l)}${doorView()}</main>${panel()}</div>
   ${searchLine()}${S.picture ? picture() : ""}</div>`;
 }
 
 function picture() {
   const kinds = S.seats.map((s, i) => S.places.filter((p) => p.kind === s.kind).map((p) => ({ kind: s.kind, index: i, state: state(p), sure: sure(p.who) })));
-  return `<div class="picture" role="dialog" aria-modal="true" aria-label="The plan of the room"><button type="button" class="close" data-do="picture">Back to the names</button>${S.places.length <= 16 ? table({}).replace('class="table', 'class="table tiny') : drawing(S.plan, kinds).svg}</div>`;
+  return `<div class="picture" role="dialog" aria-label="The plan of the room"><button type="button" class="close" data-do="picture">Back to the names</button>${S.places.length <= 16 ? table({}).replace('class="table', 'class="tiny table') : drawing(S.plan, kinds).svg}</div>`;
 }
 
 function papering() {
@@ -623,7 +630,7 @@ const actions = {
     S.step = "people";
     if (!small.matches && !data.drawn && !S.open && !isFull()) openPlace((S.places.find(toDecide) || S.places[0]).id);
     if (!S.seen.length) search();
-    focusNext = "h1 button, .place";
+    focusNext = ".place.open, .place, .closed";
   },
   change() { Object.assign(S, { step: "set", open: null }); focusNext = ".say .main"; },
   open(el, e) {
@@ -636,7 +643,7 @@ const actions = {
     const id = S.open?.place;
     S.open = null;
     if (S.places.length > 16) S.front = small.matches ? S.front : null;
-    focusNext = id ? `[data-place="${id}"], .place, .closed` : ".door button";
+    focusNext = id ? `.place[data-place="${id}"]` : ".door button";
   },
   decide(el, e) {
     if (e.detail > 1) return;
@@ -758,6 +765,7 @@ function beside(id, way) {
 }
 
 small.addEventListener("change", changed);
+addEventListener("resize", () => S.step === "start" && changed());
 
 // ---- How the page opens
 
@@ -773,6 +781,7 @@ async function open() {
   if (options.has("done") || options.has("data")) {
     setOut(basePlan, "", null);
     if (options.has("done")) actions.find();
+    focusNext = null;
   }
   changed();
 }
@@ -781,10 +790,11 @@ async function open() {
 function stage(name) {
   setOut(basePlan, "", null);
   S.step = "people";
-  const all = () => { S.seen = data.people.map((p) => p.id); S.done = Date.now(); settle(); };
+  const byTime = [...data.people].sort((a, b) => a.found_at - b.found_at);
+  const all = () => { S.seen = byTime.map((p) => p.id); S.done = Date.now(); settle(); };
   if (name === "empty") S.done = Date.now();
   if (name === "error") {
-    const seven = [...data.people].sort((a, b) => a.found_at - b.found_at).slice(0, 7);
+    const seven = byTime.slice(0, 7);
     S.seen = seven.map((p) => p.id);
     S.at = seven.at(-1).found_at;
     S.stopped = Date.now();

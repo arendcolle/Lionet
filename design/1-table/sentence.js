@@ -30,6 +30,8 @@ function nobody(seat) {
   return WORDS[seat.kind] ? ["No ", people(seat, 1)] : ["Nobody yet for ", seat.label.toLowerCase()];
 }
 
+const names = (list) => list.map((p) => p.name).join(list.length > 2 ? ", " : " and ");
+const atDoor = (n, what) => (n ? `${capital(count(n))} of the others ${n === 1 ? "is" : "are"} ${what}.` : "");
 const isKnown = (p) => p.known || p.history.length > 0;
 
 // room: { seats, invited, waiting, places, open, finished, stage, fine }
@@ -56,18 +58,18 @@ export function lack(room) {
 
   const houses = Map.groupBy(invited.filter((p) => p.org !== "Independent"), (p) => p.org);
   const twice = [...houses].find(([org, list]) => list.length > 1 && !room.fine.includes(`org ${org}`));
-  if (twice) return { before: `${capital(count(twice[1].length))} people from `, key: twice[0], after: ".", people: twice[1].map((p) => p.id), fine: `org ${twice[0]}`, rule: "org" };
+  if (twice) return { before: `${capital(count(twice[1].length))} people from `, key: twice[0], after: ".", more: `${names(twice[1])}.`, people: twice[1].map((p) => p.id), fine: `org ${twice[0]}`, rule: "org" };
 
-  if (!invited.some((p) => p.link) && !room.fine.includes("link")) return { before: "Nobody here has a tie with Flanders.", fine: "link", rule: "link" };
-  if (invited.every(isKnown) && !room.fine.includes("new")) return { before: "Everyone here has met you before.", fine: "new", rule: "new" };
-  if (!invited.some(isKnown) && !room.fine.includes("new")) return { before: "Nobody here has met you before.", fine: "new", rule: "new" };
+  if (!invited.some((p) => p.link) && !room.fine.includes("link")) return { before: "Nobody here has a tie with Flanders.", more: room.flanders ? `${room.flanders}.` : "", fine: "link", rule: "link" };
+  if (invited.every(isKnown) && !room.fine.includes("new")) return { before: "Everyone here has met you before.", more: atDoor(waiting.filter((p) => !isKnown(p)).length, "new to you"), fine: "new", rule: "new" };
+  if (!invited.some(isKnown) && !room.fine.includes("new")) return { before: "Nobody here has met you before.", more: atDoor(waiting.filter(isKnown).length, "known to you"), fine: "new", rule: "new" };
 
   if (room.stage && !room.stage.some(Boolean)) return { before: "Nobody on ", key: "the stage", after: " yet.", more: `${capital(count(room.stage.length))} of these people speak.`, stage: true, rule: "stage" };
 
   if (!room.open) return { before: `${capital(count(total))} places, ${count(total)} people.`, more: "I would open the door.", rule: "full" };
 
   const short = asked.map((s) => ({ s, n: s.count - filled(s.kind) })).filter((x) => x.n > 0 && (can(x.s.kind) || !finished)).sort((a, b) => b.n - a.n)[0];
-  if (short) return { before: `${capital(count(short.n))} `, key: people(short.s, short.n), after: short.n === 1 ? " is still missing." : " are still missing.", kind: short.s.kind, rule: "missing" };
+  if (short) return { before: `${capital(count(short.n))} `, key: people(short.s, short.n), after: short.n === 1 ? " is still missing." : " are still missing.", more: short.s.why, kind: short.s.kind, rule: "missing" };
   return { before: `${capital(count(room.open))} ${room.open === 1 ? "place stays" : "places stay"} empty.`, more: "I found nobody I would put there.", rule: "gaps" };
 }
 
