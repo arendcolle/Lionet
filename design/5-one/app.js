@@ -761,6 +761,7 @@ function label(t, s, view) {
     const panel = el.querySelector(".more");
     panel.hidden = !panel.hidden;
     el.querySelectorAll(".else").forEach((x) => x.setAttribute("aria-expanded", !panel.hidden));
+    below();
     if (!panel.hidden && innerWidth < 1080) button.scrollIntoView({ behavior: still.matches ? "auto" : "smooth", block: "start" });
   }));
   return el;
@@ -791,6 +792,7 @@ async function draw({ leave = false, quiet = false } = {}) {
   if (away) {
     moving = true;
     acts.inert = true;
+    $("#below").hidden = true;
     wall.classList.add("moving");
     wall.scrollTop = 0;
     wall.prepend(next);
@@ -824,7 +826,16 @@ async function draw({ leave = false, quiet = false } = {}) {
   if (sheet.open) fillSheet(s);
   if (!quiet) (next.querySelector("textarea, #places") ?? next.querySelector("h1"))?.focus({ preventScroll: true });
   hungAt = performance.now();
+  below();
 }
+
+// The wall can be longer than the screen, and its text can end neatly at the edge.
+function below() {
+  $("#below").hidden = moving || wall.scrollHeight - wall.clientHeight - wall.scrollTop < 20;
+}
+$("#below").onclick = () => wall.scrollBy({ top: wall.clientHeight * 0.8, behavior: still.matches ? "auto" : "smooth" });
+wall.addEventListener("scroll", below);
+new ResizeObserver(below).observe(wall);
 
 // Long names get smaller type before they get out of their box.
 function fit(el) {
