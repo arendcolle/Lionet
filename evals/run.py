@@ -19,7 +19,7 @@ from lionet.worker import Worker, now
 
 BASE = DATA / "base"
 RUNS = DATA / "runs"
-KEEP = 20
+KEEP = 40
 
 
 def base(settings: Settings) -> None:
