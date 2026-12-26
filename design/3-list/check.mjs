@@ -12,6 +12,7 @@ const states = (list) => Object.fromEntries(list.rows.filter((r) => r.check).map
 const messy = 'Name\tRemark\r\n"Rosalind\nKetteridge"\t"said ""call\nmy office"""\r\n"Kit" Larsen\t6" plaque\r\n"Kit"\r\n';
 assert.deepEqual(parse(messy), [["Name", "Remark"], ["Rosalind\nKetteridge", 'said "call\nmy office"'], ['"Kit" Larsen', '6" plaque'], ['"Kit"', ""]]);
 assert.deepEqual(parse(toText(parse(messy))), parse(messy));
+assert.deepEqual(read(" \n\n").rows, []);
 assert.deepEqual(parse('Naam;Stad\n"Maes; Liesbet";Gent\n'), [["Naam", "Stad"], ["Maes; Liesbet", "Gent"]]);
 assert.match(toHtml([["+32 475", "a\nb"]]), /mso-number-format.*same-cell/);
 

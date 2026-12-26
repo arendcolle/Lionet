@@ -1,6 +1,6 @@
 import { load, memory, next, play } from "../shared/lionet.js";
 import { toHtml, toText } from "./clipboard.js";
-import { check, finish, forExcel, guess, nameOf, needsYou, read, ROLES, words } from "./rows.js";
+import { check, finish, forExcel, nameOf, needsYou, read, words } from "./rows.js";
 import { foot, paper, sheet, sign } from "./view.js";
 
 const options = new URLSearchParams(location.search);
@@ -126,6 +126,7 @@ function told({ key, act, step }) {
 
 function draw() {
   const m = model();
+  fit();
   const active = document.activeElement;
   const held = active !== document.body && { act: active.dataset.do, key: active.closest("tbody")?.dataset.key, value: active.dataset.value, col: active.dataset.col, wide: !active.closest(".columns") };
   document.body.className = [`at-${S.stage}`, S.large && "large", m.open && "walking", S.gaps && "gaps", m.rights && "all-rows"].filter(Boolean).join(" ");
@@ -174,14 +175,21 @@ function drawSheet({ head, bodies, over = "", columns: list = "" }) {
   old.forEach((b) => b.remove());
 }
 
-// The yellow band keeps its place in the window. The rows go under it.
+// The yellow band keeps its place in the window, unless its buttons would fall off the screen.
 
-const lineAt = () => {
+const lineAt = (height) => {
   const under = $("sign").getBoundingClientRect().bottom + (narrow.matches ? 0 : $("sheet").querySelector("thead")?.offsetHeight || 0);
-  return narrow.matches ? $("sign").offsetHeight : Math.max(under, Math.round(innerHeight / 3));
+  return narrow.matches ? $("sign").offsetHeight : Math.max(under, Math.min(Math.round(innerHeight / 3), innerHeight - $("foot").offsetHeight - height));
 };
 
-const fit = () => document.body.style.setProperty("--wide", `${document.documentElement.clientWidth}px`);
+// More than eight columns get their room by making the sheet wider than the window.
+function fit() {
+  const window = document.documentElement.clientWidth;
+  const room = S.stage === "read" && !narrow.matches && columns().length > 8 ? Math.max(window, 202 + 150 * columns().length) : 0;
+  document.body.style.setProperty("--wide", `${window}px`);
+  document.body.style.minWidth = room ? `${room}px` : "";
+  $("sheet").style.setProperty("--wide", room ? `${room}px` : "");
+}
 
 function lay() {
   const open = $("sheet").querySelector("tbody.open");
@@ -200,12 +208,19 @@ function update({ walk = false, focus = walk } = {}) {
   const bodies = () => [...$("sheet").querySelectorAll("tbody")];
   const before = new Map(bodies().map((b) => [b.dataset.key, b.getBoundingClientRect().top]));
   const height = $("band").offsetHeight;
+  // Offsets again: a row that is still moving would give the wrong place.
+  const place = (row) => row && $("main").offsetTop + row.offsetTop - scrollY;
+  const held = place($("sheet").querySelector("tbody.open"));
   $("main").getAnimations({ subtree: true }).forEach((a) => a.cancel());
   const m = draw();
   store.write(S);
   lay();
   const open = $("sheet").querySelector("tbody.open");
-  if (walk && open) scrollTo(0, scrollY + open.getBoundingClientRect().top - lineAt());
+  if (walk && open) scrollTo(0, scrollY + open.getBoundingClientRect().top - lineAt(open.offsetHeight));
+  // Without an open row the sign scrolls along on a phone, and it holds the next button.
+  else if (walk && narrow.matches) scrollTo(0, 0);
+  // New rows can arrive above the open one. It stays where the user is reading.
+  else if (open && held !== undefined) scrollBy(0, place(open) - held);
   if (focus) (open?.querySelector("[data-main]") || $("sign").querySelector("[data-main]") || $("sign").querySelector(".b"))?.focus({ preventScroll: true });
   if (walk && !still.matches && !open?.classList.contains("quiet")) {
     const motion = { duration: 140, easing: "cubic-bezier(.2,0,0,1)" };
@@ -326,7 +341,7 @@ function begin(list) {
 
 function take(text) {
   const list = read(text);
-  if (!list?.rows.some((r) => r.kind === "guest")) {
+  if (!list.rows.some((r) => r.kind === "guest")) {
     now.said = "nothing";
     update();
     $("cell").value = "";
@@ -495,7 +510,7 @@ function stage() {
   if (!shown && !(options.has("done") && !S.list)) return;
   S.list = example();
   check(S.list, data);
-  Object.assign(S, { stage: "check", startedAt: 1 });
+  Object.assign(S, { stage: "check", startedAt: Date.now() - SECONDS * 1000 });
   if (shown === "empty") {
     const right = S.list.rows.filter((r) => r.kind === "header" || r.check?.state === "right");
     S.list = { ...S.list, rows: right.map((r, i) => ({ ...r, n: i + 1 })) };
@@ -516,7 +531,7 @@ function stage() {
 fit();
 if (S.list && S.stage !== "read") check(S.list, data);
 stage();
-const first = update({ walk: !!S.open, focus: S.stage === "check" });
+update({ walk: !!S.open, focus: S.stage === "check" });
 if (S.stage === "paste") $("cell").focus();
 if (S.gaps?.asked && !S.gaps.doneAt) search();
 tick();

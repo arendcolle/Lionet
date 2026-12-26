@@ -3,7 +3,7 @@ import { parse } from "./clipboard.js";
 
 export const ROLES = {
   name: "Name", first: "First name", last: "Last name", title: "Title", job: "Job", organisation: "Organisation",
-  city: "City", mail: "Mail address", phone: "Phone", remark: "Remark", other: "Something else",
+  city: "City", mail: "Mail address", phone: "Phone", remark: "Remark", other: "Other",
 };
 export const SENT = ["name", "first", "last", "title", "job", "organisation", "city"];
 export const EXTRA = ["What changed", "Source", "Checked on"];
@@ -28,6 +28,7 @@ const sameName = (s) => words(s).split(" ").sort().join(" ");
 
 export function read(text) {
   const lines = parse(text);
+  if (!lines.length) return { rows: [], roles: [] };
   const known = (line) => line.filter((c) => Object.values(HEADERS).some((h) => h.test(words(c)))).length;
   const filled = (line) => line.filter((c) => c.trim()).length;
   const head = lines.slice(0, 5).findIndex((l) => known(l) >= Math.min(2, filled(l)) && filled(l) && !l.some((c) => c.includes("@")));
