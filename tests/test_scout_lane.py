@@ -3,7 +3,8 @@ import unittest
 from unittest import mock
 
 from lionet import pageread
-from lionet.contracts import Chip, Chips, LaneIn, ScoutLead, ScoutLeads
+from lionet.contracts import Chip, Chips, LaneIn, PickedProfile, ScoutLead, ScoutLeads
+from lionet.lanes import linkedin, profiles
 from lionet.lanes import scout as lane
 from lionet.steps import StepContext, run_step
 from lionet.worker import Worker, new_id, now
@@ -26,7 +27,7 @@ class ResearchLLM:
     def structured(self, task, data, schema):
         self.calls.append(task)
         self.data.append((task, dict(data)))
-        value = ScoutLeads(searches=["q"], people=self.leads) if task == "scout" else schema.model_validate(
+        value = ScoutLeads(searches=["q"], people=self.leads) if task in ("scout", "research") else schema.model_validate(
             {"people": self.answer(data["page"])})
         return type("Result", (), {"value": value})()
 
@@ -144,6 +145,33 @@ class ScoutLaneTest(unittest.TestCase):
         letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         return [lead(f"Lead {letters[i // 26]}{letters[i % 26]}", *(f"https://example.org/{i}/{p}" for p in range(pages_each)))
                 for i in range(count)]
+
+    def test_a_lead_no_page_confirms_is_found_by_name_and_keeps_only_what_the_profile_states(self):
+        """A blocked page costs nobody their place, a namesake elsewhere is not taken for the lead, and a method without the
+        people search asks it nothing."""
+        cook = {"name": "Eva Maes | LinkedIn", "url": "https://www.linkedin.com/in/eva-cook", "description": "Pastry chef at Cafe Test"}
+        clerk = {"name": "Eva Maes", "url": "https://www.linkedin.com/in/eva-clerk", "description": "Clerk at North Wind"}
+        other = {"name": "Eva Smit", "url": "https://www.linkedin.com/in/eva-smit", "description": "Chef at Cafe Test"}
+        asked = []
+
+        def search(ctx, text):
+            asked.append(text)
+            return [other, clerk, cook]
+
+        def people(ctx, question, rows, considered, lane):
+            picks = [(r, PickedProfile(number=1, role="Pastry chef", employer="Cafe Test")) for r in rows]
+            return linkedin.people(ctx, [profiles.profile(r, p, "2026-12-26") for r, p in picks], considered, lane=lane)
+
+        leads, pages = [lead("Jan Peeters", JAN), lead("Eva Maes", EVA)], {JAN: JAN_TEXT}
+        named = {"Jan Peeters is": [head("Jan Peeters", "Jan Peeters is head chef at Cafe Test.")]}
+        with mock.patch("lionet.lanes.profiles.search", search), mock.patch("lionet.lanes.profiles.people", people):
+            swift = self.run_lane(leads, pages, named, settings=self.settings.model_copy(update={"method": "swift"}))
+            self.assertEqual([(h.lane, h.name_key, h.rank) for h in swift.hits], [("scout", "jan peeters", 1), ("scout", "eva maes", 2)])
+            source = next(iter(self.store.get_sources([self.store.get_claim(swift.hits[1].claim_ids[0]).source_id]).values()))
+            self.assertIn("eva-cook", source.url)
+            self.assertEqual(asked, ["Eva Maes, Chef at Cafe Test"])
+            self.assertEqual([h.name_key for h in self.run_lane(leads, pages, named).hits], ["jan peeters"])
+            self.assertEqual(len(asked), 1)
 
     def test_thirty_leads_with_two_pages_read_all_first_pages_and_ten_second_pages(self):
         """60 pages are named; 40 are read: the 30 first pages, then the second pages of the first 10 leads."""

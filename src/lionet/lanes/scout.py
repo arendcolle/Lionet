@@ -13,8 +13,8 @@ from lionet.contracts import (
     name_key,
     page_source,
 )
-from lionet.lanes import web
-from lionet.steps import StepContext
+from lionet.lanes import profiles, web
+from lionet.steps import StepContext, fan_out
 
 name: LaneName = "scout"
 MAX_PAGES = 40
@@ -115,6 +115,7 @@ def run(ctx: StepContext, inp: LaneIn) -> LaneOut:
                       leads=[[lead.name for lead in givers[scout.page_key(s.url)]] for _, s in stored])
     hits = add_stated(ctx, hits, matched, stored, considered)
     named = {lead.name for _, _, lead in matched}
+    lost = []
     for lead in leads:
         keys = [scout.page_key(p) for p in lead.pages[:PAGES_PER_LEAD] if scout.page_key(p) in wanted]
         if lead.name in named or not keys:
@@ -123,8 +124,29 @@ def run(ctx: StepContext, inp: LaneIn) -> LaneOut:
                 else f"{lead.name}: named on none of its read pages")
         considered.append(Considered(person_key=name_key(lead.name), name=lead.name, stage="mention", kept=False,
                                      reason=said))
+        lost.append(lead)
+    if profiles.name in method.of(ctx.settings).lanes:
+        found = looked_up(ctx, inp.question, lost, considered)
+        hits += [hit.model_copy(update={"rank": len(hits) + n}) for n, hit in enumerate(found, 1)]
     ctx.log.info("scout lane: %d leads, %d pages read, %d people", len(leads), len(stored), len(hits))
     return LaneOut(lane=name, query=query, total_seen=len(leads), hits=hits, considered=considered)
+
+
+def looked_up(ctx: StepContext, question: str, leads: list[ScoutLead], considered: list[Considered]) -> list[LaneHit]:
+    """The leads no page confirmed whom the people search knows by name, read and stored from their profile alone.
+
+    Of several people with the name, the one whose profile names the lead's employer comes first.
+    """
+    answers = fan_out(lambda lead: profiles.search(ctx, f"{lead.name}, {lead.role} at {lead.employer}"), leads, ctx.settings.llm_workers)
+    rows = []
+    for lead, answer in zip(leads, answers, strict=True):
+        if isinstance(answer, Exception):
+            considered.append(web.note(f"{lead.name}: the people search failed: {type(answer).__name__}: {answer}"))
+            continue
+        same = [r for r in profiles.merge([answer]) if same_person(lead.name, profiles.who(r))]
+        employer = name_key(lead.employer)
+        rows += sorted(same, key=lambda r: not employer or employer not in name_key(r["description"]))[:1]
+    return profiles.people(ctx, question, rows, considered, lane=name)
 
 
 def stated(ctx: StepContext, relation: str, person_id: str, source: Source, lead: ScoutLead) -> ClaimDraft | None:
