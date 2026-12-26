@@ -20,6 +20,7 @@ assert.equal(say([a, c], [b]), "One port leader is still missing.");
 assert.equal(say([a, c]), "One place stays empty.");
 assert.equal(say([a, c], [b], { stage: [null] }), "Nobody on the stage yet.");
 assert.equal(count(84), "eighty-four");
+assert.deepEqual(lack({ seats, invited: [a, p("e", "press", "V", { known: {} })], waiting: [b, c], places: 3, open: 1, finished: true, stage: null, fine: [] }).wanted, ["b", "c"]);
 
 assert.deepEqual(sides([3, 3, 2, 2, 1, 1]), [0, 2, 4]);
 for (const n of [2, 6, 12, 16, 41, 84]) assert.equal(share([3, 3, 2, 2, 1, 1], n).reduce((x, y) => x + y), n);

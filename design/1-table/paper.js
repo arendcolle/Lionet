@@ -33,9 +33,11 @@ export function sheets(S, data, { split, day, count }) {
     const free = (list) => { const n = list.filter((p) => !guest(p)).length; return n ? `<li class="free">${n} empty</li>` : ""; };
     inner = `${S.stage ? `<div class="drawn-stage"><h3>The stage</h3>${S.stage.map((id) => (id ? seat(S.places.find((p) => p.who === id)) : `<div class="guest free"><p><span>Free</span></p></div>`)).join("")}</div>` : ""}<div class="drawn-blocks" style="--line:${line}px">${kinds.map(([s, l]) => `<section><h3>${esc(s.label)}</h3><ul>${l.map(row).join("")}${free(l)}</ul></section>`).join("")}</div>`;
   } else {
-    const kinds = S.seats.map((s, i) => S.places.filter((p) => p.kind === s.kind).map(() => ({ kind: s.kind, index: i, state: "standing", sure: true })));
-    const art = drawing(S.plan, kinds, []);
-    inner = `<div class="drawn-plan" style="zoom:${Math.min(900 / art.w, 520 / art.h, 3).toFixed(2)}">${art.svg}</div>`;
+    const kinds = S.seats.map((s, i) => S.places.filter((p) => p.kind === s.kind).map(() => ({ kind: s.kind, index: i, state: "empty", sure: true })));
+    const art = drawing(S.plan, kinds, S.stage || []);
+    const scale = Math.min(680 / art.w, 600 / art.h);
+    const key = S.seats.map((s, i) => (s.count ? `<li>${shape(s.kind, i, "empty")}<b>${esc(s.label)}</b> ${s.count}</li>` : "")).join("");
+    inner = `<div class="drawn-plan">${art.svg.replace('style="', `style="width:${art.w * scale}px;height:${art.h * scale}px;`)}<ul>${key}</ul></div>`;
   }
   const plan = `<article class="sheet wide">${head}${inner}</article>`;
 

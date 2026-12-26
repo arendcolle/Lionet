@@ -177,7 +177,8 @@ function placeFor(p) {
 
 // The next person to open is one the sentence asks for, so the words and the room stay together.
 function nextToDecide(from) {
-  const asked = S.places.find((p) => p.kind === lack(view()).kind && toDecide(p));
+  const l = lack(view());
+  const asked = S.places.find((p) => toDecide(p) && (p.kind === l.kind || l.wanted?.includes(p.who)));
   if (asked) return asked;
   const i = S.places.indexOf(from);
   const round = [...S.places.slice(i + 1), ...S.places.slice(0, i + 1)];
@@ -200,6 +201,8 @@ function go(place, what) {
   if (S.open?.place) S.front = S.places.find((p) => p.id === S.open.place)?.kind;
 }
 
+const unit = () => PLANS[S.plan].unit || "places";
+
 function view() {
   const all = (ids) => ids.map((id) => data.person[id]);
   const standing = S.places.map((p) => p.who).filter(Boolean);
@@ -208,7 +211,7 @@ function view() {
     invited: all(standing.filter(isIn)),
     waiting: [...all(standing.filter((id) => !isIn(id))), ...door()],
     open: S.places.filter((p) => !isIn(p.who)).length,
-    drawn: data.drawn && PLANS[S.plan].label.toLowerCase(),
+    drawn: data.drawn && PLANS[S.plan].label.toLowerCase(), unit: unit(),
     flanders: data.event.understood.find((l) => l.label === "Flanders")?.value,
   };
 }
@@ -548,7 +551,7 @@ function setting() {
   const foreign = /\b(?:on|about)\s+(?!\w+day\b)[a-z]/i.test(S.said) && !/port|wind|harbour|quay|offshore/i.test(S.said);
   const lines = data.drawn ? [{ label: "Subject", value: capital(subject.replace(/^on /, "")) }] : e.understood;
   return `<div class="page set"><header class="top"><p class="brand">Lionet</p><p class="event">${headline()}</p><nav><button type="button" data-do="new">Another room</button></nav></header>
-  <div class="say"><h1><span>This is the room as I read it.</span> <span class="more">${capital(count(n))} ${n === 1 ? "place" : "places"}. Change what is not right.</span></h1><button type="button" class="main big" data-do="find" ${n ? "" : "disabled"}>${S.seen.length ? "Back to the people" : "Find people for this room"}</button></div>
+  <div class="say"><h1><span>This is the room as I read it.</span> <span class="more">${capital(count(n))} ${n === 1 ? unit().slice(0, -1) : unit()}. Change what is not right.</span></h1><button type="button" class="main big" data-do="find" ${n ? "" : "disabled"}>${S.seen.length ? "Back to the people" : "Find people for this room"}</button></div>
   <main><dl class="understood">${lines.map((l) => `<div><dt>${esc(l.label)}</dt><dd>${esc(l.value)}</dd></div>`).join("")}</dl>${foreign ? `<p class="proto">This prototype only knows people for ports and offshore wind. The room below is for that subject.</p>` : ""}${room({})}</main></div>`;
 }
 
@@ -571,8 +574,9 @@ function picture() {
 }
 
 function papering() {
+  const cards = S.places.some((p) => isIn(p.who));
   return `<div class="page paper"><header class="top"><p class="brand">Lionet</p><p class="event">${headline()}</p><nav><button type="button" data-do="room">Back to the room</button></nav></header>
-  <div class="say"><h1><span>This comes out of the printer.</span> <span class="more">${S.plan === "dinner" ? "The plan, a card for each place, and every name with its reason." : "The plan, and every name with its reason."}</span></h1><button type="button" class="main big" data-do="print">Print</button><div class="log">${S.plan === "dinner" ? "<p>Cut the cards along the dashed lines and fold them along the dotted ones.</p>" : ""}</div></div></div>`;
+  <div class="say"><h1><span>This comes out of the printer.</span> <span class="more">${!cards ? "The plan. Nobody is invited yet, so it has no names." : S.plan === "dinner" ? "The plan, a card for each guest, and every name with its reason." : "The plan, and every name with its reason."}</span></h1><button type="button" class="main big" data-do="print">Print</button><div class="log">${cards && S.plan === "dinner" ? "<p>Cut the cards along the dashed lines and fold them along the dotted ones.</p>" : ""}</div></div></div>`;
 }
 
 function render() {

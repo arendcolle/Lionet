@@ -61,7 +61,7 @@ h1 button { font-weight: inherit; text-decoration: underline; text-decoration-th
 .start textarea::placeholder { color: #B9CDF2; opacity: 1; }
 .start textarea:focus { outline: none; border-bottom-color: #F2B705; }
 .hint { display: flex; justify-content: space-between; gap: 40px; align-items: start; padding-top: 16px; }
-.hint p { max-width: 40em; }
+.hint p { text-wrap: balance; }
 .hint .main { font-size: 20px; font-weight: 600; padding: 12px 24px; white-space: nowrap; }
 .choices { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding: 40px 40px 40px; }
 .choice { display: flex; flex-direction: column; min-width: 96px; }
@@ -344,6 +344,12 @@ dt { font-weight: 600; }
 .drawn-blocks li b { font-weight: 500; }
 .drawn-blocks .shape { width: calc(var(--line) * .75); height: calc(var(--line) * .75); }
 .sheet .drawn-blocks .line { stroke-width: 1.5px !important; }
+.drawn-plan { display: grid; grid-template-columns: 1fr 260px; gap: 40px; align-items: start; }
+.drawn-plan .plan { justify-self: center; }
+.drawn-plan li { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 18px; }
+.drawn-plan .shape { width: 28px; height: 28px; }
+.sheet .drawn-plan .line { stroke-width: 1.5px !important; }
+.sheet .drawn-plan rect { stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .sheet.cards { width: 794px; height: 1123px; padding: 0; display: grid; grid-template: 1fr 1fr / 1fr 1fr; }
 .card { display: grid; grid-template-rows: 1fr 1fr; border: 0 dashed #6E6E75; }
 .card:nth-child(odd) { border-right-width: 1px; }

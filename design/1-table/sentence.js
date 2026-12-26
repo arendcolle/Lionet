@@ -35,7 +35,7 @@ const atDoor = (n, what) => (n ? `${capital(count(n))} of the others ${n === 1 ?
 const isKnown = (p) => p.known || p.history.length > 0;
 
 // room: { seats, invited, waiting, places, open, finished, stage, fine }
-// waiting holds the people who still can be invited, open counts the empty places.
+// waiting holds the people who still can be invited, open counts the empty places. wanted in the answer names who would solve it.
 export function lack(room) {
   const { seats, invited, waiting, finished } = room;
   const filled = (kind) => invited.filter((p) => p.kind === kind).length;
@@ -43,7 +43,7 @@ export function lack(room) {
   const asked = seats.filter((s) => s.count > 0);
   const total = room.places;
   if (!total) return { before: "A room without places.", rule: "none" };
-  if (room.drawn) return { before: `${capital(count(total))} places, and nobody in the room.`, more: `I have no example people for a ${room.drawn}.`, rule: "drawn" };
+  if (room.drawn) return { before: `${capital(count(total))} ${room.unit}, and nobody in the room.`, more: `I have no example people for a ${room.drawn}.`, rule: "drawn" };
   if (!invited.length && !waiting.length) {
     if (!finished) return { before: `${capital(count(total))} places, and nobody in the room yet.`, more: "I am looking for the first guests.", rule: "start" };
     return { before: `${capital(count(total))} places stay empty.`, more: "I found nobody I would put there.", rule: "gaps" };
@@ -61,9 +61,9 @@ export function lack(room) {
   const twice = [...houses].find(([org, list]) => list.length > 1 && !room.fine.includes(`org ${org}`));
   if (twice) return { before: `${capital(count(twice[1].length))} people from `, key: twice[0], after: ".", more: `${names(twice[1])}.`, people: twice[1].map((p) => p.id), fine: `org ${twice[0]}`, rule: "org" };
 
-  if (!invited.some((p) => p.link) && !room.fine.includes("link")) return { before: "Nobody here has a tie with Flanders.", more: room.flanders ? `${room.flanders}.` : "", fine: "link", rule: "link" };
-  if (invited.every(isKnown) && !room.fine.includes("new")) return { before: "Everyone here has met you before.", more: atDoor(waiting.filter((p) => !isKnown(p)).length, "new to you"), fine: "new", rule: "new" };
-  if (!invited.some(isKnown) && !room.fine.includes("new")) return { before: "Nobody here has met you before.", more: atDoor(waiting.filter(isKnown).length, "known to you"), fine: "new", rule: "new" };
+  if (!invited.some((p) => p.link) && !room.fine.includes("link")) return { before: "Nobody here has a tie with Flanders.", more: room.flanders ? `${room.flanders}.` : "", wanted: waiting.filter((p) => p.link).map((p) => p.id), fine: "link", rule: "link" };
+  if (invited.every(isKnown) && !room.fine.includes("new")) return { before: "Everyone here has met you before.", more: atDoor(waiting.filter((p) => !isKnown(p)).length, "new to you"), wanted: waiting.filter((p) => !isKnown(p)).map((p) => p.id), fine: "new", rule: "new" };
+  if (!invited.some(isKnown) && !room.fine.includes("new")) return { before: "Nobody here has met you before.", more: atDoor(waiting.filter(isKnown).length, "known to you"), wanted: waiting.filter(isKnown).map((p) => p.id), fine: "new", rule: "new" };
 
   if (room.stage && !room.stage.some(Boolean)) return { before: "Nobody on ", key: "the stage", after: " yet.", more: `${capital(count(room.stage.length))} of these people speak.`, stage: true, rule: "stage" };
 
