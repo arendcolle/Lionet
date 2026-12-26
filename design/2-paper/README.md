@@ -8,9 +8,9 @@ Start it with `python3 -m http.server 8792 --directory design` and open `http://
 
 1. Open `?fast`, press "Use this example", then Enter twice. The names take their lines within four seconds.
 2. Press ? beside line 2. Then press "Not this time", give a reason and put the next person on the line.
-3. Press "Ready for the head", then "Sign", type a name and print. The PDF is one sheet, two sides.
+3. Press "Ready for the head" and "Copy the link for the head". Open the link in a new tab, press "Sign", type a name and print. Then mark on the first tab who comes and who sent regrets.
 
-`?reader` opens the page as the head gets it. `?done&data=panel.json` shows 40 places. `?show=empty`, `missing`, `refused` and `error` show what happens when something goes wrong.
+`?reader` opens the page as the head gets it, the only one with "Sign". `?done&data=panel.json` shows 40 places. `?show=empty`, `missing`, `refused` and `error` show what happens when something goes wrong.
 
 ## From the app's data
 
@@ -21,7 +21,7 @@ Start it with `python3 -m http.server 8792 --directory design` and open `http://
 
 - The search. Whatever you type, you get the example.
 - "Look further" waits a moment and finds nobody.
-- The head's copy is the same browser with another address. Nothing is sent to anyone.
+- The link for the head. It opens the same browser's memory at another address, so it works on this computer only. Nothing is sent to anyone.
 - An invited guest's answer is marked by hand.
 
 ## What I would not keep
