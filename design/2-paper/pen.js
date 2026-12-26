@@ -57,14 +57,14 @@ function caret(el, to) {
 }
 
 // Lets a person type in printed text. Their words take the handwritten face while they type.
-export function editable(el, print, { limit, done }) {
+export function editable(el, print, { fits, done }) {
   write(el, print);
   if (!el.isContentEditable) return;
   let good = el.textContent, start = good;
   el.onfocus = () => { start = good = el.textContent; };
   el.oninput = () => {
     const at = caret(el);
-    if (el.textContent.length > Math.max(limit, print.length)) el.textContent = good;
+    if (el.textContent.length > good.length && !fits()) el.textContent = good;
     good = el.textContent;
     write(el, print);
     caret(el, Math.min(at, good.length));

@@ -10,7 +10,7 @@ export const nothing = `<span class="doubt lionet">No page says this. Ask before
 const proofs = (p) => p.facts.filter((f, i) => f.source && (i === 0 || f.state === "confirmed"));
 
 export function unknown(p, others) {
-  const open = doubts(p, others).map((d) => d.long).filter(Boolean);
+  const open = doubts(p, others).filter((d) => !d.sure).map((d) => d.long).filter(Boolean);
   const thin = p.facts.map((f, i) => {
     if (!f.source) return `${esc(f.says)} No page says this.`;
     if (f.state === "confirmed" || (i === 0 && f.state === "one source")) return "";
@@ -28,7 +28,7 @@ function knows(p, data) {
   return `<p>${esc(c.name)}, ${esc(low(c.role))}. Last spoke on ${day(p.known.last)}. ${was}</p><p class="hand">${esc(p.known.note)}</p>`;
 }
 
-const why = (p, seat, side) => `${side === 2 ? esc(p.reason) : esc(seat.why)}${p.link ? ` ${esc(p.link)}` : ""}`;
+const why = (p, seat, side) => [side === 2 ? p.reason : seat.why, p.link].filter(Boolean).map(esc).join(" ") + doubts(p, []).filter((d) => d.sure).map((d) => ` <span class="doubt">${esc(d.long)}</span>`).join("");
 const cannot = (p, data) => {
   const c = knower(p, data);
   return `I cannot answer that from what I read. ${c ? `${esc(c.name)} knows this guest.` : "Nobody in the office knows this guest."}`;

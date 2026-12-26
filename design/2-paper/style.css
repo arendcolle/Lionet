@@ -133,6 +133,12 @@ form .small { margin: 0; flex: none; }
 .running { padding-top: calc(31 * var(--pt)); color: var(--grey); font-size: calc(8.4 * var(--pt)); }
 .block { margin-top: calc(18 * var(--pt)); }
 .back h2 { margin-left: calc(70 * var(--pt)); font-size: calc(12.5 * var(--pt)); line-height: calc(16 * var(--pt)); font-weight: 600; margin-bottom: calc(5 * var(--pt)); }
+.back:not(.many)[data-notes="2"] .looked { position: absolute; left: calc(408 * var(--pt)); top: calc(44 * var(--pt)); width: calc(164 * var(--pt)); font-size: calc(8.4 * var(--pt)); line-height: calc(11 * var(--pt)); }
+.back:not(.many)[data-notes="2"] .looked h2 { margin-left: 0; font-size: calc(10.5 * var(--pt)); }
+.back:not(.many)[data-notes="2"] .looked .row { display: block; }
+.back:not(.many)[data-notes="2"] .looked .row > * { margin: 0; width: auto; }
+.left-out { margin-left: calc(70 * var(--pt)); width: calc(325 * var(--pt)); }
+.many .left-out { margin-left: 0; width: auto; }
 .block li + li { margin-top: calc(8 * var(--pt)); }
 .block .src p + p { margin-top: calc(3 * var(--pt)); }
 .key { position: absolute; left: 0; bottom: calc(26 * var(--pt)); font-size: calc(8.4 * var(--pt)); line-height: calc(11 * var(--pt)); }

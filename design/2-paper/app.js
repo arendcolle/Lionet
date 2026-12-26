@@ -11,7 +11,6 @@ const store = memory(["2-paper", options.get("data")].filter(Boolean).join("-"))
 const narrow = matchMedia("screen and (max-width: 1119px)");
 const pace = ((options.has("fast") ? 4 : 40) * 1000) / 165; // the same speed as play(), to catch up after a reload
 const FRONT = 12;
-const LONGEST = 205; // characters that fit on the three lines of one name
 
 const sheet = document.getElementById("sheet");
 const strip = document.getElementById("strip");
@@ -51,7 +50,7 @@ const save = () => show || store.write(state);
 // Every decision goes through here, so that each one can be taken back.
 function act(text, change) {
   const { undo, ...before } = state;
-  state.undo = [...undo, JSON.stringify(before)].slice(-20);
+  state.undo = [...undo, JSON.stringify(before)].slice(-100);
   change();
   state.last = text;
   say.textContent = text;
@@ -286,7 +285,7 @@ function drawNames() {
 }
 
 function after(focus, value) {
-  sheet.querySelectorAll("[data-print]").forEach((el) => pen.editable(el, el.dataset.print, { limit: limit(el), done: (text) => typed(el, text) }));
+  sheet.querySelectorAll("[data-print]").forEach((el) => pen.editable(el, el.dataset.print, { fits: () => fits(el), done: (text) => typed(el, text) }));
   drawStrip();
   if (state.lines.length) choose(current);
   fit();
@@ -300,10 +299,16 @@ function after(focus, value) {
   }
 }
 
-function limit(el) {
-  if (el.dataset.edit) return 170;
-  const p = person(line(+el.dataset.reason));
-  return LONGEST - w.full(p).length - w.post(p).length - 4;
+// Whether what someone types still fits on the printed sheet: three lines for a name, one side for everything.
+function fits(el) {
+  const y = scrollY, front = sheet.querySelector(".front"), foot = document.getElementById("sign"), text = el.closest(".text"), pt = () => front.offsetWidth / 595;
+  document.documentElement.classList.add("a4");
+  const r = document.createRange();
+  r.selectNodeContents(text);
+  const ok = el.dataset.edit ? foot.offsetTop + foot.offsetHeight < front.offsetHeight - 20 * pt() : r.getBoundingClientRect().height < 42 * pt();
+  document.documentElement.classList.remove("a4");
+  if (scrollY !== y) scrollTo(0, y);
+  return ok;
 }
 
 function typed(el, text) {
@@ -320,7 +325,7 @@ function fit(printing) {
   if (!side || (narrow.matches && !printing)) return;
   document.documentElement.classList.add("a4");
   const names = side.querySelector(".names"), under = side.querySelector(".under"), crowd = side.classList.contains("crowd");
-  const foot = side.querySelector(".key").offsetTop - 4, high = names && (foot - names.offsetTop) / (side.offsetWidth / 595);
+  const foot = side.querySelector(".key").offsetTop - side.offsetWidth / 60, high = names && (foot - names.offsetTop) / (side.offsetWidth / 595);
   const wide = () => Boolean(names) && names.scrollWidth > names.clientWidth + 2;
   const low = () => wide() || (!crowd && under.offsetTop + under.offsetHeight > foot);
   const items = (name) => [...under.querySelectorAll(`.${name} li`)];
@@ -393,7 +398,7 @@ function choose(n, focus) {
   const b = (key, text, on) => `<button data-do="${key}" data-f="hand-${key}"${on === undefined ? "" : ` aria-pressed="${on}"`}>${text}</button>`;
   let buttons = "";
   if (p && state.phase === "signed") buttons = b("comes", "Comes", l.answer === "comes") + b("regrets", "Sent regrets", l.answer === "regrets") + b("quiet", "No answer yet", l.answer === "quiet");
-  else if (p && l.struck) buttons = b("restore", "Take the line away") + b("strike", "Someone else");
+  else if (p && l.struck) buttons = b("restore", "Put back") + b("strike", "Someone else");
   else if (p && final()) buttons = b("ask", "Ask why") + b("strike", "Not this time");
   else if (p) buttons = b("ask", "Ask why") + b("invite", "Invite", l.mark === "invite") + b("strike", "Not this time") + b("later", "Later", l.mark === "later");
   else if (l.own) buttons = b("erase", "Rub it out");
@@ -419,7 +424,7 @@ function drawStrip() {
   const n = onNote().length, places = data.event.places, at = state.ended && w.hour(state.ended);
   const checked = `${n} of ${places} places have a checked person.`;
   const b = (key, text, strong) => `<button class="${strong ? "main" : "plain"}" data-do="${key}" data-f="strip-${key}">${text}</button>`;
-  const fits = data.people.filter((p) => p.verdict === "yes").length;
+  const good = data.people.filter((p) => p.verdict === "yes").length;
   const empty = state.lines.filter((l) => !l.id && !l.own).length;
   const waiting = data.people.filter((p) => p.waits).length;
   const pending = state.lines.filter((l) => l.id && asked(l.id)?.own.some((o) => !o.a)).map((l) => l.n);
@@ -429,7 +434,7 @@ function drawStrip() {
   if (state.phase === "search") { text = `${doing}.`; more = `${checked} You can close this. I keep going.`; }
   if (state.phase === "stopped") { text = `The search stopped at ${at}.`; more = `The ${count(n)} people you have are safe.`; buttons = b("resume", "Go on from here", true); }
   if (state.phase === "filled") {
-    text = `Finished at ${at}. I looked at ${data.people.length} people, ${show === "empty" ? "none" : fits} fit.`;
+    text = `Finished at ${at}. I looked at ${data.people.length} people, ${show === "empty" ? "none" : good} fit.`;
     more = waiting ? `The state register did not answer. ${cap(count(waiting))} ${waiting === 1 ? "person waits" : "people wait"} for it.`
       : pending.length ? `The head has a question I cannot answer: line ${w.list(pending)}.`
       : empty === state.lines.length ? "Write it differently, or put names of your own on the lines."
@@ -556,7 +561,7 @@ const does = {
   next: (n) => go(n + 1),
   own(n) {
     const text = row(n).querySelector(".text");
-    text.outerHTML = `<input class="hand text" data-own="${n}" data-f="own-${n}" aria-label="Name, job, organisation" maxlength="${LONGEST}">`;
+    text.outerHTML = `<input class="hand text" data-own="${n}" data-f="own-${n}" aria-label="Name, job, organisation" maxlength="110">`;
     row(n).querySelector("input").focus();
   },
   erase: (n) => act("Rubbed out.", () => { line(n).own = ""; }),
