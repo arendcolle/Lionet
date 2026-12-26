@@ -129,7 +129,7 @@ That search is Parallel's `findall/entity-search`. Called directly with the key 
 |---|---|---|---|
 | Good people in the first ten places | 35% | 82% | 85% |
 | Good among the people shown | 35% | 82% | 87% |
-| Invited people found in the first 20 | 18 of 102 | 29 of 102 | 31 of 102 |
+| Invited people found in the first 20 | 14 of 102 | 14 of 102 | 25 of 102 |
 | Cost a search at list price | $0.81 | $1.25 | $1.21 |
 
 - By domain: digital 95, stage 95, climate 92, visual 88, business 85, government 85, health 78, society 62.
@@ -148,11 +148,12 @@ All 32 held-out questions after all: the meter showed room. They come from real 
 | | `classic` | `research` |
 |---|---|---|
 | Good people in the first ten | 46% | 90% |
-| Invited people found in the first 20 | 23 of 109 | 46 of 109 |
+| Invited people found in the first 20 | 22 of 109 | 30 of 109 |
 | First people (median) | 24 s | 18 s |
 | Finished list (median) | 210 s | 213 s |
 | Cost a search at list price | $0.91 | $1.28 |
 
+- Corrected on 2026-12-26: the table counted 23 and 46 invited people before. It now leaves out people the search knew only from the site of the event itself, which lists its guests. The other tables here are corrected the same way.
 - `research` is better in all 8 domains and on each of the 32 questions.
 - By domain, `classic` then `research`: business 42 and 92, climate 52 and 100, digital 32 and 82, government 50 and 92, health 42 and 80, society 38 and 80, stage 57 and 98, visual 50 and 95.
 - By tie: required 44 and 83, wished 41 and 91, not asked 49 and 93.

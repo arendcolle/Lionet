@@ -4,6 +4,7 @@ import math
 import statistics
 import sys
 from collections import Counter
+from urllib.parse import urlsplit
 
 from evals.judge import TOP, key, read, results
 from evals.questions import Question, load
@@ -20,13 +21,23 @@ def ndcg(scores: list[int], ideal: list[int]) -> float:
     return gain(scores) / best if best else 0.0
 
 
+def site(url: str) -> str:
+    return (urlsplit(url).hostname or "").removeprefix("www.")
+
+
+def given_away(person: dict, question: Question) -> bool:
+    """Whether the search knew a person only from the site of the event itself, which lists the guests it must find."""
+    pages = person.get("pages")
+    return bool(pages) and {site(p) for p in pages} <= {site(p) for p in question.event_pages}
+
+
 def score(question: Question, result: dict, labels: dict[str, dict]) -> dict:
     """The numbers of one question: good people in the first ten, the share good of those shown, the order, invited
-    people found, seconds and dollars."""
+    people found without the event's own site, seconds and dollars."""
     top = [labels.get(key(question.id, p["name"])) for p in result["people"][:TOP]]
     scores = [t["score"] if t else 0 for t in top]
     ideal = [v["score"] for k, v in labels.items() if k.startswith(f"{question.id}|")]
-    names = [name_key(p["name"]) for p in result["people"]]
+    names = [name_key(p["name"]) for p in result["people"] if not given_away(p, question)]
     invited = [i for i in question.invited if any(likely_same(name_key(i.name), n) for n in names)]
     return {"good": scores.count(2), "partly": scores.count(1), "shown": len(scores), "ndcg": ndcg(scores, ideal),
             "invited": len(invited), "of": len(question.invited), "unlabelled": sum(t is None for t in top),

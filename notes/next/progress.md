@@ -17,8 +17,9 @@ The same 16 held-out questions, typed in one sentence to a model with web search
 | Plain Sonnet | 72% | 4 of 50 | 38 s | $0.15 |
 | Plain Opus | 88% | 10 of 50 | 72 s | $0.40 |
 | Lionet `classic` | 51% | 12 of 50 | 209 s | $0.91 |
-| Lionet `research` | 91% | 25 of 50 | 213 s | $1.31 |
+| Lionet `research` | 91% | 14 of 50 | 213 s | $1.31 |
 
+- Leaving out guests known only from the event's own site, which `research` had read, took it from 25 of 50 to 14. In the first ten it finds 10, as many as plain Opus.
 - On the first ten names the lead over a strong plain assistant is 3 points. It will shrink with each model.
 - What Lionet has over it: more good people, a check of each one, and what the office itself knows and decides. The rest of this round works on those, and on time and cost.
 
@@ -49,22 +50,24 @@ Tried and dropped: Haiku for the web check (16 of 30 good people instead of 23),
 
 In 21 of 88 lists the first ten held three or more people of one employer, such as five of one newspaper. The third and later one now stands behind the others of the same group, unless the question names an institution. Lists with a crowd go from 21 to 7, and the share of good people stays 90%.
 
-## Half the cost and half the time for the same first ten
+## Half the cost and half the time, with a loss to check
 
 32 tuning questions, first forty people of the new run labelled. `swift-3` is the method `swift` with the researcher at low effort, the cheaper readers and at most six web checks a round.
 
 | | `research` | `swift-3` |
 |---|---|---|
-| Good people in the first ten | 85% | 85% (80% before the new order) |
+| Good people in the first ten | 85% | 78%, before the new order |
 | Good people on the whole list | 12.6 of 17.8 | 20.5 of 31.7 |
-| Guests who were really invited | 31 of 102 | 27 of 102 |
+| Guests who were really invited | 14 and 25 of 102 in two runs | 12 of 102 |
 | First useful people | about 200 s | about 20 s for a search on its own |
 | Done | 195 s | 108 s |
 | Cost | $1.24 | $0.65 |
 
 - `research` kept 20 people a question and only its first ten are labelled, so its whole list is somewhat better than the table says.
-- The new order puts the researcher's people first among the confirmed ones. It gave 80% to 85% good in the first ten and 11 to 16 invited guests there.
-- The researcher found 24 of the 27 invited guests, the people search 1. The people search gives breadth and speed, the researcher gives the names an organizer knows.
+- The new order puts the researcher's people first among the confirmed ones. Applied to the stored lists it takes the new people in the first ten from 8.0 to 8.5 good. A new run has to show it.
+- The researcher found 10 of the 12 invited guests, the people search 1. The people search gives breadth and speed, the researcher gives the names an organizer knows.
+- The count of invited guests was too high for every method until today. A search that opens the event's own site reads the guest list it is tested on. In `swift-3` 15 of 27 guests came that way, in `research` on the held-out questions 16 of 46. The scorecard now leaves them out.
+- What is left is a small number that moves a lot: two runs of `research` found 14 and 25. A difference under about ten guests says little.
 - Scores taken while the judge still runs are too low: it has a second pass over every "wrong place". Two judges at once also lost each other's labels, which is fixed.
 - One in ten names from the people search had letters or remarks behind it ("AIA, LEED AP"). They are cut now, so the same person found twice is one card.
 
