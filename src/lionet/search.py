@@ -124,10 +124,10 @@ def first_pass(ctx: StepContext, chips: Chips) -> DeepenOut:
         ctx.store.close()
 
 
-def check_fit(ctx: StepContext, chips: Chips) -> FitOut:
+def check_fit(ctx: StepContext, chips: Chips, ahead: bool = False) -> FitOut:
     """Run the method's fit step on the saved candidates; an exception stays on its row and gives an empty output."""
     try:
-        return run_step(ctx, "fit", method.of(ctx.settings).fit.run, FitIn(question=ctx.store.get_search(ctx.search_id).question, chips=chips))
+        return run_step(ctx, "fit", method.of(ctx.settings).fit.run, FitIn(question=ctx.store.get_search(ctx.search_id).question, chips=chips, ahead=ahead))
     except Exception:  # noqa: BLE001 any error is kept on the step row and the ranking before it stands
         return FitOut()
 
@@ -135,7 +135,7 @@ def check_fit(ctx: StepContext, chips: Chips) -> FitOut:
 def check_ahead(ctx: StepContext, chips: Chips) -> FitOut:
     """Run the fit step on a lane thread and close the thread's connection."""
     try:
-        return check_fit(ctx, chips)
+        return check_fit(ctx, chips, ahead=True)
     finally:
         ctx.store.close()
 
@@ -239,7 +239,7 @@ def run(ctx: StepContext, search: Search) -> Callable[[], None]:
 
     The first lookup pass starts after the seeds publish, beside the other lanes, and the steps after the lanes wait
     for it. The method says which lanes run and whether the lookup passes do. The web_topic lane starts once every lane
-    before it has ended and been published. A method that checks ahead has the people of its first picking lane checked
+    before it has ended and been published. A method with early lanes has the people of its first picking lane checked
     while the other lanes run, and publishes the answers. A lane that raises keeps its error row and counts as an empty
     output; raises RuntimeError when every lane did. A failed parse ends the search only when no early lane runs.
     """
@@ -258,7 +258,7 @@ def run(ctx: StepContext, search: Search) -> Callable[[], None]:
                 return False
             return lanes[i].name != WAITS or None not in outs[:i]
 
-        early = LaneIn(search_id=search.id, chips=UNPARSED, depth=search.depth, question=search.question)
+        early = LaneIn(search_id=search.id, chips=search.chips or UNPARSED, depth=search.depth, question=search.question)
         pending = {submit(i, early): i for i, lane in enumerate(lanes) if lane.name in how.early}
         waiting = [i for i in range(len(lanes)) if i not in pending.values()]
         try:
@@ -290,7 +290,7 @@ def run(ctx: StepContext, search: Search) -> Callable[[], None]:
                 run_step(ctx, "publish", publish(filled, news), PublishIn(lanes=[o.lane for o in filled], chips=chips))
                 if i != AHEAD and lanes[i].name == FIRST and how.lookups:
                     started = pool.submit(copy_context().run, first_pass, ctx, chips)
-                if i != AHEAD and how.checks_ahead and news and lanes[i].name in PICKED_LANES and AHEAD not in pending.values():
+                if i != AHEAD and how.early and news and lanes[i].name in PICKED_LANES and AHEAD not in pending.values():
                     pending[pool.submit(copy_context().run, check_ahead, ctx, chips)] = AHEAD
     if failed == len(lanes):
         raise RuntimeError("every lane failed")

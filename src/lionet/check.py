@@ -1,18 +1,22 @@
 """Check the first people on the list against the whole question: the clear cases from their facts in one call, the others
 one by one with web access."""
 import logging
+from itertools import batched
 
 from lionet.contracts import PICKED_LANES, Candidate, CheckAnswer, Claim, FactsAnswer, FactsCheck, FitIn, FitOut, FitVerdict
 from lionet.llm import FixtureMissing
+from lionet.rank import TIED
 from lionet.steps import StepContext, as_of, fan_out
 
 log = logging.getLogger("lionet.step")
 TASK = "check"
 FACTS_TASK = "check_facts"
 MAX_PEOPLE = 40
-# People per call on the facts, and the most people looked up on the web after it.
+# People per call on the facts, and the most doubtful people looked up on the web after it.
 PER_CALL = 20
-MAX_WEB = 6
+MAX_WEB = 8
+# How far down the page a "yes" from someone's own profile alone is looked up too.
+TOP = 10
 # A long staff list must not use up the check before the researcher's people.
 MAX_NETWORK = 6
 FACTS = 12
@@ -49,19 +53,19 @@ def facts(name: str, claims: list[Claim], urls: dict[str, str]) -> str:
     return "\n".join([name, *list(lines)[:FACTS]])
 
 
-def read_facts(ctx: StepContext, given: dict[str, str], blocks: list[str]) -> dict[int, FactsCheck]:
-    """The answers from the facts alone, without web access, by place in blocks; a failed call leaves its people out."""
-    def ask(start: int) -> list[FactsCheck]:
-        listed = "\n\n".join(f"{n}. {block}" for n, block in enumerate(blocks[start:start + PER_CALL], 1))
+def read_facts(ctx: StepContext, given: dict[str, str], blocks: dict[int, str]) -> dict[int, FactsCheck]:
+    """The answers from the facts alone, without web access, by key in blocks; a failed call leaves its people out."""
+    def ask(group: tuple[tuple[int, str], ...]) -> dict[int, FactsCheck]:
+        listed = "\n\n".join(f"{n}. {block}" for n, (_, block) in enumerate(group, 1))
         rows = ctx.llm.structured(FACTS_TASK, {**given, "people": listed}, FactsAnswer).value.people
-        return [r.model_copy(update={"number": start + r.number - 1}) for r in rows if 1 <= r.number <= PER_CALL]
+        return {group[r.number - 1][0]: r for r in rows if 1 <= r.number <= len(group)}
 
     found = {}
-    for answer in fan_out(ask, range(0, len(blocks), PER_CALL), ctx.settings.llm_workers):
+    for answer in fan_out(ask, list(batched(blocks.items(), PER_CALL)), ctx.settings.llm_workers):
         if isinstance(answer, Exception):
             log.warning("a check on facts failed, so its people go to the web check: %s: %s", type(answer).__name__, answer)
         else:
-            found |= {r.number: r for r in answer if r.number < len(blocks)}
+            found |= answer
     return found
 
 
@@ -70,17 +74,31 @@ def settled(person: Candidate, answer: FactsCheck) -> bool:
     return answer.fit == "no" or (answer.fit == "yes" and picked(person))
 
 
+def only_profiled(people: list[Candidate], fits: dict[int, FitVerdict]) -> list[int]:
+    """The people among the first TOP of the page with a "yes" whom only their own profile vouches for.
+
+    A profile keeps saying "present" after its owner left the job or died, so these get a web check too.
+    """
+    def place(n: int) -> tuple:
+        tied = people[n].fit is not None and people[n].fit.tie_grade in TIED
+        return people[n].section != "network", not tied, "scout" not in people[n].lane_ranks, n
+
+    first = sorted((n for n, fit in fits.items() if fit == "yes"), key=place)[:TOP]
+    return [n for n in first if people[n].section == "new" and people[n].lane_ranks.keys() & PICKED_LANES == {"profiles"}]
+
+
 def run(ctx: StepContext, inp: FitIn) -> FitOut:
     """Return a verdict and a reason for each candidate; unsure names the people without an answer. A person an earlier
-    check of this search answered for keeps that answer.
+    check of this search answered for keeps that answer, unless only a profile vouches for them near the top.
 
-    No call for chips stored before version 2 or without a candidate. When every call failed, the first error is
-    raised, except a run of missing recordings, which gives a note and ends ok.
+    With ahead, while a lane still runs, only the facts are read, and only a clear answer counts. No call for chips
+    stored before version 2 or without a candidate. When every call failed, the first error is raised, except a run of
+    missing recordings, which gives a note and ends ok.
     """
     if inp.chips.version < 2:
         return FitOut(note="chips stored before this round, so no check")
     before = ctx.store.last_fit(ctx.search_id)
-    people = [c for c in candidates(ctx.store.list_candidates(ctx.search_id)) if before.verdicts.keys().isdisjoint(c.person_ids)]
+    people = candidates(ctx.store.list_candidates(ctx.search_id))
     if not people:
         return before if before.verdicts else FitOut(note="nobody to check")
     claims: dict[str, list[Claim]] = {}
@@ -89,28 +107,31 @@ def run(ctx: StepContext, inp: FitIn) -> FitOut:
     names = ctx.store.get_persons([c.person_id for c in people])
     sources = ctx.store.get_sources(list(dict.fromkeys(c.source_id for cs in claims.values() for c in cs)))
     urls = {key: source.url for key, source in sources.items()}
-    today = as_of(ctx).date().isoformat()
+    given = {"question": inp.question, "today": as_of(ctx).date().isoformat(), "country": ctx.settings.country}
     blocks = [facts(names[c.person_id].display_name, [x for p in records_of(c) for x in claims.get(p, [])], urls)
               for c in people]
-    given = {"question": inp.question, "today": today, "country": ctx.settings.country}
-    read = read_facts(ctx, given, blocks)
-    clear = {n: CheckAnswer(fit=r.fit, reason=r.reason) for n, r in read.items() if settled(people[n], r)}
-    # The staff's own network comes last: an answer does not move them on the page.
-    doubtful = sorted((n for n in range(len(people)) if n not in clear), key=lambda n: (n not in read, people[n].section == "network", n))
-    web = doubtful[:MAX_WEB]
-    asked = dict(zip(web, fan_out(lambda n: ctx.llm.structured(TASK, {**given, "person": blocks[n]}, CheckAnswer).value, web,
-                                  ctx.settings.llm_workers), strict=True))
-    # Past the web limit a person keeps the answer from the facts, as "partly" at best, and one the facts left open stays open.
-    clear |= {n: CheckAnswer(fit="partly", reason=read[n].reason) for n in doubtful[MAX_WEB:] if n in read and read[n].fit != "unsure"}
-    found = clear | {n: a for n, a in asked.items() if not isinstance(a, Exception)}
-    errors = [a for a in asked.values() if isinstance(a, Exception)]
-    if not found and not before.verdicts:
+    kept = {n: before.verdicts[p] for n, c in enumerate(people) if (p := next((p for p in c.person_ids if p in before.verdicts), None))}
+    new = [n for n in range(len(people)) if n not in kept]
+    read = read_facts(ctx, given, {n: blocks[n] for n in new})
+    found = {n: CheckAnswer(fit=r.fit, reason=r.reason) for n, r in read.items() if settled(people[n], r)}
+    errors: list[Exception] = []
+    if not inp.ahead:
+        # The staff's own network comes last, because it stands on the page whatever the answer.
+        doubtful = sorted((n for n in new if n not in found), key=lambda n: (n not in read, people[n].section == "network", n))
+        web = [*doubtful[:MAX_WEB], *only_profiled(people, kept | {n: a.fit for n, a in found.items()})]
+        # Past the web limit an own contact keeps the answer from the facts and anyone else gets "partly" at best.
+        for n in doubtful[MAX_WEB:]:
+            if n in read and read[n].fit != "unsure":
+                found[n] = CheckAnswer(fit=read[n].fit if people[n].section == "network" else "partly", reason=read[n].reason)
+        asked = fan_out(lambda n: ctx.llm.structured(TASK, {**given, "person": blocks[n]}, CheckAnswer).value, web, ctx.settings.llm_workers)
+        found |= {n: a for n, a in zip(web, asked, strict=True) if not isinstance(a, Exception)}
+        errors = [a for a in asked if isinstance(a, Exception)]
+    if not found and not before.verdicts and errors:
         if not all(isinstance(e, FixtureMissing) for e in errors):
             raise errors[0]
         return FitOut(note="no recorded check for this question")
-    verdicts: dict[str, FitVerdict] = dict(before.verdicts)
-    reasons: dict[str, str] = dict(before.reasons)
-    for n, answer in found.items():
-        verdicts[people[n].person_id], reasons[people[n].person_id] = answer.fit, answer.reason
-    return FitOut(whole=True, verdicts=verdicts, reasons=reasons, unsure=[c.person_id for c in people if c.person_id not in verdicts],
+    ids = {n: people[n].person_id for n in found}
+    return FitOut(whole=True, verdicts=before.verdicts | {ids[n]: a.fit for n, a in found.items()},
+                  reasons=before.reasons | {ids[n]: a.reason for n, a in found.items()},
+                  unsure=[people[n].person_id for n in new if n not in found],
                   note="; ".join(f"{type(e).__name__}: {e}" for e in errors))

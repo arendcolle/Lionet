@@ -66,12 +66,18 @@ class CheckTest(unittest.TestCase):
         return Candidate(search_id="s1", person_id=found.id, person_ids=[found.id], section=section, rank=at, score=1.0,
                          lane_ranks={lane: at}, hit_person_ids=[found.id], tier=3, aside=aside, cut_reason=cut)
 
-    def run_check(self, people: list[Candidate], answer):
+    def run_check(self, people: list[Candidate], answer, ahead: bool = False):
         self.store.save_candidates("s1", people, [])
         llm = type("Llm", (), {"structured": lambda _, task, data, schema: type("R", (), {"value": answer(data)})()})()
         return check.run(StepContext(search_id="s1", store=self.store, llm=llm, http=None, now=now, new_id=new_id,
                                      log=logging.getLogger("lionet.step"), settings=self.settings),
-                         FitIn(question=TEXT, chips=ASK.chips))
+                         FitIn(question=TEXT, chips=ASK.chips, ahead=ahead))
+
+    def keep(self, answer: FitOut) -> None:
+        """Store answer as the search's last finished check."""
+        step = self.store.start_step(StepRun(id="fit", search_id="s1", seq=0, step="fit", status="running", started_at=now(),
+                                             input_model="FitIn"), "{}")
+        self.store.finish_step(step.model_copy(update={"status": "ok", "ended_at": now()}), answer.model_dump_json())
 
     def test_the_card_shows_what_the_last_finished_check_said(self):
         """The reason has one home, the check's stored answer, and the card reads it there."""
@@ -160,6 +166,37 @@ class CheckTest(unittest.TestCase):
         out = self.run_check([*known, *named], answer)
         self.assertEqual(sorted(looked_up), [f"Named {n}" for n in range(check.MAX_WEB)])
         self.assertEqual(out.unsure, [c.person_id for c in [*known, named[-1]]])
+
+    def test_an_own_contact_past_the_web_limit_keeps_the_answer_from_the_facts(self):
+        """A "partly" sets an own contact aside, so running out of web checks must not turn a "yes" into one."""
+        known = self.candidate("Known", 1, section="network")
+        named = [self.candidate(f"Named {n}", n, "scout") for n in range(check.MAX_WEB)]
+
+        def answer(data):
+            if "people" in data:
+                return FactsAnswer(people=[FactsCheck(number=1, fit="yes"), *(FactsCheck(number=n, fit="unsure") for n in range(2, len(named) + 2))])
+            return CheckAnswer(fit="partly")
+
+        self.assertEqual(self.run_check([known, *named], answer).verdicts[known.person_id], "yes")
+
+    def test_a_check_ahead_keeps_only_clear_answers_and_looks_nothing_up(self):
+        """More pages follow, so a doubtful person stays open for the last check, which then sees them."""
+        sure, doubt = self.candidate("Ann Sure", 1, "scout"), self.candidate("Bea Doubt", 2, "scout")
+
+        def answer(data):
+            if "person" in data:
+                return CheckAnswer(fit="yes")
+            return FactsAnswer(people=[FactsCheck(number=1, fit="yes"), FactsCheck(number=2, fit="partly")])
+
+        out = self.run_check([sure, doubt], answer, ahead=True)
+        self.assertEqual((out.verdicts, out.unsure), ({sure.person_id: "yes"}, [doubt.person_id]))
+
+    def test_a_yes_from_a_profile_alone_is_looked_up_when_it_stands_near_the_top(self):
+        """A profile still says "present" after its owner died, so it must not put anyone in the first ten on its own."""
+        people = [self.candidate("Ann Named", 1, "scout"), *(self.candidate(f"Profile {n}", n, "profiles") for n in range(1, check.TOP + 1))]
+        self.keep(FitOut(whole=True, verdicts={c.person_id: "yes" for c in people}))
+        out = self.run_check(people, lambda data: CheckAnswer(fit="no", reason="Died in 2021."))
+        self.assertEqual([out.verdicts[c.person_id] for c in people], ["yes", *["no"] * (check.TOP - 1), "yes"])
 
     def test_missing_recordings_give_a_note_and_every_call_failing_raises(self):
         """A replay without recordings ends well, a broken check is reported."""

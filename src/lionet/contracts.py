@@ -919,6 +919,8 @@ class RankOut(Model):
 class FitIn(Model):
     question: str
     chips: Chips
+    # Whether a lane still runs, so more people and pages will follow.
+    ahead: bool = False
 
 
 class FitOut(Model):
