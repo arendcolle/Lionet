@@ -121,7 +121,7 @@ export function share(counts, n) {
 }
 
 // A whole plan as one drawing. On the first screen all five are drawn with 16 px places, so to one scale.
-export function plan(name, kinds, stage = [], scale = 1) {
+export function plan(name, kinds, stage = [], wide = 0) {
   const s = 16;
   const marks = [], slabs = [], bars = [];
   const put = (x, y, m) => marks.push(`<g transform="translate(${x} ${y})">${unit(name, s, mark(m.kind, m.index, m.state, m.sure))}</g>`);
@@ -144,7 +144,7 @@ export function plan(name, kinds, stage = [], scale = 1) {
     h -= 8;
   } else if (name === "panel") {
     const seated = all.filter((m) => !m.stage);
-    const across = Math.max(6, Math.ceil(Math.sqrt(seated.length * 4)));
+    const across = wide || Math.max(6, Math.ceil(Math.sqrt(seated.length * 4)));
     w = across * 24 - 8;
     const width = Math.max(1, stage.length) * 24 + 8;
     slabs.push([(w - width) / 2, 0, width, 32]);
@@ -166,11 +166,11 @@ export function plan(name, kinds, stage = [], scale = 1) {
     });
   } else {
     const wide = s * UNITS[name] + 20;
-    const across = name === "mentor" ? 3 : 2;
+    const across = Math.max(name === "mentor" ? 3 : 2, Math.ceil(all.length / 8));
     all.forEach((m, i) => put((i % across) * wide, Math.floor(i / across) * 32, m));
     [w, h] = [Math.min(across, all.length) * wide - 20, Math.ceil(all.length / across) * 32 - 16];
   }
   const top = slabs.some((b) => b[1] < 0) ? 8 : 0;
   const rects = slabs.map(([x, y, a, b]) => `<rect class="slab" x="${x}" y="${y}" width="${a}" height="${b}"/>`).join("") + bars.map(([x, y, a, b]) => `<rect class="bar" x="${x}" y="${y}" width="${a}" height="${b}"/>`).join("");
-  return { w, h: h + top * 2, svg: `<svg class="plan" width="${w * scale}" height="${(h + top * 2) * scale}" viewBox="0 ${-top} ${w} ${h + top * 2}" style="${weight(s)}" aria-hidden="true">${rects}${marks.join("")}</svg>` };
+  return { w, h: h + top * 2, svg: `<svg class="plan" style="${weight(s)}" width="${w}" height="${h + top * 2}" viewBox="0 ${-top} ${w} ${h + top * 2}" aria-hidden="true">${rects}${marks.join("")}</svg>` };
 }

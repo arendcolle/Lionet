@@ -11,8 +11,8 @@ const app = document.querySelector("#app");
 const small = matchMedia("(max-width: 1023px)");
 
 const PLANS = {
-  dinner: { label: "Dinner", words: /dinner|lunch|breakfast|supper|table/i, file: "event.json" },
-  panel: { label: "Panel", words: /panel|debate|stage|podium|discussion/i, file: "panel.json" },
+  dinner: { label: "Dinner", words: /dinner|lunch|breakfast|supper|table/i, file: "event.json", places: 12 },
+  panel: { label: "Panel", words: /panel|debate|stage|podium|discussion/i, file: "panel.json", places: 40 },
   reception: { label: "Reception", words: /reception|drinks|party/i, places: 84 },
   mentor: { label: "Mentor day", words: /mentor/i, places: 12, unit: "pairs" },
   trade: { label: "Trade mission", words: /mission|trade|matchmaking|compan/i, places: 12, unit: "tables" },
@@ -77,13 +77,18 @@ function arrangePlaces() {
   S.left = first.length;
 }
 
+// Puts the kinds back in even sides after a change of numbers, unless the user moved someone by hand.
+function even() {
+  if (S.plan !== "dinner" || S.moved) return;
+  const left = sides(S.seats.map((s) => s.count));
+  const by = (list) => list.flatMap((i) => S.places.filter((p) => p.kind === S.seats[i].kind));
+  const first = by(left);
+  S.places = [...first, ...by(S.seats.map((_, i) => i).filter((i) => !left.includes(i)))];
+  S.left = first.length;
+}
+
 function change(kind, by) {
   const seat = seatOf(kind);
-  if (S.places.every((p) => !p.who)) {
-    seat.count = Math.max(0, seat.count + by);
-    arrangePlaces();
-    return;
-  }
   if (by > 0) addPlace(kind);
   else {
     const mine = S.places.filter((p) => p.kind === kind);
@@ -94,6 +99,7 @@ function change(kind, by) {
     S.places.splice(i, 1);
     seat.count -= 1;
   }
+  even();
   settle();
 }
 
@@ -176,7 +182,7 @@ function nextToDecide(from) {
   const i = S.places.indexOf(from);
   const round = [...S.places.slice(i + 1), ...S.places.slice(0, i + 1)];
   const order = [...round.filter((p) => p.kind === from?.kind), ...round.filter((p) => p.kind !== from?.kind)];
-  return order.find(toDecide);
+  return order.find(toDecide) || order.find((p) => p !== from && p.who && !isIn(p.who));
 }
 
 const isFull = () => S.places.length > 0 && S.places.every((p) => isIn(p.who));
@@ -202,6 +208,7 @@ function view() {
     invited: all(standing.filter(isIn)),
     waiting: [...all(standing.filter((id) => !isIn(id))), ...door()],
     open: S.places.filter((p) => !isIn(p.who)).length,
+    drawn: data.drawn && PLANS[S.plan].label.toLowerCase(),
     flanders: data.event.understood.find((l) => l.label === "Flanders")?.value,
   };
 }
@@ -226,7 +233,7 @@ function search() {
     },
     onProgress: (p) => {
       if (p.over) return finish();
-      Object.assign(S, { doing: p.text, at: Math.max(S.at, t + p.at), back: false });
+      Object.assign(S, { doing: p.text, at: Math.max(S.at, t + p.at) });
       changed();
     },
     onDone: finish,
@@ -312,7 +319,7 @@ function table(about) {
         while (list[r + span]?.kind === place.kind) span++;
         const seat = seatOf(place.kind);
         const isFirst = S.places.find((p) => p.kind === place.kind) === place;
-        const asked = about.kind === place.kind ? " asked" : "";
+        const asked = about.kind === place.kind && isFirst ? " asked" : "";
         html += `<div class="run ${name}${asked}" style="grid-row:${r + 1}/span ${span}"><b>${esc(seat.label)}</b>${S.step === "set" ? (isFirst ? stepper(seat) : "") : isFirst ? `<span>${tally(place.kind)}</span>` : ""}</div>`;
       }
       html += placeView(place, about, name, `grid-row:${r + 1}`);
@@ -366,11 +373,12 @@ function blocks(about) {
   const rest = front ? seats.filter((s) => s !== front) : seats;
   const floor = small.matches ? innerWidth - 32 : S.open ? innerWidth - Math.min(440, Math.max(352, innerWidth * 0.3125)) - 40 : Math.min(1360, innerWidth - 80);
   const width = small.matches ? floor - 32 : front ? (floor - 64) / 5 - 24 : (floor - 32) / 3 - 40;
-  const size = { width, rows: 2, most: Math.min(...rest.map((s) => arrange(S.plan, Math.max(1, inRows(s.kind).length), { width, rows: 2 }).s)) };
+  const rows = S.plan === "reception" && !front ? 2.6 : 2;
+  const size = { width, rows, most: Math.min(...rest.map((s) => arrange(S.plan, Math.max(1, inRows(s.kind).length), { width, rows }).s)) };
   const all = rest.map((s) => blockView(s, about, few, false, size));
-  const bar = S.plan === "dinner" && !small.matches ? `<div class="slab long"></div>` : "";
+  const bar = S.plan === "dinner" ? `<div class="slab long"></div>` : "";
   if (small.matches) return stageView(about) + seats.map((s) => blockView(s, about, few || s === front, !few, size)).join("");
-  return `${stageView(about)}${front ? blockView(front, about, true, true) : ""}<div class="blocks n${rest.length}">${bar ? all.slice(0, 3).join("") + bar + all.slice(3).join("") : all.join("")}</div>`;
+  return `${stageView(about)}${front ? blockView(front, about, true, true) + bar : ""}<div class="blocks n${rest.length} ${S.plan}">${bar && !front ? all.slice(0, 3).join("") + bar + all.slice(3).join("") : all.join("")}</div>`;
 }
 
 function doorView() {
@@ -393,6 +401,7 @@ function claim(f) {
   return `<blockquote>${esc(f.quote)}<cite><a href="${esc(f.source.url)}" target="_blank" rel="noopener">${esc(f.source.name)}</a>, ${day(f.source.date)}</cite></blockquote>`;
 }
 
+const top = (kind, status) => `<div class="bar-top"><p class="kind">${esc(kind)}${status ? `<b>${status}</b>` : ""}</p><button type="button" class="close" data-do="close">Close</button></div>`;
 const certain = (f) => `<span class="sure ${f.state.replace(" ", "-")}">${capital(f.state)}</span>`;
 
 function neighbours(place) {
@@ -416,8 +425,7 @@ function personView(p, place) {
   const flags = p.flags.filter((f) => f !== "same family name as another guest" || standing.filter((x) => split(x)[1] === split(p)[1]).length > 1);
   const status = a === "invited" ? "Invited" : a === "no" ? "Not this time" : a === "regrets" ? "Sent regrets" : a === "later" ? "Later" : p.verdict === "no" ? "I do not propose" : place ? "" : "At the door";
   const was = place?.was && !isIn(p.id) ? `<p class="was">For the place of ${esc(data.person[place.was].name)}, who sent regrets.</p>` : "";
-  return `<div class="read" data-key="${p.id}">
-    <p class="kind">${esc(seat.label)}${status ? `<b>${status}</b>` : ""}</p>
+  return `${top(seat.label, status)}<div class="read" data-key="${p.id}">
     ${was}
     <h2 id="who" tabindex="-1">${esc(p.name)}</h2>
     <p class="job">${esc(p.role)}${p.org === "Independent" ? "" : `, ${esc(p.org)}`}, ${esc(p.city)}. ${certain(p.facts[0])}</p>
@@ -454,22 +462,22 @@ function emptyView(place) {
     : S.looked === place.id ? "I looked again and found nobody new. This prototype knows 34 people."
     : place.asked ? `I have nobody else for this place.`
     : S.done ? "I found nobody I would put there." : S.stopped ? "The search stopped before I got here." : "I am still looking. The next person for this place appears here.";
-  return `<div class="read" data-key="${place.id}"><p class="kind">${esc(seat.label)}</p><h2 id="who" tabindex="-1">An empty place</h2><p class="reason">${esc(seat.why)}</p>${was}<p>${text}</p></div>
+  return `${top(seat.label)}<div class="read" data-key="${place.id}"><h2 id="who" tabindex="-1">An empty place</h2><p class="reason">${esc(seat.why)}</p>${was}<p>${text}</p></div>
   <div class="acts">${(S.done || place.asked) && S.looked !== place.id ? `<button type="button" class="main" data-do="look">Look further</button>` : ""}${to ? `<button type="button" data-do="goto" data-place="${to.id}">Next: ${esc(data.person[to.who].name)}</button>` : ""}</div>`;
 }
 
 function listView(kind) {
   const row = (p, text) => `<li><button type="button" data-do="person" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.role)}${p.org === "Independent" ? "" : `, ${esc(p.org)}`}</span><span>${esc(text)}</span></button></li>`;
   if (kind === "door") {
-    return `<div class="read" data-key="door"><h2 id="who" tabindex="-1">At the door</h2><p>They fit, but the places of their kind are taken.</p>${S.seats.map((s) => [s, door(s.kind)]).filter(([, l]) => l.length).map(([s, l]) => `<h3>${esc(s.label)}</h3><ul>${l.map((p) => row(p, `${answer(p.id) === "later" ? "Later. " : ""}${p.verdict === "partly" ? "Fits partly. " : ""}${p.reason}`)).join("")}</ul>`).join("")}</div>`;
+    return `${top("")}<div class="read" data-key="door"><h2 id="who" tabindex="-1">At the door</h2><p>They fit, but the places of their kind are taken.</p>${S.seats.map((s) => [s, door(s.kind)]).filter(([, l]) => l.length).map(([s, l]) => `<h3>${esc(s.label)}</h3><ul>${l.map((p) => row(p, `${answer(p.id) === "later" ? "Later. " : ""}${p.verdict === "partly" ? "Fits partly. " : ""}${p.reason}`)).join("")}</ul>`).join("")}</div>`;
   }
   if (kind === "stage") {
     const list = S.places.filter((p) => isIn(p.who) && !S.stage.includes(p.who)).map((p) => data.person[p.who]);
-    return `<div class="read" data-key="stage"><h2 id="who" tabindex="-1">Who speaks?</h2>${list.length ? `<p>Choose from the people you invited.</p><ul>${list.map((p) => `<li><button type="button" data-do="raise" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.role)}, ${esc(p.org)}</span></button></li>`).join("")}</ul>` : `<p>First invite someone. Then you can put them on the stage.</p>`}</div>`;
+    return `${top("")}<div class="read" data-key="stage"><h2 id="who" tabindex="-1">Who speaks?</h2>${list.length ? `<p>Choose from the people you invited.</p><ul>${list.map((p) => `<li><button type="button" data-do="raise" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.role)}, ${esc(p.org)}</span></button></li>`).join("")}</ul>` : `<p>First invite someone. Then you can put them on the stage.</p>`}</div>`;
   }
   const by = (what) => S.seen.filter((id) => answer(id) === what).map((id) => data.person[id]);
   const part = (title, list) => (list.length ? `<h3>${title}</h3><ul>${list.map((p) => row(p, p.reason)).join("")}</ul>` : "");
-  return `<div class="read" data-key="passed"><h2 id="who" tabindex="-1">Not in the room</h2>${part("Sent regrets", by("regrets"))}${part("You said: not this time", by("no"))}${part("Looked at, not proposed", S.seen.map((id) => data.person[id]).filter((p) => p.verdict === "no" && !answer(p.id)))}</div>`;
+  return `${top("")}<div class="read" data-key="passed"><h2 id="who" tabindex="-1">Not in the room</h2>${part("Sent regrets", by("regrets"))}${part("You said: not this time", by("no"))}${part("Looked at, not proposed", S.seen.map((id) => data.person[id]).filter((p) => p.verdict === "no" && !answer(p.id)))}</div>`;
 }
 
 function panel() {
@@ -479,7 +487,7 @@ function panel() {
   const kind = p?.kind || place?.kind;
   const colour = kind ? look(kind, indexOf(kind))[1] : "#FFFFFF";
   const inner = p ? personView(p, place || placeOf(p.id)) : place ? emptyView(place) : listView(S.open.list);
-  return `<aside class="panel" style="--c:${colour}" aria-labelledby="who"><button type="button" class="close" data-do="close">Close</button>${inner}</aside>`;
+  return `<aside class="panel" style="--c:${colour}" aria-labelledby="who">${inner}</aside>`;
 }
 
 // ---- The words round the room
@@ -518,15 +526,15 @@ function headline() {
 
 function start() {
   const plan = S.typed ?? null;
-  const scale = small.matches ? 0.6 : Math.min(1.3, Math.max(1, (innerHeight - 480) / 330));
-  const cards = ORDER.map((k) => {
-    const d = k === basePlan ? base : { seats: base.seats, event: { places: k === "dinner" ? 12 : k === "panel" ? 40 : PLANS[k].places, on_stage: 4 } };
-    const n = (plan === k && S.number) || d.event.places;
+  const art = ORDER.map((k) => {
+    const n = (plan === k && S.number) || (k === basePlan ? base.event.places : PLANS[k].places);
     const stage = k === "panel" ? Array(Math.min(4, n)).fill(null) : [];
-    const numbers = share(base.seats.map((s) => s.count), Math.max(0, n - stage.length));
-    const art = drawing(k, base.seats.map((s, i) => Array.from({ length: numbers[i] }, () => ({ kind: s.kind, index: i, state: "empty", sure: true }))), stage, scale);
-    return `<button type="button" class="choice${plan === k ? " typed" : ""}" data-do="choose" data-plan="${k}"><span class="art">${art.svg}</span><span class="name">${PLANS[k].label}</span><span class="size">${n} ${PLANS[k].unit || "places"}</span></button>`;
+    const numbers = share(base.seats.map((s) => s.count), n - stage.length);
+    return { k, n, ...drawing(k, base.seats.map((s, i) => Array.from({ length: numbers[i] }, () => ({ kind: s.kind, index: i, state: "empty", sure: true }))), stage) };
   });
+  const wide = art.reduce((a, d) => a + Math.max(d.w, 110), 0);
+  const scale = small.matches ? 0.6 : Math.min(1.3, Math.max(0.7, Math.min((innerHeight - 480) / Math.max(...art.map((d) => d.h)), (innerWidth - 180) / wide)));
+  const cards = art.map(({ k, n, w, h, svg }) => `<button type="button" class="choice${plan === k ? " typed" : ""}" data-do="choose" data-plan="${k}"><span class="art">${svg.replace('style="', `style="width:${w * scale}px;height:${h * scale}px;`)}</span><span class="tag"><span class="name">${PLANS[k].label}</span><span class="size">${n} ${PLANS[k].unit || "places"}</span></span></button>`);
   const back = S.last ? `<button type="button" data-do="back">Back to the ${esc(PLANS[S.last.plan].label.toLowerCase())}</button>` : "";
   return `<div class="start"><header class="top"><p class="brand">Lionet</p><nav>${back}</nav></header>
   <form><label for="said">We are holding</label><textarea id="said" rows="1" placeholder="a dinner ${esc(subject)}" autocomplete="off" aria-describedby="hint"></textarea>
@@ -537,10 +545,10 @@ function start() {
 function setting() {
   const e = data.event;
   const n = S.places.length;
-  const foreign = S.said && !/port|wind|harbour|quay|offshore/i.test(S.said) && S.said.trim().split(/\s+/).length > 4;
+  const foreign = /\b(?:on|about)\s+(?!\w+day\b)[a-z]/i.test(S.said) && !/port|wind|harbour|quay|offshore/i.test(S.said);
   const lines = data.drawn ? [{ label: "Subject", value: capital(subject.replace(/^on /, "")) }] : e.understood;
   return `<div class="page set"><header class="top"><p class="brand">Lionet</p><p class="event">${headline()}</p><nav><button type="button" data-do="new">Another room</button></nav></header>
-  <div class="say"><h1><span>This is the room as I read it.</span> <span class="more">${capital(count(n))} ${n === 1 ? "place" : "places"}. Change the numbers until it is yours.</span></h1><button type="button" class="main big" data-do="find" ${n ? "" : "disabled"}>${S.seen.length ? "Back to the people" : "Find people for this room"}</button></div>
+  <div class="say"><h1><span>This is the room as I read it.</span> <span class="more">${capital(count(n))} ${n === 1 ? "place" : "places"}. Change what is not right.</span></h1><button type="button" class="main big" data-do="find" ${n ? "" : "disabled"}>${S.seen.length ? "Back to the people" : "Find people for this room"}</button></div>
   <main><dl class="understood">${lines.map((l) => `<div><dt>${esc(l.label)}</dt><dd>${esc(l.value)}</dd></div>`).join("")}</dl>${foreign ? `<p class="proto">This prototype only knows people for ports and offshore wind. The room below is for that subject.</p>` : ""}${room({})}</main></div>`;
 }
 
@@ -556,8 +564,10 @@ function inviting() {
 }
 
 function picture() {
-  const kinds = S.seats.map((s, i) => S.places.filter((p) => p.kind === s.kind).map((p) => ({ kind: s.kind, index: i, state: state(p), sure: sure(p.who) })));
-  return `<div class="picture" role="dialog" aria-label="The plan of the room"><button type="button" class="close" data-do="picture">Back to the names</button>${S.places.length <= 16 ? table({}).replace('class="table', 'class="tiny table') : drawing(S.plan, kinds).svg}</div>`;
+  const mark = (p) => ({ kind: p.kind, index: indexOf(p.kind), state: state(p), sure: sure(p.who), stage: S.stage?.includes(p.who || "-") });
+  const kinds = S.seats.map((s) => S.places.filter((p) => p.kind === s.kind).map(mark));
+  const up = S.stage?.map((id) => id && mark(placeOf(id)));
+  return `<div class="picture" role="dialog" aria-label="The plan of the room"><button type="button" class="close" data-do="picture">Back to the names</button>${S.places.length <= 16 ? table({}).replace('class="table', 'class="tiny table') : drawing(S.plan, kinds, up, 8).svg}</div>`;
 }
 
 function papering() {
@@ -571,7 +581,7 @@ function render() {
   morph(app, S.step === "start" ? start() : S.step === "set" ? setting() : S.step === "paper" ? papering() : inviting());
   morph(document.querySelector("#paper"), S.places?.length ? sheets(S, data, { split, day, count }) : "");
   if (focusNext) {
-    app.querySelector(focusNext)?.focus();
+    focusNext.map((x) => app.querySelector(x)).find(Boolean)?.focus();
     focusNext = null;
   }
   if (!show && S.step !== "start") store.write({ ...S, looked: null, picture: false, trying: false });
@@ -598,7 +608,7 @@ async function begin(plan, said, number) {
   data = await dataFor(plan);
   setOut(plan, said, number);
   window.scrollTo(0, 0);
-  focusNext = ".say .main";
+  focusNext = [".say .main"];
   changed();
 }
 
@@ -624,7 +634,7 @@ const actions = {
   new() {
     stop();
     S = { step: "start", last: { ...S, stopped: null } };
-    focusNext = "#said";
+    focusNext = ["#said"];
   },
   less: (el) => change(el.dataset.kind, -1),
   more: (el) => change(el.dataset.kind, 1),
@@ -632,24 +642,24 @@ const actions = {
     S.step = "people";
     if (!small.matches && !data.drawn && !S.open && !isFull()) openPlace((S.places.find(toDecide) || S.places[0]).id);
     if (!S.seen.length) search();
-    focusNext = ".place.open, .place, .closed";
+    focusNext = [".place.open", ".place", ".closed"];
   },
-  change() { Object.assign(S, { step: "set", open: null }); focusNext = ".say .main"; },
+  change() { Object.assign(S, { step: "set", open: null }); focusNext = [".say .main"]; },
   open(el, e) {
     openPlace(el.dataset.place);
-    if (e.detail === 0 || small.matches) focusNext = ".panel .acts button, .panel h2";
+    if (e.detail === 0 || small.matches) focusNext = [".panel .acts button", ".panel h2"];
   },
-  "open-block"(el) { S.front = el.dataset.kind; S.open = null; focusNext = ".opened header button"; },
+  "open-block"(el) { S.front = el.dataset.kind; S.open = null; focusNext = [".opened header button"]; },
   "close-block"() { S.front = null; S.open = null; },
   close() {
     const id = S.open?.place;
     S.open = null;
     if (S.places.length > 16) S.front = small.matches ? S.front : null;
-    focusNext = id ? `.place[data-place="${id}"]` : ".door button";
+    focusNext = id ? [`.place[data-place="${id}"]`, ".closed"] : [".door button"];
   },
   decide(el) {
     decide(current(), el.dataset.what);
-    if (!S.open) focusNext = ".say .big";
+    if (!S.open) focusNext = [".say .big"];
   },
   comes() { S.comes[current()] = true; },
   silent() { delete S.comes[current()]; },
@@ -668,9 +678,9 @@ const actions = {
     else S.open = { person: el.dataset.id };
   },
   person(el) { const place = placeOf(el.dataset.id); S.open = place ? { place: place.id } : { person: el.dataset.id }; },
-  door() { S.open = S.open?.list === "door" ? null : { list: "door" }; focusNext = ".panel h2"; },
-  passed() { S.open = S.open?.list === "passed" ? null : { list: "passed" }; focusNext = ".panel h2"; },
-  spot() { S.open = { list: "stage" }; focusNext = ".panel h2"; },
+  door() { S.open = S.open?.list === "door" ? null : { list: "door" }; focusNext = [".panel h2"]; },
+  passed() { S.open = S.open?.list === "passed" ? null : { list: "passed" }; focusNext = [".panel h2"]; },
+  spot() { S.open = { list: "stage" }; focusNext = [".panel h2"]; },
   up() { S.stage[S.stage.indexOf(null)] = current(); },
   down() { S.stage[S.stage.indexOf(current())] = null; },
   raise(el) { S.stage[S.stage.indexOf(null)] = el.dataset.id; if (!S.stage.includes(null)) S.open = null; },
@@ -678,6 +688,7 @@ const actions = {
     const i = S.places.findIndex((p) => p.id === S.open.place || p.who === current());
     const j = el.dataset.by === "across" ? (i < S.left ? S.left + i : i - S.left) : i + Number(el.dataset.by);
     [S.places[i], S.places[j]] = [S.places[j], S.places[i]];
+    S.moved = true;
   },
   goto: (el) => openPlace(el.dataset.place),
   look() { S.looked = S.open.place; },
@@ -687,11 +698,11 @@ const actions = {
     const l = lack(view());
     if (l.stage) return void actions.spot();
     const place = l.people ? placeOf(l.people.at(-1)) : S.places.find((p) => p.kind === l.kind && toDecide(p)) || S.places.find((p) => p.kind === l.kind && !isIn(p.who));
-    if (place) { openPlace(place.id); focusNext = ".panel .acts button, .panel h2"; }
+    if (place) { openPlace(place.id); focusNext = [".panel .acts button", ".panel h2"]; }
   },
   reasons() { S.reasons = !S.reasons; },
   picture() { S.picture = !S.picture; },
-  paper() { S.step = "paper"; S.open = null; window.scrollTo(0, 0); focusNext = ".say .main"; },
+  paper() { S.step = "paper"; S.open = null; window.scrollTo(0, 0); focusNext = [".say .main"]; },
   room() { S.step = "people"; },
   print: () => window.print(),
   on: () => search(),
@@ -712,6 +723,7 @@ app.addEventListener("click", (e) => {
   // The second click of a double click would decide on the next person, who the user has not read yet.
   if (e.detail > 1 && !["more", "less", "move"].includes(el.dataset.do)) return;
   if (el.dataset.do === "say") e.preventDefault();
+  S.back = false;
   actions[el.dataset.do](el, e);
   changed();
 });
@@ -740,7 +752,7 @@ addEventListener("keydown", (e) => {
     const id = at ? S.places.find((p) => p.id === at.dataset.place).who : current();
     if (!id || isIn(id) || ["no", "regrets"].includes(answer(id))) return;
     decide(id, what);
-    if (at && S.open?.place) focusNext = `[data-place="${S.open.place}"]`;
+    if (at && S.open?.place) focusNext = [`[data-place="${S.open.place}"]`];
     return changed();
   }
   if (at && key.startsWith("arrow")) {
@@ -748,7 +760,7 @@ addEventListener("keydown", (e) => {
     const to = beside(at.dataset.place, key.slice(5));
     if (!to) return;
     if (S.open) openPlace(to.id);
-    focusNext = `[data-place="${to.id}"]`;
+    focusNext = [`[data-place="${to.id}"]`];
     changed();
   }
 });

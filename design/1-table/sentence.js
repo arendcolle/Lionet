@@ -43,6 +43,7 @@ export function lack(room) {
   const asked = seats.filter((s) => s.count > 0);
   const total = room.places;
   if (!total) return { before: "A room without places.", rule: "none" };
+  if (room.drawn) return { before: `${capital(count(total))} places, and nobody in the room.`, more: `I have no example people for a ${room.drawn}.`, rule: "drawn" };
   if (!invited.length && !waiting.length) {
     if (!finished) return { before: `${capital(count(total))} places, and nobody in the room yet.`, more: "I am looking for the first guests.", rule: "start" };
     return { before: `${capital(count(total))} places stay empty.`, more: "I found nobody I would put there.", rule: "gaps" };
