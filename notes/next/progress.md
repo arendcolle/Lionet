@@ -1,12 +1,59 @@
 # Progress
 
-## State, 2026-12-26 evening
+## State, 2026-12-26 night
 
-- `engine/faster` holds the new method `swift` (people search first, researcher from the first second, a check that runs ahead). `research` and `classic` are unchanged except for the two-step check in `research`.
-- `engine/broader` holds a second question set by country (being collected).
-- `idea/check-my-list` and `idea/refill` are product experiments (being built).
-- `ui/base` has the design principles and sample people, and `ui/1-…` to `ui/5-…` start from it.
-- The server has a second copy of the app in `~/lionet-next` with its own database. It waits for a sign-in to Claude there, so that tests use the subscription.
+- `engine/faster` holds the new method `swift`: a people search first, the researcher from the first second, a second round when the list stays short, one check at the end. `classic` stays the default and `research` stays as a choice. `LIONET_METHOD=swift` turns the new one on.
+- `idea/refill`, `idea/connector` and `idea/check-my-list` are product experiments on top of it, each a draft pull request.
+- `ui/1-…` to `ui/5-…` are five designs on sample people, each a draft pull request from main.
+- The server has a second copy of the app in `~/lionet-next` with its own database. It starts, moves the database to the new version and opens result lists in 0.3 to 1.1 s against 2.9 to 6.5 s for the live app. Searches there wait for a sign-in to Claude, so that tests use the subscription.
+
+## The final test
+
+61 questions no version was tuned on: 32 in the US, which earlier versions had been scored on, and 29 elsewhere, which were new. Every person is labelled, except 338 people below the first ten of `classic` and `research` in the US.
+
+| | `classic`, live now | `research` at full effort | `swift` |
+|---|---|---|---|
+| Good people in the first ten, US | 46% | 90% | 85% |
+| Good people in the first ten, elsewhere | 25% | 90% | 88% |
+| Good people on the whole list, average | 7.7 | 14.9 | 19.5 |
+| Guests who were really invited, on the list | 45 of 196 | 58 of 196 | 44 of 196 |
+| Guests who were really invited, in the first ten | 27 of 196 | 38 of 196 | 31 of 196 |
+| First list with new people on the page | at the end | at the end | 22 s |
+| Done, median, four searches at once | 233 s | 203 s | 123 s |
+| Cost | $0.87 | $1.19 | $0.70 |
+
+- The version before the last cut of the check scored 86% in the US and 89% elsewhere at $0.80. One point between two runs is noise.
+- `research` in the US ran before the cheaper check existed. It cost $1.35 there and $1.02 elsewhere.
+- Seven searches run one at a time, on the version before the last cut, took 76 to 266 s, 108 s in the middle. The people search was on the page after 14 to 25 s.
+- A search with a second round (25 of 61) takes 184 s, one without 113 s.
+- 40% of the first ten names on the first useful list are good. The stored people it replaces had 1 good person in 80 places.
+
+| Good people in the first ten | `classic` | `research` | `swift` | Questions |
+|---|---|---|---|---|
+| United States | 46% | 90% | 85% | 32 |
+| Germany | 30% | 98% | 100% | 4 |
+| Netherlands | 18% | 95% | 92% | 4 |
+| France | 27% | 77% | 90% | 3 |
+| Southern Europe | 15% | 88% | 85% | 4 |
+| Asia | 45% | 92% | 85% | 4 |
+| Central Europe | 27% | 93% | 83% | 3 |
+| Africa | 15% | 95% | 82% | 4 |
+| United Kingdom | 23% | 80% | 80% | 3 |
+| Stage and books | 41% | 98% | 94% | 8 |
+| Climate | 42% | 96% | 91% | 8 |
+| Business | 34% | 92% | 90% | 8 |
+| Digital | 20% | 90% | 88% | 8 |
+| Visual arts | 43% | 86% | 86% | 7 |
+| Health | 38% | 85% | 83% | 6 |
+| Society | 34% | 84% | 80% | 8 |
+| Government | 35% | 89% | 76% | 8 |
+| No tie asked | 32% | 91% | 86% | 42 |
+| Tie wished | 42% | 93% | 91% | 10 |
+| Tie required | 44% | 83% | 80% | 9 |
+
+Two US questions pull the total down. "Heads of national nuclear regulators" names no country, so `swift` keeps to the US and finds 1 person, where `research` took it as worldwide and found 9. "Regenerative medicine institute directors in North Carolina" has about six people in all.
+
+What is left: a question whose own words mean several countries, such as "national regulators", should not be read as a question about the office's country.
 
 ## A plain assistant against Lionet
 
@@ -96,6 +143,54 @@ In `swift-3` the researcher named 652 people and 499 reached the list. For 80 of
 
 - 42 dropped people came back onto the lists: 38 good, 4 partly, none wrong.
 - Low effort is now the researcher's default for every method (`AGENTS` in `llm.py`). `LIONET_MODELS=research=opus` gives the old setting.
+
+## Fixes from the scores per country and kind of question
+
+The question set outside the US (`world.md`) and the customer's own kind of question (a Belgian delegation, a tie that is wished) named four things to fix.
+
+| Idea | Checked on | Outcome |
+|---|---|---|
+| An own contact who fits only partly stands at place 1 or 2, above confirmed people | Three stored US runs | Built. Good people in the first ten go up 1.3 to 1.6 points in each run. The contact moves to "Set aside", with the reason |
+| Prompts say the office works in the US | The five prompts | Built. `LIONET_COUNTRY` names the country, "the United States" by default. "Spanish" or "South African" now counts as a place |
+| Show the check how old each page is, so nobody who left the job gets a "yes" | The check on facts again, for 62 stored searches | Dropped. It catches 5 of 18 who left and puts 60 good people in doubt |
+| Read more of each page and accept more ways to write a name | The people `swift-4` still drops | Dropped. The look-up by name took the 130 dropped people down to 63, and only 20 of those stood on a page Lionet had read: about half a person a search |
+
+People who left the job are 2% of the first ten in both sets. Eleven of twelve were named by someone else's page, such as an event programme without a date. The office still has to call before it prints a name.
+
+## Short lists are where the cheaper search lost
+
+On the 32 held-out US questions `swift` first gave 82% good people in the first ten, against 90% for `research`. With 15 or more confirmed people it scored 92%. The loss sat in the lists that stayed short: 9 of 32 had under ten confirmed people.
+
+Hypothesis: low effort gives up too soon, so a second round needs full effort. Proven wrong. One more call at low effort does as well in the first ten, once it is told who was already found.
+
+| 24 questions with short lists, 10 in the US and 14 elsewhere | No second round | Second round, low effort | Second round, full effort |
+|---|---|---|---|
+| Good people in the first ten | 74% | 85% | 85% |
+| Good people on the whole list | 11.9 | 17.1 | 19.1 |
+| Guests who were really invited | 9 of 73 | 8 of 73 | 16 of 73 |
+| Median time, US and elsewhere | 102 and 114 s | 195 and 195 s | 250 and 254 s |
+| Cost, US and elsewhere | $0.65 and $0.68 | $0.91 and $0.96 | $1.12 and $1.18 |
+
+- **Built:** low effort. `LIONET_MODELS=research_again=opus` gives the full effort, for whoever wants the guests an event really had and can wait four minutes.
+- **One check.** In these runs the second round followed the check, so a short list was checked twice. A search that finds under 25 people nearly always ends short (25 of 29 in 94 searches), so the round now starts before the check. The table's times are from before that change.
+- **Only for short lists.** On the other 22 tuning questions the round added one invited guest and nothing in the first ten.
+
+## A second review
+
+Three rounds by the same reviewer. One blocker: an own contact who fits fully was set aside when the web checks ran out. Real bugs, all fixed with a test:
+
+- A profile keeps saying "present" after its owner left or died. Of 825 people in three runs whom only a profile vouched for, 22 had left. The first ten of them now get a web check.
+- A "partly" given while the researcher still worked stayed for good, also when the researcher then found the proof.
+- A second round that failed made a complete list look broken.
+
+## A check that only looks where the answer moves the list
+
+The check had become the largest cost of a search: $0.36 of $0.80. Counted over the 61 stored test searches:
+
+- 2,220 of its 4,000 answers were about stored people who only match on words, 36 a search. Seven of them were good people, all on short lists, and each stood among the first 27. A "yes" for them never counts before the last check, so the check that runs beside the researcher now leaves them out.
+- 218 web look-ups went to people known only from their own profile, nine in ten of them below the tenth place. There a look-up put as many good people in doubt (23) as weak ones (24). Now it stops at the places the researcher's people leave in the first ten.
+
+Replayed on the 61 stored searches, 188 of the 218 look-ups go, the first ten stays as it was and so does the whole list.
 
 ## Four starting points for the researcher
 
