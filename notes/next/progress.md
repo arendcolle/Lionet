@@ -18,7 +18,8 @@
 | Good people on the whole list, average | 7.7 | 14.9 | 19.5 |
 | Guests who were really invited, on the list | 45 of 196 | 58 of 196 | 44 of 196 |
 | Guests who were really invited, in the first ten | 27 of 196 | 38 of 196 | 31 of 196 |
-| First list with new people on the page | at the end | at the end | 22 s |
+| New people on the page, median | not measured | at the end | 22 s |
+| Three good names in the first ten, median | not measured | 197 s | 33 s |
 | Done, median, four searches at once | 233 s | 203 s | 123 s |
 | Cost | $0.87 | $1.19 | $0.70 |
 
@@ -26,7 +27,8 @@
 - `research` in the US ran before the cheaper check existed. It cost $1.35 there and $1.02 elsewhere.
 - Seven searches run one at a time, on the version before the last cut, took 76 to 266 s, 108 s in the middle. The people search was on the page after 14 to 25 s.
 - A search with a second round (25 of 61) takes 184 s, one without 113 s.
-- 40% of the first ten names on the first useful list are good. The stored people it replaces had 1 good person in 80 places.
+- The time until three good names stand in the first ten is rebuilt from the stored steps. For `classic` most people on its halfway lists have no label, so it has no figure.
+- 40% of the first ten names on the first list with new people are good. The stored people it replaces had 1 good person in 80 places.
 
 | Good people in the first ten | `classic` | `research` | `swift` | Questions |
 |---|---|---|---|---|
