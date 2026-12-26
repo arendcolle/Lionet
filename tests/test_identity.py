@@ -38,6 +38,26 @@ class KeyTest(unittest.TestCase):
                 self.assertEqual(identity.key(name), key)
 
 
+class LikenessTest(unittest.TestCase):
+    def test_a_typed_name_finds_its_other_spellings_and_not_another_name(self):
+        """The same first name and surname count 1, however particles and accents are written.
+
+        A surname alone, an initial or a near spelling count less than 1, and another name counts 0.
+        """
+        same = [("Katrien Desmet", "Katrien De Smet"), ("José Garcia", "Jose García"), ("Els Vandenbroeck", "Els van den Broeck")]
+        close = [("Vandamme", "Pieter Vandamme"), ("K. De Smet", "Katrien De Smet"), ("Jan Jansens", "Jan Janssens")]
+        other = [("Smith", "Anna Smithson"), ("Ann", "Annelies Maes"), ("Katrien Claes", "Katrien De Smet"), ("Bo Li", "Bo Lee")]
+        for typed, stored in same:
+            with self.subTest(typed=typed):
+                self.assertEqual(identity.likeness(typed, stored), 1.0)
+        for typed, stored in close:
+            with self.subTest(typed=typed):
+                self.assertTrue(0.8 < identity.likeness(typed, stored) < 1.0)
+        for typed, stored in other:
+            with self.subTest(typed=typed):
+                self.assertEqual(identity.likeness(typed, stored), 0.0)
+
+
 class StoreTest(unittest.TestCase):
     def setUp(self):
         self.settings = make_settings(self)

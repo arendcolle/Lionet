@@ -564,6 +564,16 @@ class Store:
         )
         return {r["id"]: Person.model_validate(dict(r)) for r in rows}
 
+    def skipped(self) -> list[str]:
+        """The canonical ids of the people staff skipped, in id order."""
+        rows = self.conn.execute("SELECT id FROM persons WHERE list_status = 'skipped' AND merged_into IS NULL ORDER BY id")
+        return [r[0] for r in rows]
+
+    def record_names(self) -> list[tuple[str, str]]:
+        """The canonical person id and the folded name of every record, in id order."""
+        rows = self.conn.execute("SELECT COALESCE(merged_into, id), name_key FROM persons ORDER BY id")
+        return [(r[0], r[1]) for r in rows]
+
     def person_ids_by_group_key(self, keys: list[str]) -> dict[str, list[tuple[str, str]]]:
         """Every (person id, name key) per identity key, in id order."""
         wanted: set[str] = set(keys)
