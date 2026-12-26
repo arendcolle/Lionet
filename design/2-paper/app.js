@@ -18,11 +18,12 @@ const strip = document.getElementById("strip");
 const say = document.getElementById("say");
 const hands = Object.assign(document.createElement("div"), { className: "hands" });
 
-let data, state, current = 1, open = null, fresh = new Set(), stop = () => {}, doing = "", back = false, looked = new Set();
+let data, state, current = 1, open = null, fresh = new Set(), stop = () => {}, doing = "", told = "", back = false, looked = new Set();
 
 const blank = () => ({ phase: "blank", question: "", text: {}, lines: [], asks: {}, undo: [], last: "" });
 const proofing = () => ["proof", "search", "stopped", "filled"].includes(state.phase);
 const final = () => state.phase === "ready" || state.phase === "signed";
+const waits = () => state.phase === "ready" && !reader; // the maker reads along while the head decides
 const line = (n) => state.lines[n - 1];
 const person = (l) => (l.id ? data.person[l.id] : null);
 const seat = (l) => data.seats.find((s) => s.kind === l.kind);
@@ -51,21 +52,26 @@ const save = () => show || store.write(state);
 // Every decision goes through here, so that each one can be taken back.
 function act(text, change) {
   const { undo, ...before } = state;
-  state.undo = [...undo, JSON.stringify(before)].slice(-100);
+  state.undo = [...undo, { reader, was: JSON.stringify(before) }].slice(-100);
   change();
   state.last = text;
+  told = "";
   say.textContent = text;
   save();
   draw();
 }
 
+// The maker and the head each take back only their own steps.
+const mine = () => state.undo.at(-1)?.reader === reader;
+
 function takeBack() {
-  if (!state.undo.length) return;
+  if (!mine()) return;
   const undo = [...state.undo];
   const at = state.phase;
-  state = { ...JSON.parse(undo.pop()), undo, last: "" };
+  state = { ...JSON.parse(undo.pop().was), undo, last: "" };
   if (at === "search" && state.phase !== "search") stop();
   open = null;
+  told = "";
   say.textContent = "Taken back.";
   save();
   draw();
@@ -154,25 +160,42 @@ function sumHtml() {
   if (!final()) return `<p class="text">${cap(count(data.event.places))} places: ${w.list(data.seats.map((s) => w.kinds(s, s.count, data.event.places > FRONT)))}.</p>`;
   const names = onNote(), eye = eyes();
   const tie = names.filter(({ p }) => p.link).length, unmet = names.filter(({ p }) => w.isNew(p)).length;
-  const empty = state.lines.length - names.length - state.lines.filter((l) => l.own).length;
+  const total = names.length + state.lines.filter((l) => l.own).length, empty = state.lines.length - total;
   const link = ({ p, n }) => `<a href="#line-${n}" data-go="${n}">${esc(w.family(p))}</a>`;
-  const people = `${cap(count(names.length))} ${names.length === 1 ? "name" : "names"}${empty > 0 ? ` for ${count(state.lines.length)} places` : ""}`;
+  const people = `${cap(count(total))} ${total === 1 ? "name" : "names"}${empty > 0 ? ` for ${count(state.lines.length)} places` : ""}`;
   const which = !eye.length ? "None of them needs your eye.</b>"
     : eye.length < 5 ? `${cap(count(eye.length))} ${eye.length === 1 ? "needs" : "need"} your eye:</b> ${w.list(eye.map(link))}.`
     : `<a href="#line-${eye[0].n}" data-go="eye">${cap(count(eye.length))} need your eye</a>, marked in red.</b>`;
   const ties = `<p class="ties">${tie ? `${cap(count(tie))} ${tie === 1 ? "has" : "have"} a tie with Flanders.` : "Nobody has a tie with Flanders."} ${unmet ? `${cap(count(unmet))} ${unmet === 1 ? "is" : "are"} new to us.` : "All of them have met us before."}</p>`;
-  return `<p class="text"><b>${people}${state.phase === "signed" ? `, approved.</b> ${replies()}` : `. ${which}`}</p>${ties}`;
+  if (state.phase !== "signed") return `<p class="text"><b>${people}. ${which}</p>${ties}`;
+  const known = anyone(heard()), short = onFront(heard());
+  return `<p class="text"><b>${people}, approved.</b> ${replies() || "Nobody has answered yet."}</p>${!known ? ties : short ? `<div class="answers">${answers().join("")}</div>` : `<p class="ties"><a href="#heard">The names are on side two.</a></p>`}`;
 }
 
-function replies() {
-  const n = { comes: 0, regrets: 0, quiet: 0 };
+// Who comes, who sent regrets and who has not answered, by name.
+function heard() {
+  const out = { comes: [], regrets: [], quiet: [] };
+  const all = state.lines.map(person).filter(Boolean);
+  const name = (p) => (all.some((o) => o.id !== p.id && w.family(o) === w.family(p)) ? p.name : w.family(p));
   for (const l of state.lines) {
-    if (l.answer) n[l.answer]++;
-    n.regrets += l.was.filter((x) => x.regrets).length;
+    for (const x of l.was) if (x.regrets) out.regrets.push(name(data.person[x.id]));
+    if (!l.struck && (l.id || l.own)) out[l.answer || "quiet"].push(l.own || name(person(l)));
   }
-  const parts = [n.comes && `${count(n.comes)} ${n.comes === 1 ? "comes" : "come"}`, n.regrets && `${count(n.regrets)} sent regrets`, n.quiet && `${count(n.quiet)} ${n.quiet === 1 ? "has" : "have"} not answered`].filter(Boolean);
-  return parts.length ? `${cap(parts.join(", "))}.` : "";
+  return out;
 }
+
+const anyone = (h) => h.comes.length + h.regrets.length > 0;
+const onFront = (h) => h.comes.length + h.regrets.length + h.quiet.length <= 20; // as many names as the margin beside the occasion holds
+
+function replies() {
+  const h = heard(), n = (kind) => h[kind].length;
+  if (!anyone(h)) return "";
+  const parts = [n("comes") && `${count(n("comes"))} ${n("comes") === 1 ? "comes" : "come"}`, n("regrets") && `${count(n("regrets"))} sent regrets`, n("quiet") && `${count(n("quiet"))} ${n("quiet") === 1 ? "has" : "have"} not answered`].filter(Boolean);
+  return `${cap(parts.join(", "))}.`;
+}
+
+const answers = () => [["quiet", "Not answered"], ["regrets", "Sent regrets"], ["comes", "Comes"]].map(([kind, label]) => [label, heard()[kind]]).filter(([, names]) => names.length)
+  .map(([label, names]) => `<p><b>${label}:</b> ${w.list(names.map((x) => `<span class="whole">${esc(x)}</span>`))}.</p>`);
 
 function sourceHtml(l, p) {
   if (l.own) return `<p class="doubt lionet">Put here by ${proofing() ? "you" : "the office"}. I have not checked this name.</p>`;
@@ -190,15 +213,15 @@ function strikeOf(l, p) {
 }
 
 function entryHtml(l, p) {
-  if (l.own) return `<p class="text hand">${esc(l.own)}</p>`;
+  const answer = { comes: "Comes.", regrets: "Sent regrets." }[l.answer];
+  const said = answer ? ` <b class="reply">${answer}</b>` : "";
+  if (l.own) return `<p class="text"><span class="hand">${esc(l.own)}</span>${said}</p>`;
   if (!p) return `<p class="text open"><span class="unseen">Open place: ${w.kindOf(seat(l))}</span></p>`;
   const old = l.was.at(-1);
   const before = old && (proofing() || old.head) ? `<span class="struck"><span class="name">${esc(w.full(data.person[old.id]))}</span>${pen.strike(false)}</span> ` : "";
   const doubt = [p.verdict === "partly" && l.side === 2 ? "Fits in part." : "", w.doubts(p, onNote())[0]?.short].filter(Boolean).join(" ");
-  const answer = { comes: "Comes.", regrets: "Sent regrets.", quiet: "No answer yet." }[l.answer];
-  const said = answer ? ` <b class="reply">${answer}</b>` : "";
-  const reason = l.side === 2 ? "" : ` <span class="typed" data-reason="${l.n}" data-f="reason-${l.n}" data-print="${esc(p.reason)}"${state.phase === "filled" && !l.struck ? ` contenteditable="plaintext-only" role="textbox" aria-label="Reason for ${esc(p.name)}"` : ""}>${esc(l.reason ?? p.reason)}</span>`;
-  return `<p class="text">${before}${strikeOf(l, p)}<span class="post">, ${esc(w.post(p))}.</span>${said}${l.struck && l.why ? ` <span class="hand">${esc(l.why)}.</span>` : `<span class="rest">${reason}${doubt && !l.struck ? ` <span class="doubt">${doubt}</span>` : ""}</span>`}</p>`;
+  const reason = l.side === 2 || l.answer === "regrets" ? "" : ` <span class="typed" data-reason="${l.n}" data-f="reason-${l.n}" data-print="${esc(p.reason)}"${state.phase === "filled" && !l.struck ? ` contenteditable="plaintext-only" role="textbox" aria-label="Reason for ${esc(p.name)}"` : ""}>${esc(l.reason ?? p.reason)}</span>`;
+  return `<p class="text">${before}${strikeOf(l, p)}<span class="post">, ${esc(w.post(p))}.</span>${said}${l.struck && l.why ? ` <span class="hand">${esc(l.why)}.</span>` : `<span class="rest">${reason}${doubt && !l.struck && !answer ? ` <span class="doubt">${doubt}</span>` : ""}</span>`}</p>`;
 }
 
 function lineHtml(l) {
@@ -214,15 +237,15 @@ function lineHtml(l) {
 }
 
 function cardHtml(l, p) {
-  const shared = { p, line: l, seat: seat(l), others: onNote(), second: second(p), asked: asked(p.id) || { own: [] }, data, maker: proofing() };
+  const shared = { p, line: l, others: onNote(), second: second(p), asked: asked(p.id) || { own: [] }, data, maker: proofing() };
   const body = open.kind === "ask" ? margin.answer(shared) : margin.after({ ...shared, regrets: l.answer === "regrets", looked: looked.has(l.n) });
-  return `<section class="card" aria-label="${open.kind === "ask" ? "Answer about" : "After striking"} ${esc(p.name)}">${body}</section>`;
+  return `<section class="card" data-of="${open.kind}-${l.n}" aria-label="${open.kind === "ask" ? "Answer about" : "After striking"} ${esc(p.name)}">${body}</section>`;
 }
 
 const signHtml = () => {
   const s = state.signed;
-  const name = s ? `<p class="hand name">${esc(s.name)}</p>` : state.phase === "ready" ? `<input class="hand name" id="name" data-f="name" aria-label="Your name" autocomplete="off" enterkeyhint="done">` : `<p class="name"></p>`;
-  const beside = s ? approval() : state.phase === "ready" ? "Type your name and press Enter. It approves every name that is not struck." : "";
+  const name = s ? `<p class="hand name">${esc(s.name)}</p>` : state.phase === "ready" && reader ? `<input class="hand name" id="name" data-f="name" aria-label="Your name" autocomplete="off" enterkeyhint="done">` : `<p class="name"></p>`;
+  const beside = s ? approval() : waits() ? "The head signs here." : state.phase === "ready" ? "Type your name and press Enter. It approves every name that is not struck." : "";
   return `<span class="label">Approved</span><div class="dots">${name}</div><p class="beside">${beside}</p>`;
 };
 
@@ -236,9 +259,9 @@ function approval() {
 
 function restHtml() {
   const rows = (items) => items.map(({ n = "", who = "", text, source = "" }) => `<li class="row" data-who="${esc(who)}"><span class="left"><span class="n">${n}</span></span><div class="text">${text}</div><div class="src">${source}</div></li>`).join("");
-  const block = (name, title, items) => (items.length ? `<section class="block ${name}"><h2>${title}</h2><ol>${rows(items)}</ol></section>` : "");
+  const block = (name, title, items) => (items.length ? `<section class="block ${name}" id="${name}"><h2>${title}</h2><ol>${rows(items)}</ol></section>` : "");
   const notes = state.lines.flatMap((l) => [...l.was.map((x) => data.person[x.id]), person(l)].filter((p) => p && asked(p.id))
-    .map((p) => ({ n: l.n, ...margin.note({ p, line: l, seat: seat(l), others: onNote(), second: p.id === l.id && second(p), asked: asked(p.id), data }) })));
+    .map((p) => ({ n: l.n, ...margin.note({ p, line: l, others: onNote(), second: p.id === l.id && second(p), asked: asked(p.id), data }) })));
   const gone = state.lines.flatMap((l) => [...l.was, ...(l.struck ? [{ id: l.id, why: l.why }] : [])].map((x) => ({
     n: l.n, text: `<p><b>${esc(w.full(data.person[x.id]))}</b>, ${esc(w.post(data.person[x.id]))}. ${x.regrets ? "Sent regrets." : x.why ? `<span class="hand">${esc(x.why)}.</span>` : "No reason given."}</p>`,
   })));
@@ -246,7 +269,8 @@ function restHtml() {
     who: w.family(p),
     text: `<p><b>${esc(w.full(p))}</b>, ${esc(w.post(p))}. ${esc(p.reason)}</p>`, source: `<p class="source">${margin.quote(p.facts[0])}</p>`,
   }));
-  return block("notes", "Questions asked", notes) + block("gone-list", "Not this time", gone) + block("looked", "Looked at, not proposed", no);
+  const replied = state.phase === "signed" && !onFront(heard()) && anyone(heard()) ? answers().map((text) => ({ text })) : [];
+  return block("heard", "Answers so far", replied) + block("notes", "Questions asked", notes) + block("gone-list", "Not this time", gone) + block("looked", "Looked at, not proposed", no);
 }
 
 function backNames() {
@@ -262,7 +286,7 @@ function draw() {
   const crowd = state.lines.filter((l) => l.side === 2).length > 34;
   document.body.dataset.phase = state.phase;
   document.body.classList.toggle("reader", reader);
-  const y = scrollY, answered = Boolean(sheet.querySelector(".card")), asking = open && fresh.size;
+  const y = scrollY, was = sheet.querySelector(".card")?.dataset.of, asking = open && was !== `${open.kind}-${open.n}`;
   byHand = false;
   sheet.style.minHeight = `${sheet.offsetHeight}px`; // keeps the page from jumping while it is set again
   sheet.innerHTML = `<section class="side front" aria-label="Side one">${topHtml()}
@@ -275,8 +299,12 @@ function draw() {
   after(focus, value);
   sheet.style.minHeight = "";
   if (scrollY !== y) scrollTo(0, y);
-  if (narrow.matches && (asking || (answered && !open))) row(current)?.scrollIntoView({ block: "start" });
+  if (narrow.matches && (asking || (was && !open))) row(current)?.scrollIntoView({ block: "start" });
+  if (asking && line(open.n).answer === "regrets") offer();
+  if (asking && !narrow.matches) { row(open.n).scrollIntoView({ block: "nearest" }); place(); }
 }
+
+const offer = () => narrow.matches && sheet.querySelector(".card :is([data-do=put], [data-do=further])")?.scrollIntoView({ block: "nearest" });
 
 const tally = () => (state.ended && state.phase !== "stopped" ? `I looked at ${data.people.length} people, ${data.people.filter((p) => p.verdict === "yes").length} fit. Search finished ${w.day(state.ended)}, ${w.hour(state.ended)}.` : "");
 
@@ -359,6 +387,14 @@ function fit(printing) {
   document.documentElement.classList.remove("a4");
 }
 
+// The buttons move up beside a name that is low in the window, so that the line at the foot never covers them.
+function lift() {
+  const li = row(current), top = li.getBoundingClientRect().top, floor = strip.getBoundingClientRect().top - 10;
+  const up = top < floor ? Math.max(0, top + hands.offsetHeight - floor) : 0;
+  hands.style.top = `${li.offsetTop - up}px`;
+  hands.style.setProperty("--down", `${up}px`);
+}
+
 function place() {
   const li = row(current);
   if (!li) return hands.remove();
@@ -366,9 +402,9 @@ function place() {
   else {
     const side = li.closest(".side");
     side.append(hands);
-    hands.style.top = `${li.offsetTop}px`;
     hands.style.setProperty("--tall", `${li.offsetHeight}px`);
     hands.style.setProperty("--from", `${line(current).side === 2 ? li.offsetLeft - 9 : 0}px`);
+    lift();
   }
   const card = sheet.querySelector(".card");
   sheet.querySelectorAll(".under-card").forEach((el) => el.classList.remove("under-card"));
@@ -381,7 +417,7 @@ function place() {
   card.insertAdjacentHTML("afterbegin", pen.brace(card.offsetHeight, at.offsetTop + 14 - top));
   if (!fresh.size) card.querySelector(".brace").classList.remove("fresh");
   const edge = card.getBoundingClientRect();
-  side.querySelectorAll(".src, .sign .beside, .help, .proof, .date, .ties, .tally, .many .under li, .many .under h2").forEach((el) => {
+  side.querySelectorAll(".src, .sign .beside, .help, .proof, .date, .ties, .answers, .tally, .many .under li, .many .under h2").forEach((el) => {
     const r = el.getBoundingClientRect();
     if (r.height && r.bottom > edge.top - 4 && r.top < edge.bottom + 4 && r.right > edge.left) el.classList.add("under-card");
   });
@@ -400,13 +436,14 @@ function choose(n, focus) {
   const l = line(n), p = person(l);
   const b = (key, text, on) => `<button data-do="${key}" data-f="hand-${key}"${on === undefined ? "" : ` aria-pressed="${on}"`}>${text}</button>`;
   let buttons = "";
-  if (p && state.phase === "signed") buttons = b("comes", "Comes", l.answer === "comes") + b("regrets", "Sent regrets", l.answer === "regrets") + b("quiet", "No answer yet", l.answer === "quiet");
+  if ((p || l.own) && state.phase === "signed") buttons = b("comes", "Comes", l.answer === "comes") + b("regrets", "Sent regrets", l.answer === "regrets") + b("quiet", "No answer yet", l.answer === "quiet");
+  else if (p && waits()) buttons = b("ask", "Ask why");
   else if (p && l.struck) buttons = b("restore", "Put back") + b("strike", "Someone else");
   else if (p && final()) buttons = b("ask", "Ask why") + b("strike", "Not this time");
   else if (p) buttons = b("ask", "Ask why") + b("invite", "Invite", l.mark === "invite") + b("strike", "Not this time") + b("later", "Later", l.mark === "later");
   else if (l.own) buttons = b("erase", "Rub it out");
   else if (state.phase === "filled") buttons = b("own", "Write a name");
-  if (narrow.matches && final() && state.phase !== "signed") buttons += b("next", "Next name");
+  if (narrow.matches && state.phase === "ready") buttons += b("next", "Next name");
   hands.innerHTML = `<p class="who">${n}. ${esc(p ? p.name : l.own || "Open place")}</p><div class="buttons">${buttons}</div>`;
   hands.classList.toggle("bare", !buttons);
   hands.classList.toggle("second", l.side === 2);
@@ -445,16 +482,25 @@ function drawStrip() {
       : empty ? `${cap(count(empty))} ${empty === 1 ? "line stays" : "lines stay"} empty. I found nobody else for ${empty === 1 ? "it" : "them"}.` : "Press ? beside a name to see what is behind it.";
     buttons = (waiting ? b("again", "Try again") : "") + (n ? b("print", "Print") + b("ready", "Ready for the head", true) : b("reword", "Change the text", true));
   }
-  if (state.phase === "ready") { text = "Press ? beside a name and I answer in the margin."; more = "Your name at the foot approves the rest."; buttons = (reader ? "" : b("proof", "Back to proof")) + b("print", "Print") + b("sign", "Sign", true); }
+  if (state.phase === "ready" && reader) { text = "Press ? beside a name and I answer in the margin."; more = "Your name at the foot approves the rest."; buttons = b("print", "Print") + b("sign", "Sign", true); }
+  if (waits()) { text = "Send the head the link."; more = "The head asks, strikes and signs there."; buttons = b("proof", "Back to proof") + b("print", "Print") + b("link", "Copy the link for the head", true); }
   if (state.phase === "signed") {
-    text = replies() || "Approved. Nothing has been sent yet.";
+    text = replies() || "Approved. I do not send the letters.";
     more = "When a guest answers, mark it on the line.";
     buttons = b("word", "Copy for Word") + b("print", "Print", true);
   }
-  if (back && !["blank", "proof"].includes(state.phase)) text = `You asked: “${data.event.question}”`;
-  const last = state.undo.length && state.last ? `<p class="last">${esc(state.last)} <button class="plain" data-do="undo" data-f="undo">Take back</button></p>` : "";
+  if (back && ["search", "stopped", "filled"].includes(state.phase)) text = `You asked: “${data.event.question}”`;
+  if (told) text = told;
+  const last = !told && mine() && state.last ? `<p class="last">${esc(state.last)} <button class="plain" data-do="undo" data-f="undo">Take back</button></p>` : "";
   hands.remove();
   strip.innerHTML = `<div class="now"><p>${esc(text)}</p><p${waiting || pending.length || empty === state.lines.length ? ' class="must"' : ""}>${esc(more)}</p></div>${last}<div class="go">${buttons}</div><div class="hold"></div>`;
+}
+
+function tell(text) {
+  told = say.textContent = text;
+  drawStrip();
+  choose(current);
+  place();
 }
 
 // What the buttons and keys do
@@ -473,7 +519,7 @@ function setDown() {
 }
 
 function strike(l) {
-  if (l.struck) { open = { n: l.n, kind: "strike" }; return draw(); }
+  if (l.struck) { open = { n: l.n, kind: "strike" }; draw(); return offer(); }
   const p = person(l);
   fresh.add(`strike-${l.n}`);
   open = { n: l.n, kind: "strike" };
@@ -537,7 +583,11 @@ const does = {
   ready, sign,
   proof: () => act("Back to proof.", () => { state.phase = "filled"; }),
   print: () => print(),
-  async word() { await (await import("./word.js")).copyForWord({ data, state, person, seat, others: onNote(), text: document.querySelector(".occasion .text").textContent, sum: document.querySelector(".sum .text").textContent.trim(), approval: approval().replace(/<[^>]+>/g, "") }); say.textContent = "Copied."; state.last = "Copied. Paste it in Word."; drawStrip(); place(); },
+  async word() { await (await import("./word.js")).copyForWord({ data, state, person, seat, others: onNote(), text: document.querySelector(".occasion .text").textContent, sum: document.querySelector(".sum .text").textContent.trim(), approval: approval().replace(/<[^>]+>/g, "") }); tell("Copied. Paste it in Word."); },
+  async link() {
+    const to = `${location.origin}${location.pathname}?reader${options.get("data") ? `&data=${options.get("data")}` : ""}`;
+    await navigator.clipboard.writeText(to).then(() => tell("Link copied. Paste it in a message to the head."), () => tell(`Copy this link: ${to}`));
+  },
   undo: takeBack,
   ask(n) {
     const l = line(n), p = person(l);
@@ -574,8 +624,8 @@ const does = {
 
 function reply(n, kind) {
   const l = line(n), text = { comes: "comes", regrets: "sent regrets", quiet: "no answer yet" }[kind];
-  open = kind === "regrets" ? { n, kind: "strike" } : null;
-  act(`${person(l).name}: ${text}.`, () => { l.answer = kind; });
+  open = kind === "regrets" && l.id ? { n, kind: "strike" } : null;
+  act(`${l.own || person(l).name}: ${text}.`, () => { l.answer = kind; });
 }
 
 function press(what, n, el) {
@@ -629,7 +679,7 @@ document.addEventListener("keydown", (e) => {
   const n = +li.dataset.n, l = line(n), step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
   const key = { "?": "ask", n: "strike", Delete: "strike", Backspace: "strike", i: "invite", l: "later" }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (step) { e.preventDefault(); go(n + step); }
-  if (!key || !person(l) || state.phase === "signed" && key !== "ask" || final() && ["invite", "later"].includes(key)) return;
+  if (!key || !person(l) || state.phase === "signed" && key !== "ask" || waits() && key !== "ask" || final() && ["invite", "later"].includes(key)) return;
   e.preventDefault();
   press(key, n);
 });
@@ -651,7 +701,8 @@ sheet.addEventListener("pointermove", (e) => {
 let seen;
 for (const kind of ["wheel", "touchmove"]) addEventListener(kind, () => { byHand = true; }, { passive: true });
 addEventListener("scroll", () => {
-  if (!narrow.matches || !byHand || open || !state.lines.length) return;
+  if (!narrow.matches && hands.isConnected) return lift();
+  if (!byHand || open || !state.lines.length) return;
   cancelAnimationFrame(seen);
   seen = requestAnimationFrame(() => {
     const li = [...sheet.querySelectorAll(".line")].find((el) => el.getBoundingClientRect().bottom > innerHeight * 0.3);
@@ -661,6 +712,15 @@ addEventListener("scroll", () => {
 
 narrow.addEventListener("change", () => draw());
 addEventListener("resize", () => place());
+// The head signs on another page: show it here as soon as it is saved.
+addEventListener("storage", () => {
+  if (show || state.phase === "search") return;
+  state = { ...blank(), ...store.read() };
+  if (reader && state.phase === "filled") handOver();
+  open = null;
+  told = "";
+  draw();
+});
 addEventListener("beforeprint", () => fit(true));
 addEventListener("afterprint", () => narrow.matches && draw());
 

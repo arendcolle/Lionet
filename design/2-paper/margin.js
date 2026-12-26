@@ -28,7 +28,7 @@ function knows(p, data) {
   return `<p>${esc(c.name)}, ${esc(low(c.role))}. Last spoke on ${day(p.known.last)}. ${was}</p><p class="hand">${esc(p.known.note)}</p>`;
 }
 
-const why = (p, seat, side) => [side === 2 ? p.reason : seat.why, p.link].filter(Boolean).map(esc).join(" ") + doubts(p, []).filter((d) => d.sure).map((d) => ` <span class="doubt">${esc(d.long)}</span>`).join("");
+const why = (p, line) => [line.id === p.id && line.reason || p.reason, p.link].filter(Boolean).map(esc).join(" ") + doubts(p, []).filter((d) => d.sure).map((d) => ` <span class="doubt">${esc(d.long)}</span>`).join("");
 const cannot = (p, data) => {
   const c = knower(p, data);
   return `I cannot answer that from what I read. ${c ? `${esc(c.name)} knows this guest.` : "Nobody in the office knows this guest."}`;
@@ -38,15 +38,15 @@ const field = (id, label, button) =>
   `<form data-form="${id}"><label>${label}<input class="hand" data-f="${id}" autocomplete="off" enterkeyhint="done"></label><button class="small">${button}</button></form>`;
 
 // The answer to a question mark, always in the same order.
-export function answer({ p, line, seat, others, second, asked, data, maker }) {
+export function answer({ p, line, others, second, asked, data, maker }) {
   const open = unknown(p, others);
   const own = asked.own.map((o, i) => `<div class="own"><p class="hand">${esc(o.q)}</p>${o.a
     ? `<p class="hand">${esc(o.a)}</p>`
     : `<p>${cannot(p, data)}</p>${maker ? field(`reply-${i}`, "Your answer", "Write it in") : ""}`}</div>`).join("");
   return `<dl>
-    <dt>Why</dt><dd>${why(p, seat, line.side)}</dd>
+    <dt>Why</dt><dd>${why(p, line)}</dd>
     <dt>Who says so</dt><dd class="source">${proofs(p).map((f) => `<p>${quote(f)}</p>`).join("") || nothing}</dd>
-    <dt>What I do not know</dt><dd>${open.length ? open.map((t) => `<p>${t}</p>`).join("") : "Nothing that is open. Each fact has a page behind it."}</dd>
+    <dt>What I do not know</dt><dd>${open.length ? open.map((t) => `<p>${t}</p>`).join("") : "Nothing that is open. I found a page for each fact I checked."}</dd>
     <dt>Who here knows this guest</dt><dd>${knows(p, data)}</dd>
     <dt>Who else</dt><dd>${second
       ? `<p><b>${esc(full(second))}</b>, ${esc(post(second))}. ${esc(second.reason)}</p><button class="small" data-do="swap" data-id="${second.id}" data-f="swap">Put on the line instead</button>`
@@ -72,12 +72,12 @@ export function after({ line, second, regrets, looked }) {
 }
 
 // The same answer as a numbered note on the other side, in running text.
-export function note({ p, line, seat, others, second, asked, data }) {
+export function note({ p, line, others, second, asked, data }) {
   const open = unknown(p, others);
   const c = knower(p, data);
   const own = asked.own.map((o) => `<p><span class="hand">${esc(o.q)}</span> ${o.a ? `<span class="hand">${esc(o.a)}</span>` : cannot(p, data)}</p>`).join("");
   return {
-    text: `<p><b>${esc(p.name)}.</b> ${why(p, seat, line.side)} <i>What I do not know.</i> ${open.length ? open.join(" ") : "Nothing that is open."}
+    text: `<p><b>${esc(p.name)}.</b> ${why(p, line)} <i>What I do not know.</i> ${open.length ? open.join(" ") : "Nothing that is open."}
       <span class="more"><i>Who here knows this guest.</i> ${c ? `${esc(c.name)}, last on ${day(p.known.last)}.` : "Nobody."} ${past(p)}
       ${second ? `<i>Who else.</i> ${esc(full(second))}, ${esc(post(second))}.` : ""}</span></p>${own}`,
     source: `${proofs(p).map((f, i) => `<p class="source${i ? " more" : ""}">${quote(f)}</p>`).join("") || nothing}${p.known ? `<p class="hand more">${esc(p.known.note)}</p>` : ""}`,

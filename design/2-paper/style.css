@@ -38,7 +38,7 @@ span.hand { line-height: 0; }
 .row > :nth-child(3) { margin-left: calc(13 * var(--pt)); width: calc(164 * var(--pt)); }
 .text { text-wrap: pretty; }
 .label { color: var(--grey); font-size: calc(8.4 * var(--pt)); text-align: right; padding-right: calc(7 * var(--pt)); }
-.src, .beside, .help, .date, .card, .tally, .ties, .many .under { font-size: calc(8.3 * var(--pt)); line-height: calc(10 * var(--pt)); }
+.src, .beside, .help, .date, .card, .tally, .ties, .answers, .many .under { font-size: calc(8.3 * var(--pt)); line-height: calc(10 * var(--pt)); }
 .front .to { padding-top: calc(31 * var(--pt)); }
 .front .date { font-size: calc(9.75 * var(--pt)); line-height: calc(13.5 * var(--pt)); }
 .about { margin-top: calc(7 * var(--pt)); height: calc(23 * var(--pt)); align-items: baseline; }
@@ -47,7 +47,10 @@ h1 { font-size: calc(17.5 * var(--pt)); line-height: calc(22 * var(--pt)); font-
 .proof { font-size: calc(17.5 * var(--pt)); line-height: calc(22 * var(--pt)); color: var(--grey); letter-spacing: -.01em; }
 .occasion { margin-top: calc(7 * var(--pt)); min-height: calc(54 * var(--pt)); }
 .ties, .occasion .help { padding-top: calc(2.4 * var(--pt)); }
-.sum { margin-top: calc(7 * var(--pt)); height: calc(27 * var(--pt)); outline: none; }
+.sum { position: relative; margin-top: calc(7 * var(--pt)); height: calc(27 * var(--pt)); outline: none; }
+.whole { white-space: nowrap; }
+.answers p + p { margin-top: calc(2 * var(--pt)); }
+.answers { position: absolute; bottom: 0; left: calc(395 * var(--pt)); }
 
 /* Blank */
 [data-phase="blank"] .about { height: auto; align-items: start; }
@@ -175,7 +178,7 @@ form .small { margin: 0; flex: none; }
 
 /* What can be done with the name */
 .hands { position: absolute; left: calc(-1 * var(--rail) - 8px); width: var(--rail); }
-.hands::after { content: ""; position: absolute; left: calc(var(--rail) + 8px + var(--from, 0px)); top: 0; width: 3px; height: var(--tall); background: var(--ink); }
+.hands::after { content: ""; position: absolute; left: calc(var(--rail) + 8px + var(--from, 0px)); top: var(--down, 0); width: 3px; height: var(--tall); background: var(--ink); }
 .hands.bare::after { display: none; }
 .who { display: none; }
 .second .who { display: block; font-size: 15px; line-height: 20px; margin: 0 9px 5px 6px; }
@@ -203,7 +206,7 @@ form .small { margin: 0; flex: none; }
 
 @media screen and (max-width: 1119px) {
   html:not(.a4) {
-    & { --pt: 1.846px; }
+    & { --pt: 1.846px; scroll-padding-bottom: 214px; }
     & body { padding-bottom: 170px; }
     & #top { position: static; width: auto; max-width: 660px; margin: 0 auto; padding: 14px 20px 12px; display: flex; justify-content: space-between; align-items: baseline; }
     & #top p { margin: 0; }
@@ -234,7 +237,7 @@ form .small { margin: 0; flex: none; }
     & .asked { left: 6px; top: 2px; height: 38px; }
     & .mark .tick { left: 5px; right: auto; top: 60px; width: 24px; height: 24px; }
     & .later { left: 0; right: auto; top: 60px; font-size: 15px; }
-    & .ties { padding-top: 6px; font-size: 16px; line-height: 22px; }
+    & .ties, & .answers { position: static; padding-top: 6px; font-size: 16px; line-height: 22px; }
     & .row.line > .card { margin-left: 0; width: auto; }
     & .src, & .card { grid-column: 2; margin-top: 8px; padding: 0 0 0 12px; border-left: 1px solid var(--grey); font-size: 16px; line-height: 22px; }
     & .card { position: static; width: auto; border-left: 2px solid var(--blue); margin-top: 14px; }
@@ -269,7 +272,8 @@ form .small { margin: 0; flex: none; }
     & .help .small { min-height: 44px; }
     & #strip { flex-wrap: wrap; gap: 8px 14px; padding: 10px 16px 12px; min-height: 0; }
     & .now { flex: 1 1 150px; min-width: 0; font-size: 15px; line-height: 20px; }
-    & .now p + p:not(.must), & [data-phase="ready"] .now { display: none; }
+    & .now p + p:not(.must), & .reader[data-phase="ready"] .now { display: none; }
+    &:has([data-phase="ready"]:not(.reader)) .now { flex: 1 1 100%; }
     &:has([data-phase="blank"], [data-phase="proof"], [data-phase="search"], [data-phase="stopped"]) .now p + p { display: block; }
     & [data-phase="ready"] .go { flex: 1; }
     & [data-phase="ready"] .main { margin-left: auto; }
@@ -295,10 +299,14 @@ form .small { margin: 0; flex: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 @page { size: A4; margin: 0; }
+/* Only the head decides once the sheet is ready */
+[data-phase="ready"]:not(.reader) .card :is(form, [data-do="swap"]) { display: none; }
+
 @media print {
   :root { --pt: 1pt !important; }
   html, body { background: #fff; padding: 0; }
-  #top, #strip, .desk, .hands, .card, .src .plain, .help, [data-phase="ready"] .beside { display: none !important; }
+  #top, #strip, .desk, .hands, .card, .src .plain, .help, [data-phase="ready"] .beside, .ask:not(.doubt) span { display: none !important; }
+  .line .name { text-decoration: none !important; }
   .under-card { visibility: visible; }
   * { animation: none !important; outline: none !important; box-shadow: none !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   #sheet { margin: 0; width: 595pt; }

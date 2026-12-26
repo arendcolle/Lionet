@@ -41,7 +41,7 @@ export function doubts(p, others) {
       const twin = others.find((o) => o.p.id !== p.id && o.p.flags.includes(flag) && o.p.name.split(" ").at(-1) === p.name.split(" ").at(-1));
       if (twin) out.push({ short: `Same family name as line ${twin.n}.`, long: `Same family name as ${full(twin.p)}, line ${twin.n}. I found no page that says whether they are related.` });
     } else if (flag === "moved in 2026") out.push({ short: "Changed jobs in 2026.", long: "Changed jobs in 2026. An older address will be wrong.", sure: true });
-    else out.push({ short: `${cap(flag.replace("the host's", "our"))}.`, long: `${cap(flag.replace("the host's", "our"))}.`, sure: true });
+    else out.push({ short: `${cap(flag.replace("outspoken ", "").replace("the host's", "our"))}, no source.`, long: `${cap(flag.replace("the host's", "our"))}. I have no page for this. Check it before you use it.` });
   }
   const last = lastTime(p);
   if (last?.outcome === "declined") out.push({ short: "Sent regrets last time.", long: `Sent regrets for “${last.event}” in ${month(last.date)}. I do not know why.` });
