@@ -81,6 +81,22 @@ In `swift-3` the researcher named 652 people and 499 reached the list. For 80 of
 - A web check of each would find more, for about seven times the price.
 - Only methods with the `profiles` lane do this, so `research` stays as it was measured.
 
+## The cheaper search with both repairs
+
+`swift-4` is `swift-3` with the researcher's people first in their group and the dropped people looked up by name. 32 tuning questions, everybody labelled.
+
+| | `research` | `swift-3` | `swift-4` |
+|---|---|---|---|
+| Good people in the first ten | 85% | 78% | 83% |
+| Good people on the whole list | 12.7 of 17.8 | 20.5 of 31.7 | 22.1 of 31.6 |
+| Guests who were really invited, in the first ten | 17 of 102 | 7 of 102 | 14 of 102 |
+| Guests who were really invited, on the list | 14 and 25 of 102 in two runs | 12 of 102 | 15 of 102 |
+| Done, median | 195 s | 108 s | 102 s |
+| Cost | $1.24 | $0.65 | $0.66 |
+
+- 42 dropped people came back onto the lists: 38 good, 4 partly, none wrong.
+- Low effort is now the researcher's default for every method (`AGENTS` in `llm.py`). `LIONET_MODELS=research=opus` gives the old setting.
+
 ## Four starting points for the researcher
 
 Hypothesis: following the people beside the best ones finds more invited guests than the workplace and the public stage. On 32 questions it found 31 of 102, against 13 and 25. Without guests read from the event's own site it finds 11, and `work` and `stage` together stay the best pair (18). A third start, "who is known for this", would add three guests and about four good people for $0.14 more. Not added: the search has to stay cheap.
