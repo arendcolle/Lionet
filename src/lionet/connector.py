@@ -325,10 +325,15 @@ class Connector:
 
     def decision(self, event: Event) -> str:
         words = "Removed from your network" if event.kind == "remove" else present.done_words(event)
+        kind = "search" if event.search_id else "list"
+        source = f", from the {kind} '{plain(self.about(event))}'" if event.search_id or event.import_id else ""
+        return f"{present.day_words(event.at)}: {plain(words)}{source}"
+
+    def about(self, event: Event) -> str:
+        """What a decision was for in the office's own words: the event, the question of the search or the list's file name."""
         search = self.store.get_search(event.search_id) if event.search_id else None
         file = self.store.import_filename(event.import_id) if event.import_id else None
-        source = f", from the search '{plain(search.question)}'" if search else f", from the list {plain(file)}" if file else ""
-        return f"{present.day_words(event.at)}: {plain(words)}{source}"
+        return event.detail.get("occasion") or (search.question if search else file or "")
 
     def facts(self, person_id: str) -> list[str]:
         """At most FACTS facts without contact details, newest first, each with its source, its date and the words it rests on."""
@@ -397,7 +402,8 @@ class Connector:
             # A place is left out as a reason: the job line names today's, and an older one would contradict it.
             best = max((c for c in claims.get(p, []) if c.kind != "location"), key=lambda c: (hits(c.value), c.claim_date or ""), default=None)
             checks = sorted(yes.get(p, []), key=lambda c: hits(f"{c.question} {c.reason}"), reverse=True)
-            texts = [c.value for c in claims.get(p, [])] + [f"{c.question} {c.reason}" for c in checks] + made[p]
+            texts = [c.value for c in claims.get(p, [])] + [f"{c.question} {c.reason}" for c in checks]
+            texts += [self.about(e) for e in self.standing(p)]
             scored.append((hits(" ".join(texts)), p, best if best and hits(best.value) else None, checks[:1]))
         scored.sort(key=lambda s: (-s[0], views[s[1]].status != "in_list"))
         matched = [s for s in scored if s[0]]

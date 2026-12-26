@@ -157,6 +157,16 @@ class KnownPeopleTest(ConnectorTest):
         self.assertIn(moved, text)
         self.assertNotIn("Why: ", text)
 
+    def test_lionets_own_words_about_a_decision_match_no_subject(self):
+        """A subject matches what a decision was for, never the words Lionet puts around it.
+
+        'Added to your network' would otherwise make everybody in the network fit a question on wireless networks.
+        """
+        law = self.person("Lea Law", ("topic", "tax law", "2026-01-01"), member=True)
+        text = self.call("find_known_people", subject="wireless networks")
+        self.assertIn("0 people the office already has match", text)
+        self.assertIn(law, text)
+
     def test_a_yes_of_an_earlier_search_comes_with_its_question_and_reason(self):
         """People a search checked with yes are found outside the network; those with a no are not."""
         good, bad = self.person("Gus Good"), self.person("Bea Bad")
