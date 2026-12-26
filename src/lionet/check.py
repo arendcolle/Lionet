@@ -12,7 +12,7 @@ FACTS_TASK = "check_facts"
 MAX_PEOPLE = 40
 # People per call on the facts, and the most people looked up on the web after it.
 PER_CALL = 20
-MAX_WEB = 8
+MAX_WEB = 6
 # A long staff list must not use up the check before the researcher's people.
 MAX_NETWORK = 6
 FACTS = 12
