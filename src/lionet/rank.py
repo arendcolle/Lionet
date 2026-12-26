@@ -427,11 +427,14 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
         # A merge can change a card's first record, so any of its records may carry the answer.
         verdict = next((verdicts[p] for p in e.person_ids if p in verdicts), None)
         checked = bool(verdicts) and section == "new" and not any(p in unsure for p in e.person_ids)
-        passed = whole and section == "new" and verdict in ("yes", "partly")
-        level = tier(ev, question, not PICKED_LANES.isdisjoint(e.lane_ranks), verdict, checked)
+        picked = not PICKED_LANES.isdisjoint(e.lane_ranks)
+        # Before the first answer, the model that picked someone has judged the place and the tie.
+        passed = whole and section == "new" and (verdict in ("yes", "partly") or (picked and not verdicts))
+        level = tier(ev, question, picked, verdict, checked)
         if whole:
-            # Once the check ran, nobody it did not confirm and the researcher did not name stands in the open list.
-            level = whole_tier(ev, verdict) if passed or level <= 4 else 7
+            # Nobody stands on top on word matches alone: a model picked them, or the check was asked and could not say.
+            known = picked or any(p in unsure for p in e.person_ids)
+            level = whole_tier(ev, verdict) if passed or (known and level <= 4) else 7
         reason = None if passed else cut_reason(section, ev, question) if ev else unread_cut(section, e, entry_parts)
         rows.append(Row(BLANK if section == "network" else order_key(ev, question, level, verdict, passed), e, section, entry_parts, ev,
                         level, reason, None if passed else aside(section, ev, question, verdict), passed))

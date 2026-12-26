@@ -71,6 +71,12 @@ def in_lane_order(outs: list[LaneOut]) -> list[LaneOut]:
     return sorted(outs, key=lambda out: lane_index(out.lane))
 
 
+def so_far(ctx: StepContext) -> FitOut:
+    """The answers of a check that ran ahead, else none, with whether the method's check will judge the whole question."""
+    fit = ctx.store.last_fit(ctx.search_id)
+    return fit if fit.verdicts else FitOut(whole=method.of(ctx.settings).whole)
+
+
 def publish(outs: list[LaneOut], news: bool) -> Callable[[StepContext, PublishIn], PublishOut]:
     """The publish step over the lane outputs so far: it resolves, ranks and saves them as the final steps do, with the
     answers of a check that ran ahead.
@@ -81,7 +87,7 @@ def publish(outs: list[LaneOut], news: bool) -> Callable[[StepContext, PublishIn
         if not news:
             return PublishOut(count=len(ctx.store.list_candidates(ctx.search_id)))
         resolved = resolve.run(ctx, ResolveIn(outs=outs))
-        fit = ctx.store.last_fit(ctx.search_id)
+        fit = so_far(ctx)
         ranked = rank.run(ctx, RankIn(entries=resolved.entries, chips=inp.chips, verdicts=fit.verdicts, unsure=fit.unsure, whole=fit.whole))
         return save(ctx, SaveIn(candidates=ranked.candidates, flags=resolved.flags))
     return step
@@ -147,7 +153,7 @@ def finish(ctx: StepContext, outs: list[LaneOut], chips: Chips, first: DeepenOut
     if linking:
         link(ctx, hit)
     resolved = run_step(ctx, "resolve", resolve.run, ResolveIn(outs=outs))
-    rank_and_save(ctx, resolved, chips, ctx.store.last_fit(ctx.search_id))
+    rank_and_save(ctx, resolved, chips, so_far(ctx))
     fit = check_fit(ctx, chips)
     if fit.verdicts:
         rank_and_save(ctx, resolved, chips, fit)

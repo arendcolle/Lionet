@@ -19,6 +19,11 @@ class Method(NamedTuple):
     early: frozenset[str] = frozenset()
     checks_ahead: bool = False
 
+    @property
+    def whole(self) -> bool:
+        """Whether the fit step judges the whole question, which outranks the word matches."""
+        return self.fit is check
+
 
 METHODS = {
     "classic": Method(scout.HAIKU, fitcheck, frozenset({"seeds", "openalex", "web", "web_topic", "scout", "linkedin"})),

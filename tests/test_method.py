@@ -169,6 +169,17 @@ class WholeRankTest(unittest.TestCase):
         self.assertEqual(list(new), ["yes", "partly", "lead", "words"])
         self.assertEqual({c.person_id for c in out if c.aside == "unfit"}, {"no", "known"})
 
+    def test_before_the_check_a_person_a_model_picked_stands_above_word_matches(self):
+        """The first list shows the picked people on top, also when the word matches find no tie on them."""
+        matching = evidence.Evidence(topic=evidence.Topic(words=("wind energy",), match=True),
+                                     belgian=evidence.Tie(grade="strong", kinds={"belgian_org": ("c",)}), job="known")
+        ask = Question(chips=Chips(topics=[Chip(text="wind energy", origin="edited")],
+                                   tie=Chip(text="Belgian", origin="edited"), version=2), country="US")
+        entries = [Entry(name_key=p, person_ids=[p], hit_person_ids=[p], lane_ranks={lane: 1})
+                   for p, lane in (("words", "seeds"), ("picked", "profiles"))]
+        out = rank.fuse("s", entries, {}, {}, {"words": matching, "picked": evidence.Evidence()}, ask, whole=True)
+        self.assertEqual([(c.person_id, c.tier, c.cut_reason) for c in out], [("picked", 4, None), ("words", 7, None)])
+
     def test_a_yes_lifts_a_cut_for_a_missing_tie_and_an_old_record_moves_a_confirmed_person_nowhere(self):
         """The check judged the tie and what the person does today, so the word matches no longer cut or lower them."""
         ask = Question(chips=Chips(topics=[Chip(text="wind energy", origin="edited")],
