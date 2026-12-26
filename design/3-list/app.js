@@ -535,4 +535,4 @@ update({ walk: !!S.open, focus: S.stage === "check" });
 if (S.stage === "paste") $("cell").focus();
 if (S.gaps?.asked && !S.gaps.doneAt) search();
 tick();
-document.fonts.ready.then(() => lay());
+document.fonts.ready.then(() => update({ walk: !!S.open, focus: false }));

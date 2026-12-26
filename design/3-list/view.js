@@ -12,6 +12,7 @@ const big = (s) => s[0].toUpperCase() + s.slice(1);
 const some = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 const rowsNamed = (ns) => `${ns.length === 1 ? "Row" : "Rows"} ${list(ns)}`;
+const staysOut = (ns) => (!ns.length ? "" : `${ns.length > 8 ? big(some(ns.length, "row")) : rowsNamed(ns)} ${ns.length === 1 ? "stays" : "stay"} out.`);
 const clock = (t) => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -58,7 +59,7 @@ export function sign(m) {
     const out = m.lines.filter((l) => l.off).map((l) => l.n);
     const width = m.shown.length;
     return make(arrow(), S.copied === "by hand" ? `Press ${mac ? "Cmd" : "Ctrl"}+C now, then paste in Excel.` : "Copied. Now paste it in Excel.",
-      `${big(some(m.goes, "row"))}: your ${some(width, "column")} in your order, and three more. ${out.length ? `${rowsNamed(out)} ${out.length === 1 ? "stays" : "stay"} out.` : ""}`,
+      `${big(some(m.goes, "row"))}: your ${some(width, "column")} in your order, and three more. ${staysOut(out)}`,
       [button("copy", "Copy again", { look: "white" }), button("rows", "Back to the rows", { look: "line" })]);
   }
   if (m.foreign) return make(arrow(), "This prototype checks only the example list.", `In yours I looked only for people who are on it twice. I found ${m.twins ? some(m.twins, "row") : "nobody"}.`,
@@ -66,7 +67,9 @@ export function sign(m) {
   const left = m.needs.filter((r) => !m.decided.has(`r${r.n}`));
   if (S.gaps && (m.running || !left.length)) return gapSign(m, make, count);
 
-  const strip = html`<ol class="strip" aria-label="Rows that need you">${m.needs.map((r) => {
+  // Sixteen numbers fit on one line, so a longer list shows the ones around the open row.
+  const from = Math.max(0, Math.min(m.needs.findIndex((r) => `r${r.n}` === m.open) - 7, m.needs.length - 16));
+  const strip = html`<ol class="strip" aria-label="Rows that need you">${m.needs.slice(from, from + 16).map((r) => {
     const key = `r${r.n}`;
     const act = m.decided.get(key) || (m.later.has(key) && "later");
     return html`<li><button type="button" data-do="open" data-key="${key}" class="${act ? act === "later" ? "later" : "done" : ""}"${m.open === key && html` aria-current="true"`} aria-label="Row ${r.n}, ${STATES[r.check.state].toLowerCase()}${act && `, ${ACTS[act]}`}">${r.n}</button></li>`;
@@ -80,7 +83,7 @@ export function sign(m) {
   const out = m.lines.filter((l) => l.off).map((l) => l.n);
   if (!left.length) {
     return make(arrow(), m.needs.length === 1 ? "That was the only one." : `All ${num(m.needs.length)} are done.`,
-      `${big(some(m.goes, "row"))} ${m.goes === 1 ? "goes" : "go"} back to Excel.${out.length ? ` ${rowsNamed(out)} ${out.length === 1 ? "stays" : "stay"} out.` : ""}`, finals(m), strip);
+      `${big(some(m.goes, "row"))} ${m.goes === 1 ? "goes" : "go"} back to Excel. ${staysOut(out)}`, finals(m), strip);
   }
   const at = m.needs.findIndex((r) => `r${r.n}` === m.open);
   if (at < 0) return make(count(m.needs.length - left.length, m.needs.length), `${big(some(left.length, "row"))} ${left.length === 1 ? "waits" : "wait"} for you.`, "The others are done.", [button("open", `Go to row ${left[0].n}`, { look: "white", value: `r${left[0].n}` }), button("copy", "Copy for Excel", { look: "line" })], strip);

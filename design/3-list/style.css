@@ -179,6 +179,7 @@ textarea::placeholder { color: var(--navy); opacity: 1; }
 .person.off .top > * { border-bottom-color: var(--rule); }
 .person .lead { font-weight: 700; }
 .person .v-name { font-weight: 600; }
+.person .v-remark { border-left: 0; }
 .refused td { padding: 28px 28px 24px calc(var(--no) + var(--state) + 12px); font: 400 18px/1.35 Overpass, sans-serif; color: var(--grey); }
 .refused ul { list-style: none; padding: 6px 0 0; }
 .refused li { padding: 5px 0; }
