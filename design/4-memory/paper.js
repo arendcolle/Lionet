@@ -2,6 +2,8 @@
 import { capital, count, day, DID, list, month, number } from "./words.js";
 
 const sheet = (body, wide = "") => `<section class="sheet ${wide}">${body}</section>`;
+const care = (w, esc) => (w.length ? `<p class="mind">${w.map((x) => `${esc(x.short)}.`).join(" ")}</p>` : "");
+const first = (c) => c.name.split(" ")[0];
 const full = (p, esc) => `${esc(p.title)} ${esc(p.name)}`.trim();
 
 export function handoverPaper({ s, data, today, esc, history, note, theirs, ends }, id) {
@@ -19,10 +21,10 @@ export function handoverPaper({ s, data, today, esc, history, note, theirs, ends
   return sheet(`<header><p>${esc(s.office)}</p><h1>Handover from ${esc(c.name)}</h1><p>${esc(c.role)}, leaves in ${c.until}. ${capital(count(guests.length, "guest knows", "guests know"))} nobody else here.</p></header>${guests.join("") || "<p>No guest depends on this colleague alone.</p>"}<footer>Printed ${day(today)}</footer>`);
 }
 
-export function listPaper({ data, s, now, today, esc, holds, decided, contact, isGuest }) {
+export function listPaper({ data, s, now, today, esc, holds, decided, contact, cameLine, warnings }) {
   const row = (p) => {
     const c = contact(p);
-    return `<li><h3>${full(p, esc)} <span>${isGuest(p) ? (c ? `Knows ${esc(c.name)}` : "Asked before") : "New to us"}.${s.answers[p.id] ? ` ${capital(DID[s.answers[p.id]])}.` : ""}</span></h3><p class="job">${esc(p.role)}, ${esc(p.org)}</p><p>${esc(p.reason)}</p></li>`;
+    return `<li><h3>${full(p, esc)} <span>${cameLine(p)}${c ? ` Knows ${esc(first(c))}.` : ""}${s.answers[p.id] ? ` <b>${capital(DID[s.answers[p.id]])}.</b>` : ""}</span></h3><p>${esc(p.role)}, ${esc(p.org)}. ${esc(p.reason)}</p>${care(warnings(p), esc)}</li>`;
   };
   const kinds = data.seats.map((x) => {
     const people = data.people.filter((p) => p.kind === x.kind && holds(p));
@@ -44,12 +46,13 @@ export function listPaper({ data, s, now, today, esc, holds, decided, contact, i
     <footer>This order is mine. Check it with protocol. Printed ${day(today)}</footer>`);
 }
 
-export function cardsPaper({ esc, history, contact, note, pastLine, today, state }, people) {
+export function cardsPaper({ esc, history, contact, note, warnings, today, state }, people) {
   const card = (p) => {
     const f = p.facts[0];
     return `<article class="small"><h2>${full(p, esc)}</h2><p class="job">${esc(p.role)}<br>${esc(p.org)}, ${esc(p.city)}. <b>${f.source ? state[f.state] : "Not confirmed"}</b></p><p>${esc(p.reason)}</p>
       <blockquote>${f.source ? `${esc(f.quote)} <cite>${esc(f.source.name)}, ${day(f.source.date)}</cite>` : "No page says this."}</blockquote>
       <p class="stamps">${history(p).map((h) => `<b>${capital(DID[h.outcome])}</b> ${month(h.date)}`).join(" &nbsp; ") || "Never asked before."}</p>
+      ${care(warnings(p), esc)}
       <p class="mono">${esc(note(p))}</p><footer>${contact(p) ? `Knows ${esc(contact(p).name)}. ` : ""}Checked ${day(today)}</footer></article>`;
   };
   const pages = [];

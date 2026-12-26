@@ -24,6 +24,7 @@ export function clauses(keys, n, { colleague, noun }) {
   const [who, did, year, stand] = ["who", "did", "year", "stand"].map(of);
   const years = year.length ? ` in ${list(year.toSorted())}` : "";
   const out = [];
+  if (of("word").length) out.push(`${s ? "matches" : "match"} "${of("word").join(" ")}"`);
   if (who.length) out.push(`${s ? "knows" : "know"} only ${list(who.map((id) => colleague[id].name))}`);
   for (const d of did) {
     if (d === "came") out.push(years ? `came${years}` : "came at least once");

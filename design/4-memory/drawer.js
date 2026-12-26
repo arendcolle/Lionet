@@ -5,8 +5,8 @@ const NAME = 19; // a strip lower than this cannot show a name
 const sum = (items, f) => items.reduce((total, item) => total + f(item), 0);
 
 // Slots run from the back of the drawer to the front. Returns the top edge, the width factor and the visible height of each.
-export function arrange(slots, up, hand, { height, phone }) {
-  const tops = phone ? fromTheFront(slots, up) : fromAbove(slots, up, hand, height);
+export function arrange(slots, up, hand, { height, phone, edge }) {
+  const tops = edge ? pushedShut(slots, up, height, phone) : phone ? fromTheFront(slots, up) : fromAbove(slots, up, hand, height);
   const bottom = phone ? tops.height : height;
   let nearest = bottom;
   for (let i = slots.length - 1; i >= 0; i--) {
@@ -72,6 +72,20 @@ function fromAbove(slots, up, hand, height) {
   return Object.assign(out, { tight, pressed });
 }
 
+// While something lies on the desk the drawer is pushed shut. Only edges show, and the raised cards are the wide ones.
+function pushedShut(slots, up, height, phone) {
+  const gap = (s) => (up.has(s.id) ? (phone ? 9 : 14) : s.tab ? 7 : phone ? 4 : 5);
+  const total = sum(slots, gap);
+  const fit = phone ? 1 : Math.min(1, (height - 60) / total);
+  let y = phone ? total : height - 12;
+  const out = slots.map(() => null);
+  for (let i = slots.length - 1; i >= 0; i--) {
+    y -= gap(slots[i]) * fit;
+    out[i] = { base: y, top: y, scale: phone ? 1 : 1 - 0.17 * Math.min(1, (height - y) / height) };
+  }
+  return Object.assign(out, { height: total, tight: 14 });
+}
+
 // On a phone you stand in front of the drawer: raised cards above, the edges of the others below.
 function fromTheFront(slots, up) {
   const any = slots.some((s) => up.has(s.id));
@@ -104,14 +118,16 @@ export function drawer(stage, stack, { onCard, onTab, onHand }) {
   let hand = -1; // the slot under the pointer or the focus
   let part = null; // the card at which a full drawer is parted
   let ready = false;
+  let edge = false;
 
   function layout() {
     const phone = small.matches;
     const width = stage.clientWidth;
-    places = arrange(slots, up, slots.some((s) => s.id === part) ? part : null, { height: stage.clientHeight, phone });
-    stack.style.setProperty("--cast", up.size > 4 ? `0 ${places.tight < 36 ? -2 : -5}px ${places.tight < 36 ? 3 : 9}px rgb(0 0 0 / .2)` : "");
+    places = arrange(slots, up, slots.some((s) => s.id === part) ? part : null, { height: stage.clientHeight, phone, edge });
+    stack.style.setProperty("--cast", edge ? "0 0 0 transparent" : up.size > 4 ? `0 ${places.tight < 36 ? -2 : -5}px ${places.tight < 36 ? 3 : 9}px rgb(0 0 0 / .2)` : "");
+    stage.style.setProperty("--back", edge && !phone ? `${(places[0]?.top ?? stage.clientHeight - 20) - 34}px` : "");
     stack.style.height = phone ? `${places.height}px` : "";
-    const front = phone ? width : width - 40;
+    const front = phone ? width : width - (edge ? 26 : 40);
     const risers = slots.map((s, i) => i).filter((i) => up.has(slots[i].id)).reverse();
     const step = Math.min(12, 80 / Math.max(1, risers.length - 1));
     slots.forEach((slot, i) => {
@@ -119,7 +135,7 @@ export function drawer(stage, stack, { onCard, onTab, onHand }) {
       const place = places[i];
       const w = front * place.scale;
       const raised = up.has(slot.id) && !slot.tab;
-      const lift = i === hand && !raised && !(places.pressed && !up.size) ? (place.seen < NAME ? 28 : 8) : 0;
+      const lift = !edge && i === hand && !raised && !(places.pressed && !up.size) ? (place.seen < NAME ? 28 : 8) : 0;
       const was = li.dataset.up === "yes";
       li.dataset.up = raised ? "yes" : "no";
       li.style.setProperty("--time", raised && !was ? "220ms" : i === hand || lift ? "90ms" : was && !raised ? "150ms" : "200ms");
@@ -130,7 +146,7 @@ export function drawer(stage, stack, { onCard, onTab, onHand }) {
       const seen = place.seen + lift;
       li.style.setProperty("--shade", raised || phone || slot.tab ? 0 : 0.07 + 0.9 * (1 - place.scale));
       if (!phone) li.style.setProperty("--row", `${Math.max(NAME, Math.min(27, seen - 1))}px`); else li.style.removeProperty("--row");
-      li.dataset.lines = seen < (slot.tab ? 26 : NAME) ? 0 : seen < 54 ? 1 : seen < 80 ? 2 : 3;
+      li.dataset.lines = edge || seen < (slot.tab ? 26 : NAME) ? 0 : seen < 54 ? 1 : seen < 80 ? 2 : 3;
       if (li.isNew) arrive(li, place.top, (width - w) / 2);
     });
     ready = true;
@@ -143,7 +159,8 @@ export function drawer(stage, stack, { onCard, onTab, onHand }) {
   }
 
   function update(next) {
-    ({ slots, up } = next);
+    ({ slots, up, edge } = next);
+    stack.inert = edge;
     const keep = new Set(slots.map((s) => s.key));
     for (const [key, li] of items) if (!keep.has(key)) { li.remove(); items.delete(key); }
     slots.forEach((slot, i) => {
@@ -214,7 +231,7 @@ export function drawer(stage, stack, { onCard, onTab, onHand }) {
     return -1;
   };
   stage.addEventListener("pointermove", (e) => {
-    if (small.matches || e.pointerType === "touch") return;
+    if (edge || small.matches || e.pointerType === "touch") return;
     const inside = e.target.closest(".slot");
     touch(inside ? under(e) : -1);
     onHand(!!inside);

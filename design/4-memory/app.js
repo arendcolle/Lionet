@@ -1,6 +1,7 @@
 import { load, play, next, memory } from "../shared/lionet.js";
 import { capital, clauses, clock, count, day, DID, list, month, monthIndex, number, times } from "./words.js";
 import { drawer } from "./drawer.js";
+import { hit, read, tokens } from "./ask.js";
 import { cardsPaper, handoverPaper, listPaper, storyPaper } from "./paper.js";
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +25,7 @@ const past = data.past_events.toSorted((a, b) => a.date.localeCompare(b.date));
 
 const blank = () => ({ stage: "first", office: "", lists: false, bare: false, event: null, decisions: {}, answers: {}, notes: {}, given: {}, undo: [], last: null });
 let s = { ...blank(), ...kept.read() };
-const ui = { q: [], desk: { what: "none" }, revealed: past.length, hand: false, queue: [], returned: false, doing: "", folded: true };
+const ui = { q: [], desk: { what: "none" }, revealed: past.length, hand: false, queue: [], returned: false, doing: "", folded: true, row: [], typed: "", lost: "" };
 let stop = () => {};
 const save = () => kept.write(s);
 
@@ -52,6 +53,9 @@ const ends = (p) => {
   const [y, m] = from.split("-");
   return month(`${Number(y) + 3}-${m}-1`);
 };
+
+// Something on the desk pushes the drawer shut to its edge. It opens again when it is asked something.
+const shut = () => s.stage === "drawer" && ui.desk.what !== "none";
 
 // The event being prepared.
 const decided = (p) => s.decisions[p.id];
@@ -85,6 +89,7 @@ function hits(p) {
 function matches(p) {
   if (!ui.q.length) return false;
   if (asked("card").length) return asked("card").includes(p.id);
+  if (asked("word").some((w) => !says(p, w.split(" ")))) return false;
   if (asked("who").some((id) => contact(p)?.id !== id)) return false;
   if (asked("kind").some((k) => p.kind !== k)) return false;
   if (asked("did").includes("new") && isGuest(p)) return false;
@@ -92,16 +97,19 @@ function matches(p) {
   return asked("stand").every((w) => (w === "fit" ? fits(p) : w === "out" ? p.verdict === "no" : decided(p)?.what === w));
 }
 // More cards than this at once cannot be read in a drawer of this height.
-const room = () => (phone.matches ? Infinity : Math.max(8, Math.floor(($("stage").clientHeight - 100) / 20)));
+const room = () => (phone.matches || shut() ? Infinity : Math.max(8, Math.floor(($("stage").clientHeight - 100) / 20)));
 function raised() {
   const up = inside().filter(matches);
   if (up.length <= room() || !asked("stand").includes("fit")) return up;
   const kind = data.seats.map((x) => x.kind).find((k) => up.some((p) => p.kind === k));
   return up.filter((p) => p.kind === kind);
 }
-// For an event you go through the cards kind by kind, past guests first. Otherwise from the front of the drawer to the back.
+// For an event you go through the cards kind by kind, the people you asked before first.
+const kinds = data.seats.map((x) => x.kind);
+const byPlace = (people) => people.toSorted((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || isGuest(b) - isGuest(a) || a.found_at - b.found_at);
+// Otherwise from the front of the drawer to the back.
 const inOrder = (people) => {
-  if (s.event && asked("stand").includes("fit")) { const kinds = Object.keys(seat); return people.toSorted((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || isGuest(b) - isGuest(a) || a.found_at - b.found_at); }
+  if (s.event && asked("stand").includes("fit")) return byPlace(people);
   const at = slots().map((x) => x.id);
   return people.toSorted((a, b) => (at.indexOf(b.id) - at.indexOf(a.id)) * (phone.matches ? -1 : 1));
 };
@@ -126,7 +134,6 @@ function rest(p) {
   return { fact: { yes: "new to us", partly: "new, fits partly", no: "not proposed" }[p.verdict] };
 }
 function slots() {
-  const kinds = data.seats.map((x) => x.kind);
   return events().flatMap((e) => [
     { key: `e:${e.id}`, id: e.id, tab: true, section: e.id, title: esc(e.title), fact: month(e.date), pressed: asked("event").includes(e.id) || (e.id === "now" && ui.desk.what === "event" && ui.desk.id === "now") },
     ...inside().filter((p) => home(p) === e.id)
@@ -159,18 +166,20 @@ function answer() {
     return [`${c.name} leaves in ${c.until}. ${capital(count(open, "guest knows", "guests know"))} nobody else here.`, ""];
   }
   if (!ui.q.length) return welcome();
+  if (ui.desk.what === "event" && ui.desk.id === "now") return dinner();
   const card = ui.desk.what === "card" && data.person[ui.desk.id];
   if (card && fits(card)) {
     const { kind } = card;
     const others = inside().filter((p) => p.kind === kind && fits(p)).length - 1;
-    return [`${seat[kind].label}: ${filled(kind)} of ${places(kind)} ${places(kind) === 1 ? "place" : "places"} filled.`, others ? `${capital(count(others, "other person fits", "other people fit"))} here too.` : "Nobody else fits here."];
+    return [`${seat[kind].label}: ${filled(kind)}\u00a0of\u00a0${places(kind)} ${places(kind) === 1 ? "place" : "places"} filled.`, others ? `${capital(count(others, "other person fits", "other people fit"))} here too.` : "Nobody else fits here."];
   }
-  if (asked("card").length) return [data.person[asked("card")[0]].name, sinceText(data.person[asked("card")[0]])];
+  if (asked("card").length) return about(data.person[asked("card")[0]]);
+  if (asked("word").length && ui.q.length === 1 && n === 1) return about(up[0]);
 
   const kind = asked("kind")[0];
   const guests = up.filter(isGuest).length;
   const news = n - guests;
-  const both = [guests && count(guests, "past guest", "past guests"), news && count(news, "new person", "new people")].filter(Boolean);
+  const both = [guests && count(guests, "person you asked before", "people you asked before"), news && count(news, "new person", "new people")].filter(Boolean);
   if (asked("stand").includes("fit") && ui.q.every((k) => ["stand", "kind"].includes(group(k)))) {
     const all = inside().filter(matches);
     if (all.length > n) return [`${capital(count(all.length, "person fits", "people fit"))} this ${noun}.`, `I raise them kind by kind. ${seat[up[0].kind].label} first.`];
@@ -180,27 +189,38 @@ function answer() {
       if (n) return [label, `${capital(list(both))} ${n === 1 ? "stands" : "stand"} up.`];
       return [label, f >= places(kind) ? "The others stay in the drawer for another time." : searching() ? "I am still looking for them." : "I found nobody else I would put before you."];
     }
-    if (n && guests) return [`${capital(count(guests, "past guest fits", "past guests fit"))} this ${noun}.`, searching() ? `For the rest I look outside.${news ? ` ${capital(count(news, "new person", "new people"))} so far.` : ""}` : news ? `And ${count(news, "new person", "new people")} from outside.` : ""];
-    if (n) return [`${capital(count(news, "new person fits", "new people fit"))} this ${noun}.`, searching() ? "I am still looking." : ""];
-    const empty = data.event.places - allFilled();
-    if (!empty) return [`${capital(number(data.event.places))} places, ${number(data.event.places)} people.`, tally() || "Everyone else stays in the drawer. When an answer comes in, press Invited."];
-    if (searching()) return ["I am looking outside.", "The first new cards come within a minute."];
-    return [`${capital(count(empty, "place stays", "places stay"))} empty.`, "I found nobody else I would put there."];
+    return who(guests, news);
   }
   if (asked("event").length && ui.q.length === 1 && asked("event")[0] !== "now") {
     const tally = {};
     const order = ["spoke", "came", "declined", "no answer"];
     up.map((p) => hits(p)[0].outcome).toSorted((a, b) => order.indexOf(a) - order.indexOf(b)).forEach((o) => (tally[o] = (tally[o] || 0) + 1));
-    return [`${capital(count(n, "guest", "guests"))} in this drawer ${n === 1 ? "was" : "were"} asked.`, `${capital(list(Object.entries(tally).map(([o, x]) => `${number(x)} ${DID[o]}`)))}.`];
+    return [`I know ${number(n)} of the people who were asked.`, `${capital(list(Object.entries(tally).map(([o, x]) => `${number(x)} ${DID[o]}`)))}.`];
   }
-  const people = news ? ["person", "people"] : ["guest", "guests"];
+  const people = up.every((p) => came(p)) ? ["guest", "guests"] : ["person", "people"];
   if (!n) {
     const text = clauses(ui.q, 1, { colleague: data.colleague, noun });
-    return ["Nobody.", kind ? "" : asked("did").includes("new") && ui.q.length === 1 ? "Everyone in this drawer has been asked before." : `No guest ${text.replace("came at least once", "came").replace("has sent", "sent").replace("never answered", "left a letter unanswered")}.`];
+    return ["Nobody.", kind || asked("word").length || asked("stand").length ? "" : asked("did").includes("new") && ui.q.length === 1 ? "Everyone in this drawer has been asked before." : `No guest ${text.replace("came at least once", "came").replace("has sent", "sent").replace("never answered", "left a letter unanswered")}.`];
   }
   const text = `${kind ? `${seat[kind].label}: ` : ""}${capital(count(n, ...people))} ${clauses(ui.q.filter((k) => group(k) !== "kind"), n, { colleague: data.colleague, noun })}.`;
   return [text, more(up)];
 }
+// Being asked is not the same as having come, so the two are never called guests together.
+function who(guests, news) {
+  if (guests) return [`${capital(count(guests, "person you asked before fits", "people you asked before fit"))} this ${noun}.`, searching() ? `For the rest I look outside.${news ? ` ${capital(count(news, "new person", "new people"))} so far.` : ""}` : news ? `And ${count(news, "new person", "new people")} from outside.` : ""];
+  if (news) return [`${capital(count(news, "new person fits", "new people fit"))} this ${noun}.`, searching() ? "I am still looking." : ""];
+  if (searching()) return ["I am looking outside.", "The first new people come within a minute."];
+  return [`${capital(count(data.event.places - allFilled(), "place stays", "places stay"))} empty.`, "I found nobody else I would put there."];
+}
+function dinner() {
+  const all = data.event.places;
+  const n = allFilled();
+  const up = inside().filter(fits);
+  if (n === all) return [`${capital(number(all))} places, ${number(all)} people.`, "When an answer comes in, mark it beside the name."];
+  if (!n || !up.length) return who(up.filter(isGuest).length, up.filter((p) => !isGuest(p)).length);
+  return [`${capital(number(n))} of ${number(all)} places filled.`, `${capital(count(up.length, "more person fits", "more people fit"))}${searching() ? " so far. I am still looking" : ""}.`];
+}
+const about = (p) => [p.name, p.flags.includes("moved in 2026") ? sinceText(p) : `${pastLine(p)}.`];
 function welcome() {
   const n = since().length;
   if (ui.back) return ["Since you last looked", ""];
@@ -231,9 +251,36 @@ function since() {
   return lines.slice(0, 3);
 }
 
+// What somebody has to know before they decide. The short form goes on the dinner sheet and on paper, the long form on the card.
+const CARE = /\b(do not|don't|never|avoid|careful|agree in advance)\b/i;
+const family = (p) => p.name.split(" ").at(-1);
+function warnings(p) {
+  const out = [];
+  const add = (short, long = short, by = "") => out.push({ short, long, by });
+  if (p.verdict === "partly") add("Fits partly");
+  if (!p.facts[0].source) add("No page confirms this job", "No page confirms this job. Ask before you write it in a letter");
+  const h = history(p).at(-1);
+  if (h && ["declined", "no answer"].includes(h.outcome)) add(`${capital(DID[h.outcome])}, ${month(h.date)}`, `${capital(DID[h.outcome])} the last time: ${h.event}, ${month(h.date)}`);
+  for (const f of p.flags) {
+    if (f === "speaks Dutch") continue;
+    const other = f.startsWith("same family name") && data.people.find((x) => x !== p && family(x) === family(p));
+    add(other ? `Same family name as ${other.name}` : f === "moved in 2026" ? "Changed jobs in 2026" : capital(f));
+  }
+  const c = contact(p);
+  if (c && soon(c)) add(`${first(c)} leaves ${c.until}`, `The only contact here, ${c.name}, leaves in ${c.until}`);
+  note(p).split(/(?<=[.!?])\s+/).filter((x) => CARE.test(x)).forEach((x) => add(x.replace(/[.!?]$/, ""), x.replace(/[.!?]$/, ""), p.known && s.notes[p.id] === undefined ? data.colleague[p.known.by].name : ""));
+  return out;
+}
+
 // Cards on the desk.
 const state = { confirmed: "Confirmed", "one source": "One source", "not confirmed": "Not confirmed" };
 const source = (f) => (f.source ? `<cite><a href="${esc(f.source.url)}" target="_blank" rel="noopener">${esc(f.source.name)}</a>, ${day(f.source.date)}</cite>` : "");
+function cameLine(p) {
+  const n = (o) => history(p).filter((h) => h.outcome === o).length;
+  if (!isGuest(p)) return "New to us.";
+  if (history(p).length === 1 && !came(p)) return ""; // the warning beside it says this, with its date
+  return `${capital([came(p) && `came ${times(came(p))}`, n("declined") && `sent regrets ${times(n("declined"))}`, n("no answer") && `left ${count(n("no answer"), "letter", "letters")} unanswered`].filter(Boolean).join(", "))}.`;
+}
 function pastLine(p) {
   const h = history(p);
   if (!h.length) return "New to us";
@@ -243,21 +290,8 @@ function pastLine(p) {
   return `${capital(list([c && `came ${times(c)}`, ...new Set(other.map((x) => DID[x.outcome]))].filter(Boolean)))}, last asked in ${month(h.at(-1).date)}${c2 ? `. Knows ${c2.name}` : ""}`;
 }
 function personCard(p) {
-  const back = ui.desk.side === "back";
   const f = p.facts[0];
-  const head = `<h2 id="card-name">${p.title === p.role ? "" : esc(p.title)} ${esc(p.name)}</h2>`;
-  const turn = `<button type="button" class="turn" data-do="turn">${back ? "Why this guest" : isGuest(p) ? "What happened here" : "What else I read"}</button>`;
-  if (!back) {
-    const extra = [p.link || "No link with Flanders found", ...p.flags.map(capital)].filter(Boolean).map((x) => x.replace(/\.$/, "")).join(". ");
-    return `<article class="card ${tone(p)}" aria-labelledby="card-name">${head}
-      <p class="job">${esc(p.role)}&nbsp; <b>${f.source ? state[f.state] : "Not confirmed"}</b></p>
-      <p class="org">${esc(p.org)}, ${esc(p.city)}</p>
-      <p class="why">${esc(p.reason)}${{ yes: "", partly: " <b>Fits partly</b>", no: " <b>Not proposed</b>" }[p.verdict]}</p>
-      <p class="tie">${extra ? `${esc(extra)}.` : ""}</p>
-      ${f.source ? `<blockquote>${esc(f.quote)}${source(f)}</blockquote>` : `<div class="nosource"><p>No page says this.</p><p>Ask before you write it in a letter.</p></div>`}
-      <p class="past">${esc(pastLine(p))}.</p>
-      <footer><span>Checked ${day(today)}</span>${turn}</footer></article>`;
-  }
+  const tie = [p.link || "No link with Flanders found", ...p.flags.filter((x) => x === "speaks Dutch").map(capital)].map((x) => x.replace(/\.$/, "")).join(". ");
   const h = history(p).toReversed();
   const c = contact(p);
   const given = s.given[p.id];
@@ -266,14 +300,24 @@ function personCard(p) {
     d && [d.what === "invite" ? capital(DID[s.answers[p.id] || "asked"]) : d.what === "no" ? "Not this time" : "Later", d.why || "", now.title, now.date],
     ...h.map((x) => [capital(DID[x.outcome]), "", x.event, x.date]),
   ].filter(Boolean);
-  const who = c ? `Knows ${c.name}${given ? "" : ` since ${p.known.since}`}. Here until ${c.until}.` : given ? `${data.colleague[given.from].name} let this contact go.` : s.lists ? "Knows nobody here yet." : "";
+  const who = c ? `Knows ${c.name}${given ? "" : ` since ${p.known.since}`}. Here until ${c.until}.` : given ? `${data.colleague[given.from].name} let this contact go.` : s.lists && h.length ? "Knows nobody here yet." : "";
   const text = note(p);
-  return `<article class="card ${tone(p)}" aria-labelledby="card-name">${head}
-    ${stamps.length ? `<ul class="stamps">${stamps.map(([what, why, title, date]) => `<li><b>${what}</b><span>${day(date)}<br>${esc(title)}${why ? `. ${esc(why)}` : ""}</span></li>`).join("")}</ul>` : `<p class="job">Never asked before.</p>`}
-    ${who ? `<p class="who">${esc(who)}</p>` : ""}
-    ${text || ui.desk.note ? `<label class="note"><span class="hide">Note</span><textarea data-note="${p.id}" rows="2" aria-describedby="note-help">${esc(text)}</textarea><small id="note-help">Write it as if the guest will read it. They may.</small></label>` : `<p class="note"><button type="button" class="turn" data-do="note">Add a note</button></p>`}
-    ${p.facts.length > 1 && !h.length ? `<ul class="facts">${p.facts.slice(1).map((x) => `<li>${esc(x.says)} <b>${state[x.state]}</b></li>`).join("")}</ul>` : ""}
-    <footer><span>Kept until ${ends(p)} unless asked again</span>${turn}</footer></article>`;
+  const care = warnings(p);
+  return `<article class="card person ${tone(p)}" aria-labelledby="card-name"><h2 id="card-name">${p.title === p.role ? "" : esc(p.title)} ${esc(p.name)}</h2>
+    ${care.length ? `<ul class="care" aria-label="Before you decide">${care.map((x) => `<li>${esc(x.long)}.${x.by ? ` <span>${esc(x.by)}</span>` : ""}</li>`).join("")}</ul>` : ""}
+    <div class="halves"><div>
+      <p class="job">${esc(p.role)}&nbsp; <b>${f.source ? state[f.state] : "Not confirmed"}</b></p>
+      <p class="org">${esc(p.org)}, ${esc(p.city)}</p>
+      <p class="why">${esc(p.reason)}${p.verdict === "no" ? " <b>Not proposed</b>" : ""}</p>
+      ${f.source ? `<blockquote>${esc(f.quote)}${source(f)}</blockquote>` : ""}
+      <p class="tie">${esc(tie)}.</p>
+      ${p.facts.length > 1 ? `<ul class="facts">${p.facts.slice(1).map((x) => `<li>${esc(x.says)}&nbsp; <b>${state[x.state]}</b></li>`).join("")}</ul>` : ""}
+    </div><div>
+      ${stamps.length ? `<ul class="stamps">${stamps.map(([what, why, title, date]) => `<li><b>${what}</b><span>${day(date)}<br>${esc(title)}${why ? `. ${esc(why)}` : ""}</span></li>`).join("")}</ul>` : `<p class="job">Never asked before.</p>`}
+      ${who ? `<p class="who">${esc(who)}</p>` : ""}
+      ${text || ui.desk.note ? `<label class="note"><span class="hide">Note</span><textarea data-note="${p.id}" rows="2" aria-describedby="note-help">${esc(text)}</textarea><small id="note-help">Write it as if the guest will read it. They may.</small></label>` : `<p class="note"><button type="button" class="turn" data-do="note">Add a note</button></p>`}
+    </div></div>
+    <footer><span>Checked ${day(today)}</span><span>Kept until ${ends(p)} unless asked again</span></footer></article>`;
 }
 // What this evening was in the story of one guest: a first time, a third time, or a no that later became a yes.
 function after(p, e) {
@@ -299,21 +343,47 @@ function tally() {
   const text = list([n("comes") && count(n("comes"), "comes", "come"), n("declined") && `${number(n("declined"))} sent regrets`].filter(Boolean));
   return text && `${capital(text)}.`;
 }
-const passed = () => data.people.filter((p) => p.verdict === "no" && isIn(p));
+// The places of one kind in a fixed order: who is invited, then who could be, then what is still open.
+function seats(kind) {
+  const held = data.people.filter((p) => p.kind === kind && holds(p));
+  const could = byPlace(inside().filter((p) => p.kind === kind && fits(p)));
+  const open = Math.max(0, places(kind) - held.length);
+  return { rows: byPlace([...held, ...could.slice(0, open)]), open: Math.max(0, open - could.length), more: Math.max(0, could.length - open) };
+}
+const ANSWERS = [["comes", "Comes"], ["declined", "Sent regrets"], ["asked", "No answer"]];
+function seatRow(p) {
+  const brief = [cameLine(p), ...warnings(p).map((w) => `<b>${esc(w.short)}.</b>`)].filter(Boolean).join(" ");
+  const name = `<button type="button" class="open" data-do="take" data-id="${p.id}">${esc(p.name)}</button><p>${brief}</p>`;
+  if (!holds(p)) return `<li>${name}<button type="button" class="ask" data-do="seat" data-id="${p.id}" aria-label="Invite ${esc(p.name)}">Invite</button></li>`;
+  return `<li class="in ${tone(p)}">${name}<fieldset class="reply"><legend class="hide">Answer from ${esc(p.name)}</legend>${ANSWERS.map(([a, text]) => `<label><input type="radio" name="r-${p.id}" value="${a}" data-reply="${p.id}" ${(s.answers[p.id] || "asked") === a ? "checked" : ""}><span>${text}</span></label>`).join("")}</fieldset></li>`;
+}
+function others() {
+  const names = (people) => people.map((p) => `<button type="button" class="turn" data-do="take" data-id="${p.id}">${esc(p.name)}</button>`).join(", ");
+  return [
+    ["Sent regrets", data.people.filter((p) => decided(p)?.what === "invite" && s.answers[p.id] === "declined")],
+    ["Not this time", data.people.filter((p) => decided(p)?.what === "no")],
+    ["Later", data.people.filter((p) => decided(p)?.what === "later")],
+    ["Not proposed", s.event.done ? data.people.filter((p) => p.verdict === "no" && isIn(p)) : []],
+  ].filter(([, people]) => people.length).map(([label, people]) => `<div><dt>${label}</dt><dd>${names(people)}</dd></div>`).join("");
+}
 function nowCard() {
   const head = `<h2 id="card-name">${esc(now.title)}</h2>`;
   if (ui.desk.side === "back") return `<article class="card guide" aria-labelledby="card-name">${head}
     <p class="asked">${esc(s.event.text)}</p>
     <dl class="read">${data.event.understood.map((x) => `<div><dt>${esc(x.label)}</dt><dd>${esc(x.value)}</dd></div>`).join("")}</dl>
     <footer><button type="button" class="turn" data-do="again">Change the question</button><button type="button" class="turn" data-do="turn">The places</button></footer></article>`;
-  return `<article class="card guide" aria-labelledby="card-name">${head}
-    <p class="job">${day(now.date)}, ${data.event.time}. ${esc(now.place)}. <span>${allFilled()} of ${data.event.places} places</span></p>
-    <ul class="places">${data.seats.map((x) => {
-      const f = Math.min(x.count, filled(x.kind));
-      const who = data.people.filter((p) => p.kind === x.kind && holds(p)).slice(0, x.count);
-      return `<li><button type="button" data-do="press" data-key="kind:${x.kind}" aria-pressed="${asked("kind").includes(x.kind)}"><span>${esc(x.label)}</span><i aria-hidden="true">${Array.from({ length: x.count }, (_, i) => `<u class="${who[i] ? tone(who[i]) : ""}"></u>`).join("")}</i><span class="n">${f} of ${x.count}</span></button></li>`;
-    }).join("")}</ul>
-    <footer>${s.event.done ? `<button type="button" class="turn" data-do="press" data-key="stand:out">${capital(number(passed().length))} looked at, not proposed</button>` : "<span></span>"}<button type="button" class="turn" data-do="turn">What I understood</button></footer></article>`;
+  const large = data.event.places > 16;
+  const rest = others();
+  return `<article class="card guide sheetlike" aria-labelledby="card-name"><header>${head}<p>${day(now.date)}, ${data.event.time}. ${esc(now.place)}</p></header>
+    <p class="heads"><b>${allFilled()} of ${data.event.places} places. ${tally()}</b>${data.people.some(holds) ? ANSWERS.map(([, text]) => `<span aria-hidden="true">${text}</span>`).join("") : ""}</p>
+    ${data.seats.map((x) => {
+      const { rows, open, more } = seats(x.kind);
+      const could = rows.filter((p) => !holds(p)).length;
+      return `<section class="kindrow"><h3>${esc(x.label)} <span>${Math.min(x.count, filled(x.kind))} of ${x.count}</span>${more ? button("press", `${capital(count(more, "more fits", "more fit"))}`, `class="turn" data-key="kind:${x.kind}"`) : ""}${large && could > 1 ? button("all", `Invite these ${number(could)}`, `class="ask" data-kind="${x.kind}"`) : ""}</h3>
+        <ul>${rows.map(seatRow).join("")}${large ? (open ? `<li class="free">${capital(count(open, "place", "places"))} open</li>` : "") : `<li class="free">Open</li>`.repeat(open)}</ul></section>`;
+    }).join("")}
+    ${rest ? `<dl class="others">${rest}</dl>` : ""}
+    <footer><span></span><button type="button" class="turn" data-do="turn">What I understood</button></footer></article>`;
 }
 function newCard() {
   return `<form class="card guide" data-form="event"><h2><label for="occasion">What are you holding, where, and for whom?</label></h2>
@@ -354,9 +424,8 @@ function bar() {
   if (d.what === "new") return button("ask", "Ask the drawer", 'class="main"') + button("back", "Not now", 'class="quiet"');
   if (d.what === "handover") return data.colleague[d.id] ? button("paper", "Print the handover", 'class="main" data-paper="handover"') + button("handover", "Someone else", 'class="quiet"') : button("back", "Nobody", 'class="quiet"');
   if (d.what === "event" && d.id === "now") {
-    const n = raised().length;
-    return (n && asked("stand").includes("fit") ? button("next", n === 1 ? "Look at the card" : "Look at them one by one", 'class="main"') : "")
-      + (n && data.event.places > 16 && asked("stand").includes("fit") && asked("kind").length ? button("all", `Invite ${n === 1 ? "this one" : `these ${number(n)}`}`) : "")
+    const n = inside().filter(fits).length;
+    return (n ? button("next", n === 1 ? "Look at the card" : "Look at them one by one", 'class="main"') : "")
       + (Object.keys(s.decisions).length ? button("paper", "The guest list", `data-paper="list" ${n ? "" : 'class="main"'}`) : "");
   }
   if (d.what === "card") {
@@ -367,7 +436,7 @@ function bar() {
     const quiet = (walk.length > 1 && at >= 0 && !(s.event && fits(p)) ? button("step", `Next card, ${at + 1} of ${walk.length}`, 'class="quiet"') : "") + button("back", "Put back", 'class="quiet"');
     if (!s.event || p.verdict === "no") return quiet;
     if (!mine) return button("decide", "Invite", 'class="main" data-what="invite" aria-keyshortcuts="i"') + button("decide", "Not this time", 'data-what="no" aria-keyshortcuts="n"') + button("decide", "Later", 'data-what="later" aria-keyshortcuts="l"') + quiet;
-    if (mine.what === "invite") return ["comes", "declined", "asked"].map((a) => button("answer", { comes: "Comes", declined: "Sent regrets", asked: "No answer yet" }[a], `data-what="${a}" aria-pressed="${(s.answers[p.id] || "asked") === a}"`)).join("") + quiet;
+    if (mine.what === "invite") return ANSWERS.map(([a, text]) => button("answer", text, `data-what="${a}" aria-pressed="${(s.answers[p.id] || "asked") === a}"`)).join("") + quiet;
     return button("decide", "Invite after all", 'data-what="invite"') + quiet;
   }
   if (d.what === "event") return button("back", "Put back", 'class="quiet"');
@@ -379,6 +448,7 @@ function last() {
   if (!s.last || s.stage !== "drawer" || ui.desk.what === "handover" || ui.desk.what === "new") return "";
   const { text, id, no } = s.last;
   const why = no && s.decisions[id]?.what === "no" ? s.decisions[id].why : null;
+  if (ui.desk.what === "event") return `<p>${esc(text)} ${s.last.more ? esc(s.last.more) : ""} ${s.undo.length ? button("undo", "Take back", 'class="turn"') : ""}${s.last.further ? button("further", "Look further", 'class="turn"') : ""}</p>`;
   return `<p>${esc(text)} ${s.undo.length ? button("undo", "Take back", 'class="turn"') : ""}</p>${s.last.more ? `<p>${esc(s.last.more)}${s.last.further ? ` ${button("further", "Look further", 'class="turn"')}` : ""}</p>` : ""}${no && why === "" ? `<p class="why">Why, for whoever asks next? ${REASONS.map((r) => button("why", r, `class="turn" data-id="${id}"`)).join("")}</p>` : why ? `<p class="why">${esc(why)}. I noted it on the card.</p>` : ""}`;
 }
 function line() {
@@ -389,15 +459,64 @@ function line() {
   const sure = data.seats.reduce((n, x) => n + Math.min(x.count, data.people.filter((p) => p.kind === x.kind && p.verdict === "yes" && s.event.found.includes(p.id)).length), 0);
   return `<p>${ui.returned ? `You asked about a ${noun}: ${esc(data.event.title)}. ` : ""}${esc(ui.doing)}.</p><p>${sure} of ${data.event.places} places have a checked person. You can close this. I keep going.</p>`;
 }
-function keys() {
-  const groups = [];
-  if (s.stage === "drawer") groups.push(["When", "year", [...new Set(events().map((e) => e.date.slice(0, 4)))].map((y) => [`year:${y}`, y])]);
-  if (s.stage === "drawer" && s.lists) groups.push(["Who knows them", "who", data.colleagues.map((c) => { const [a, ...b] = c.name.split(" "); return [`who:${c.id}`, `${esc(a)}<br>${esc(b.join(" "))}`]; })]);
-  if (s.stage === "drawer") {
-    if (!s.bare) groups.push(["What they did", "did", [["did:came", "Came"], ...(s.lists ? [["did:declined", "Sent regrets"], ["did:no answer", "Never answered"]] : []), ["did:new", "New to us"]]]);
-    if (s.event) groups.push([`This ${noun}`, "stand", [["stand:fit", "To decide"], ["stand:invite", "Invited"], ["stand:no", "Not this time"], ["stand:later", "Later"]]]);
+// Everything the ask line understands. The order is the order in which it matters.
+function options() {
+  const out = [];
+  const add = (key, text, words, label = esc(text)) => out.push({ key, label, words: tokens(words) });
+  const leaving = s.lists ? data.colleagues.toSorted((a, b) => monthIndex(a.until) - monthIndex(b.until)) : [];
+  const person = (c) => { add(`who:${c.id}`, c.name, `${c.name} ${c.role}`, `Knows ${esc(first(c))}`); };
+  if (s.event) {
+    add("stand:fit", "To decide", "decide open fits");
+    add("stand:invite", "Invited", "invited");
+    add("stand:no", "Not this time", "not time");
+    add("stand:later", "Later", "later");
+    add("did:new", "New to us", "new unknown");
   }
-  return groups.map(([name, g, items]) => `<div role="group" aria-label="${name}" class="row ${g}">${items.map(([k, text]) => `<button type="button" class="key" data-do="press" data-key="${k}" aria-pressed="${ui.q.includes(k)}" tabindex="-1">${text}</button>`).join("")}</div>`);
+  leaving.slice(0, 1).forEach(person);
+  if (s.lists) add("did:declined", "Sent regrets", "sent regrets declined refused");
+  if (s.lists) add("did:no answer", "Never answered", "never answered silent");
+  if (!s.bare) add("did:came", "Came", "came come attended spoke");
+  [...new Set(events().map((e) => e.date.slice(0, 4)))].reverse().forEach((y) => add(`year:${y}`, y, y));
+  leaving.slice(1).forEach(person);
+  if (s.event) data.seats.forEach((x) => add(`kind:${x.kind}`, x.label, x.label));
+  events().toReversed().forEach((e) => add(`event:${e.id}`, e.title, e.title));
+  return out;
+}
+const words = (p) => tokens(`${p.name} ${p.role} ${p.org} ${p.city}`);
+const says = (p, asked) => asked.every((t) => words(p).some((w) => hit(t, w)));
+const ONE = ["who", "kind", "stand", "event"]; // a person has one contact, one kind and one decision
+function counted(q) {
+  const before = ui.q;
+  ui.q = q;
+  const n = inside().filter(matches).length;
+  ui.q = before;
+  return n;
+}
+// At most five handles: what is pressed, and what would still narrow the answer. While somebody types, the handles that fit the word.
+function keys() {
+  if (s.stage !== "drawer" || (shut() && !phone.matches)) return "";
+  const all = options();
+  const t = tokens(ui.typed).at(-1);
+  let row = [...all.filter((o) => t && o.words.some((w) => hit(t, w))), ...inside().filter((p) => t && tokens(p.name).some((w) => hit(t, w))).map((p) => ({ key: `card:${p.id}`, label: esc(p.name) }))].slice(0, 5);
+  if (!row.length) {
+    const pressed = ui.q.map((key) => all.find((o) => o.key === key) || { key, label: key.startsWith("card:") ? esc(data.person[value(key)].name) : key === "stand:out" ? "Not proposed" : esc(`"${value(key)}"`) });
+    const n = counted(ui.q);
+    const useful = all.filter((o) => {
+      if (ui.q.includes(o.key) || ["kind", "event"].includes(group(o.key)) || asked("card").length || (ONE.includes(group(o.key)) && asked(group(o.key)).length)) return false;
+      const m = counted([...ui.q, o.key]);
+      return m > 0 && (!ui.q.length || m < n);
+    });
+    const want = [...pressed, ...useful.toSorted((a, b) => ui.row.includes(b.key) - ui.row.includes(a.key))].slice(0, Math.max(5, pressed.length));
+    if (!ui.q.length) row = want;
+    else {
+      // A handle that stays keeps its place, so a second press at the same spot lets it go again.
+      row = ui.row.map((k) => want.find((o) => o.key === k));
+      want.filter((o) => !row.includes(o)).forEach((o) => { const gap = row.indexOf(undefined); if (gap < 0) row.push(o); else row[gap] = o; });
+      row = row.filter(Boolean);
+    }
+    ui.row = row.map((o) => o.key);
+  }
+  return row.map((o) => `<button type="button" class="key" data-do="press" data-key="${esc(o.key)}" aria-pressed="${ui.q.includes(o.key)}" tabindex="-1">${o.label}</button>`).join("");
 }
 function question() {
   if (s.stage !== "first") return "";
@@ -406,7 +525,7 @@ function question() {
     <footer><button type="button" class="turn" data-do="office">Use the example office</button><button class="main">Look it up</button></footer></form>`;
 }
 
-const put = (id, html) => { const el = $(id); if (el.dataset.html === html) return false; if (el.contains(document.activeElement) && document.activeElement.matches("textarea, input") && el.dataset.keep === deskKey()) return false; el.dataset.html = html; el.dataset.keep = deskKey(); el.innerHTML = html; return true; };
+const put = (id, html) => { const el = $(id); if (el.dataset.html === html) return false; if (el.contains(document.activeElement) && document.activeElement.matches("textarea, input:not([type=radio])") && el.dataset.keep === deskKey()) return false; el.dataset.html = html; el.dataset.keep = deskKey(); el.innerHTML = html; return true; };
 const deskKey = () => `${s.stage} ${ui.desk.what} ${ui.desk.id || ""} ${ui.desk.side || ""}`;
 const box = drawer($("stage"), $("stack"), {
   onCard: (id) => take(id),
@@ -415,24 +534,25 @@ const box = drawer($("stage"), $("stack"), {
 });
 
 function render() {
+  const radio = document.activeElement?.dataset?.reply;
   const focused = document.activeElement?.closest?.("[data-do]");
   const again = focused && ["key", "id", "what", "to"].reduce((q, k) => (focused.dataset[k] ? `${q}[data-${k}="${focused.dataset[k]}"]` : q), `[data-do="${focused.dataset.do}"]`);
   $("room").dataset.stage = s.stage;
+  slide(shut() ? "shut" : "open");
   $("room").dataset.desk = ui.desk.what === "none" ? (ui.q.length ? "answer" : "none") : ui.desk.what;
   $("room").dataset.raised = ui.q.length ? "yes" : "no";
-  const [years, ...rows] = keys();
-  put("years", years || "");
-  put("keys", rows.join(""));
+  put("keys", keys());
   const [big, small] = answer();
   if ($("big").textContent !== big) $("big").textContent = big;
-  $("small").textContent = small;
+  $("small").textContent = ui.desk.what === "event" && s.last ? "" : small;
+  $("lost").textContent = ui.lost;
   put("nav", s.stage === "drawer" ? [s.event && button("whole", "Drawer", `aria-current="${!ui.q.length && ui.desk.what === "none"}"`), s.event && button("event", capital(noun), `aria-current="${ui.desk.what === "event" && ui.desk.id === "now"}"`), s.event && s.lists && button("handover", "Handover", `aria-current="${ui.desk.what === "handover"}"`), button("clear", "Start again")].filter(Boolean).join("") : "");
   put("desk", desk());
   put("bar", bar());
   put("last", last());
   put("question", question());
   $("holder").textContent = s.office || $("office")?.value || "";
-  $("fold").textContent = !ui.folded ? "Put the handles away" : ui.q.length && !asked("stand").includes("fit") ? "Narrow it down" : "Ask the drawer";
+  $("fold").textContent = shut() ? "Ask the drawer" : !ui.folded ? "Put the handles away" : ui.q.length && !asked("stand").includes("fit") ? "Narrow it down" : "Ask the drawer";
   $("fold").setAttribute("aria-expanded", !ui.folded);
   $("front").dataset.folded = ui.folded ? "yes" : "no";
   const text = line();
@@ -441,19 +561,35 @@ function render() {
   put("line", text);
   const up = raised();
   const cards = inside().length;
-  $("down").textContent = ui.q.length && cards > up.length ? `${capital(count(cards - up.length, "card stays", "cards stay"))} down` : "";
-  box.update({ slots: slots(), up: new Set(ui.desk.what === "handover" ? theirs(ui.desk.id).map((p) => p.id) : up.map((p) => p.id)), out: ui.desk.what === "card" ? ui.desk.id : null });
+  $("down").textContent = !shut() && ui.q.length && cards > up.length ? `${capital(count(cards - up.length, "card stays", "cards stay"))} down` : "";
+  box.update({ slots: slots(), edge: shut(), up: new Set(ui.desk.what === "handover" ? theirs(ui.desk.id).map((p) => p.id) : up.map((p) => p.id)), out: ui.desk.what === "card" ? ui.desk.id : null });
   // On a phone the search line stands on whatever is docked at the bottom.
   const dock = phone.matches && [$("bar"), $("front")].find((x) => getComputedStyle(x).position === "fixed" && x.offsetHeight);
   document.body.style.setProperty("--dock", `${dock ? dock.offsetHeight : 0}px`);
   const handles = [...$("front").querySelectorAll(".key")];
   if (handles.length) (handles.find((k) => k.dataset.key === ui.key) || handles.find((k) => k.ariaPressed === "true") || handles[0]).tabIndex = 0;
-  if (focused && !focused.isConnected) document.querySelector(again)?.focus({ preventScroll: true });
+  const answers = (id) => document.querySelector(`[data-reply="${id}"]:checked`);
+  if (focused && !focused.isConnected) (document.querySelector(again) || (focused.dataset.do === "seat" && answers(focused.dataset.id)) || $("big")).focus({ preventScroll: true });
+  if (radio) (answers(radio) || document.querySelector('[data-do="undo"]') || $("big")).focus({ preventScroll: true });
+}
+
+// The drawer goes shut or open: the front end of it slides, and the cards follow.
+function slide(to) {
+  const box = document.querySelector(".cabinet");
+  const from = $("room").dataset.drawer;
+  if (from === to) return;
+  const a = box.getBoundingClientRect();
+  $("room").dataset.drawer = to;
+  if (!from || still.matches || phone.matches) return;
+  const b = box.getBoundingClientRect();
+  const time = { duration: 240, easing: "cubic-bezier(.2,.9,.3,1)" };
+  box.animate([{ transform: `translateX(${a.left - b.left}px)` }, { transform: "none" }], time);
+  box.querySelector(".well").animate([{ transform: `scaleX(${a.width / b.width})` }, { transform: "none" }], time);
+  $("front").animate([{ opacity: 0 }, { opacity: 1 }], time);
 }
 
 // A card comes out of the drawer onto the desk, and goes back the same way.
-function fly(el, id, back) {
-  const from = box.rect(id);
+function fly(el, id, back, from = box.rect(id)) {
   if (!el || !from || still.matches || phone.matches) return null;
   const to = el.getBoundingClientRect();
   const away = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`;
@@ -470,16 +606,17 @@ function leave() {
   copy.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
   Object.assign(copy.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
   document.body.append(copy);
-  const move = fly(copy, ui.desk.id, true);
-  if (move) move.onfinish = () => copy.remove(); else copy.remove();
+  const { id } = ui.desk;
+  // Where it goes is known only after the drawer has moved.
+  queueMicrotask(() => { const move = fly(copy, id, true); if (move) move.onfinish = () => copy.remove(); else copy.remove(); });
 }
-function take(id, side) {
+function take(id) {
+  const from = box.rect(id);
   leave();
-  const p = data.person[id];
-  ui.desk = { what: "card", id, side: side || (s.event && !decided(p) ? "front" : isGuest(p) ? "back" : "front") };
+  ui.desk = { what: "card", id };
   ui.folded = true;
   render();
-  fly($("desk").querySelector("article.card"), id);
+  fly($("desk").querySelector("article.card"), id, false, from);
   const name = $("card-name");
   name.tabIndex = -1;
   name.focus({ preventScroll: true });
@@ -497,20 +634,33 @@ function press(key) {
   const g = group(key);
   const on = ui.q.includes(key);
   leave();
-  // A guest has one contact, one kind and one decision, so within those a new handle replaces the old one.
-  ui.q = ui.q.filter((k) => k !== key && group(k) !== "card" && !(["who", "kind", "stand", "event"].includes(g) && group(k) === g) && !(g !== "event" && group(k) === "event" && ui.desk.what === "event" && g === "kind"));
+  // Within a group that allows one answer, a new handle replaces the old one.
+  ui.q = g === "card" ? [] : ui.q.filter((k) => k !== key && group(k) !== "card" && !(ONE.includes(g) && group(k) === g));
   if (!on) ui.q.push(key);
   if (g === "kind" && !on && !asked("stand").length) ui.q.push("stand:fit");
   if (g === "stand" && key !== "stand:fit") ui.q = ui.q.filter((k) => group(k) !== "kind");
-  const fit = s.event && asked("stand").includes("fit") && ui.q.every((k) => ["stand", "kind"].includes(group(k)));
-  ui.desk = fit ? { what: "event", id: "now" } : asked("event").length ? { what: "event", id: asked("event")[0] } : { what: "none" };
-  ui.key = g === "kind" || g === "event" ? ui.key : key;
+  ui.desk = asked("event").length ? { what: "event", id: asked("event")[0] } : { what: "none" };
+  ui.key = key;
+  ui.typed = $("say").value = "";
+  ui.lost = "";
   ui.folded = true;
   render();
   if (phone.matches) scrollTo({ top: 0 });
 }
+// What somebody typed on the ask line.
+function say(text) {
+  const { q, lost } = read(text, { options: options(), people: inside(), says, one: ONE });
+  ui.lost = lost.length ? `I found nothing about "${lost.join(" ")}".` : "";
+  if (!q.length) { render(); return; }
+  const { lost: kept } = ui;
+  if (q.length === 1 && group(q[0]) === "event") { tab(value(q[0])); return; }
+  ui.q = q.slice(0, -1);
+  press(q.at(-1));
+  ui.lost = kept;
+  render();
+}
 function tab(id) {
-  if (id === "now") { leave(); ui.q = ["stand:fit"]; ui.desk = { what: "event", id }; render(); return; }
+  if (id === "now") { leave(); ui.q = ["stand:fit"]; ui.desk = { what: "event", id }; ui.folded = true; ui.typed = $("say").value = ui.lost = ""; render(); return; }
   if (asked("event").includes(id)) { press(`event:${id}`); return; }
   ui.q = [];
   press(`event:${id}`);
@@ -521,7 +671,7 @@ function remember() {
   s.undo.push(JSON.stringify({ decisions: s.decisions, answers: s.answers }));
   if (s.undo.length > 60) s.undo.shift();
 }
-function decide(ids, what) {
+function decide(ids, what, stay) {
   const p = data.person[ids[0]];
   remember();
   leave();
@@ -532,9 +682,9 @@ function decide(ids, what) {
   if (what === "no") to = offer(p);
   if (!to && what !== "no") { const rest = inOrder(raised()); to = rest.find((x) => x.kind === p.kind) || rest[0]; }
   ui.desk = { what: "event", id: "now" };
-  if (!ui.q.length || asked("card").length) ui.q = ["stand:fit"];
+  ui.q = ["stand:fit"];
   save();
-  if (to && ids.length === 1) take(to.id, "front"); else { render(); $("big").focus({ preventScroll: true }); }
+  if (to && !stay) take(to.id); else { render(); if (!stay) $("big").focus({ preventScroll: true }); }
 }
 // Either no offers the next checked person for the same kind of place, once.
 function offer(p) {
@@ -544,19 +694,19 @@ function offer(p) {
   else if (filled(p.kind) < places(p.kind)) Object.assign(s.last, { more: searching() ? "I have nobody else for this place yet." : "I have nobody else I would put before you for this place.", further: !searching() });
   return to;
 }
-function reply(id, what) {
+function reply(id, what, stay) {
   const p = data.person[id];
   remember();
   s.answers = { ...s.answers, [id]: what };
   if (what === "asked") delete s.answers[id];
   s.last = { id, text: `${p.name}: ${{ comes: "comes", declined: "sent regrets", asked: "no answer yet" }[what]}.` };
-  if (what === "declined") {
+  const to = what === "declined" ? offer(p) : null;
+  if (what === "declined" && !stay) {
     leave();
-    const to = offer(p);
-    ui.q = to ? [`card:${to.id}`] : ["stand:fit"];
+    ui.q = ["stand:fit"];
     ui.desk = { what: "event", id: "now" };
     save();
-    if (to) take(to.id, "front"); else render();
+    if (to) take(to.id); else render();
     return;
   }
   save();
@@ -565,12 +715,13 @@ function reply(id, what) {
 function undo() {
   if (!s.undo.length) return;
   const { id } = s.last || {};
+  const stay = ui.desk.what === "event";
   leave();
   Object.assign(s, JSON.parse(s.undo.pop()));
   s.last = { text: id ? `${data.person[id].name}: taken back.` : "Taken back." };
-  if (!asked("stand").length) ui.q = ["stand:fit"];
+  ui.q = ["stand:fit"];
   save();
-  if (id && !decided(data.person[id])) take(id, "front"); else { ui.desk = { what: "event", id: "now" }; render(); }
+  if (id && !stay && !decided(data.person[id])) take(id); else { ui.desk = { what: "event", id: "now" }; render(); }
 }
 
 // The search outside.
@@ -584,7 +735,7 @@ function search() {
   stop = play(rest, {
     onPerson: ({ id }) => {
       s.event.clock = data.person[id].found_at;
-      if (ui.hand && !address.has("done")) ui.queue.push(id); else add(id);
+      if ((ui.hand || $("desk").matches(":active")) && !address.has("done")) ui.queue.push(id); else add(id);
       if (show === "error" && s.event.found.filter((x) => !isGuest(data.person[x])).length === 7 && !ui.stopped) { ui.stopped = true; stop(); s.event.stopped = clock(new Date()); }
       save();
       render();
@@ -628,7 +779,7 @@ const acts = {
     const before = inside().length;
     s.lists = true;
     s.stage = "drawer";
-    ui.added = `Your lists added ${count(inside().length - before, "guest who never came", "guests who never came")}, and who knows whom.`;
+    ui.added = `Your lists added ${count(inside().length - before, "person who never came", "people who never came")}, and who knows whom.`;
     save();
     render();
   },
@@ -637,8 +788,9 @@ const acts = {
   only: (b) => { ui.q = [`card:${b.dataset.id}`]; ui.desk = { what: "none" }; render(); },
   take: (b) => take(b.dataset.id),
   next: () => { const [p] = inOrder(raised()); if (p) take(p.id); },
-  step: () => { const walk = inOrder(raised()); take(walk[(walk.findIndex((p) => p.id === ui.desk.id) + 1) % walk.length].id, ui.desk.side); },
-  turn: () => { ui.desk.side = ui.desk.side === "back" ? "front" : "back"; render(); },
+  seat: (b) => decide([b.dataset.id], "invite", true),
+  step: () => { const walk = inOrder(raised()); take(walk[(walk.findIndex((p) => p.id === ui.desk.id) + 1) % walk.length].id); },
+  turn: () => { ui.desk.side = ui.desk.side === "back" ? "front" : "back"; render(); scrollTo({ top: 0 }); },
   note: () => { ui.desk.note = true; render(); $("desk").querySelector("textarea").focus(); },
   back,
   lower: () => { ui.q = []; render(); $("big").focus({ preventScroll: true }); },
@@ -653,13 +805,17 @@ const acts = {
   give: (b) => { s.given = { ...s.given, [b.dataset.id]: { from: ui.desk.id, to: b.dataset.to } }; save(); render(); },
   ungive: (b) => { const { [b.dataset.id]: _, ...rest } = s.given; s.given = rest; save(); render(); },
   decide: (b) => decide([ui.desk.id], b.dataset.what),
-  all: () => { const left = {}; decide(inOrder(raised()).filter((p) => { left[p.kind] ??= places(p.kind) - filled(p.kind); return left[p.kind]-- > 0; }).map((p) => p.id), "invite"); },
+  all: (b) => decide(seats(b.dataset.kind).rows.filter((p) => !holds(p)).map((p) => p.id), "invite", true),
   answer: (b) => reply(ui.desk.id, b.dataset.what),
   why: (b) => { s.decisions[b.dataset.id].why = b.textContent; save(); render(); },
   undo,
   further: () => { s.last = { text: "I looked again and found nobody new. The place can stay empty." }; save(); render(); },
   goon: () => { s.event.stopped = null; render(); search(); },
-  fold: () => { ui.folded = !ui.folded; render(); },
+  fold: () => {
+    if (shut()) { leave(); ui.desk = { what: "none" }; ui.folded = false; } else ui.folded = !ui.folded;
+    render();
+    if (!phone.matches) $("say").focus({ preventScroll: true });
+  },
   clear: () => { stop(); kept.clear(); location.search = [...address].filter(([k]) => ["fast", "data"].includes(k)).map(([k, v]) => (v ? `${k}=${v}` : k)).join("&"); if (!location.search) location.reload(); },
   paper: (b) => openPaper(b.dataset.paper),
   print: () => print(),
@@ -668,25 +824,27 @@ const acts = {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-do]");
   // The second click of a double click would decide about the next person, unseen.
-  if (b && !(b.dataset.do === "decide" && e.detail > 1)) acts[b.dataset.do](b);
+  if (e.detail > 1 && (b?.matches('[data-do="decide"], [data-do="seat"]') || e.target.closest(".reply"))) { e.preventDefault(); return; }
+  if (b) acts[b.dataset.do](b); else if (shut() && e.target.closest("#stage")) acts.fold();
 });
-document.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.dataset.form === "office") look($("office").value.trim()); });
+document.addEventListener("change", (e) => { if (e.target.dataset.reply) reply(e.target.dataset.reply, e.target.value, true); });
+document.addEventListener("pointerup", () => { if (ui.queue.length && !ui.hand) setTimeout(() => { ui.queue.splice(0).forEach(add); render(); }); });
+document.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.dataset.form === "office") look($("office").value.trim()); if (e.target.dataset.form === "say") say($("say").value); });
 document.addEventListener("input", (e) => {
   if (e.target.dataset.note) { s.notes = { ...s.notes, [e.target.dataset.note]: e.target.value }; save(); }
   if (e.target.id === "office") $("holder").textContent = e.target.value;
+  if (e.target.id === "say") { ui.typed = e.target.value; ui.lost = ""; render(); }
   if (e.target.id === "occasion") ui.draft = e.target.value;
 });
 document.addEventListener("keydown", (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || (e.repeat && /^[inlz]$/i.test(e.key) && !e.target.matches("textarea, input"))) return;
-  if (e.target.matches("textarea, input")) { if (e.key === "Escape") e.target.blur(); if (e.key === "Enter" && e.target.id === "occasion" && !e.shiftKey) { e.preventDefault(); acts.ask(); } return; }
+  if (e.metaKey || e.ctrlKey || e.altKey || (e.repeat && /^[inlz]$/i.test(e.key) && !e.target.matches("textarea, input:not([type=radio])"))) return;
+  if (e.target.matches("textarea, input:not([type=radio])")) { if (e.key === "Escape") e.target.blur(); if (e.key === "ArrowDown" && e.target.id === "say") { e.preventDefault(); $("keys").querySelector(".key")?.focus(); } if (e.key === "Enter" && e.target.id === "occasion" && !e.shiftKey) { e.preventDefault(); acts.ask(); } return; }
   if (ui.paper) { if (e.key === "Escape") acts.close(); return; }
   if (e.target.matches(".key")) {
-    const all = [...$("front").querySelectorAll(".key")];
-    const row = [...e.target.parentElement.children];
-    const rows = [...$("front").querySelectorAll(".row")];
-    const at = rows.indexOf(e.target.parentElement);
-    const to = { ArrowRight: all[all.indexOf(e.target) + 1], ArrowLeft: all[all.indexOf(e.target) - 1], ArrowDown: rows[at + 1]?.children[Math.min(row.indexOf(e.target), rows[at + 1].children.length - 1)], ArrowUp: rows[at - 1]?.children[Math.min(row.indexOf(e.target), rows[at - 1].children.length - 1)] }[e.key];
-    if (e.key.startsWith("Arrow")) { e.preventDefault(); if (to) { all.forEach((k) => (k.tabIndex = -1)); to.tabIndex = 0; ui.key = to.dataset.key; to.focus(); } return; }
+    const all = [...$("keys").children];
+    const at = all.indexOf(e.target);
+    const to = { ArrowRight: all[at + 1], ArrowLeft: all[at - 1], ArrowUp: $("say") }[e.key];
+    if (e.key.startsWith("Arrow")) { e.preventDefault(); if (to) { ui.key = to.dataset.key || ui.key; if (to !== $("say")) all.forEach((k) => (k.tabIndex = k === to ? 0 : -1)); to.focus(); } return; }
     if (e.key === "Enter" && raised().length && e.target.ariaPressed === "true") { e.preventDefault(); acts.next(); return; }
   }
   const p = ui.desk.what === "card" && data.person[ui.desk.id];
@@ -694,11 +852,11 @@ document.addEventListener("keydown", (e) => {
   if (p && s.event && what && p.verdict !== "no" && !decided(p)) { e.preventDefault(); decide([p.id], what); }
   else if (e.key.toLowerCase() === "z" && s.event) undo();
   else if (e.key === "Escape") { if (ui.desk.what !== "none" && !(ui.desk.what === "event" && ui.desk.id === "now")) back(); else if (ui.q.length) acts.lower(); }
-  else if (p && ["ArrowRight", "ArrowLeft"].includes(e.key) && !e.target.matches(".key")) { const walk = inOrder(raised()); const at = walk.indexOf(p); if (walk.length > 1 && at >= 0) take(walk[(at + (e.key === "ArrowRight" ? 1 : -1) + walk.length) % walk.length].id, ui.desk.side); }
+  else if (p && ["ArrowRight", "ArrowLeft"].includes(e.key) && !e.target.matches(".key")) { const walk = inOrder(raised()); const at = walk.indexOf(p); if (walk.length > 1 && at >= 0) take(walk[(at + (e.key === "ArrowRight" ? 1 : -1) + walk.length) % walk.length].id); }
 });
 
 // Paper.
-const world = () => ({ data, s, now, noun, past, seat, today, esc, history, inside, contact, note, holds, decided, isGuest, pastLine, theirs, ends, state });
+const world = () => ({ data, s, now, noun, past, seat, today, esc, history, inside, contact, note, holds, decided, isGuest, pastLine, cameLine, warnings, theirs, ends, state });
 function paper(what) {
   if (what === "handover") return handoverPaper(world(), ui.desk.id);
   if (what === "list") return listPaper(world());
@@ -733,7 +891,7 @@ function begin() {
       s.event.done = clock(new Date());
       ui.q = ["stand:fit", "kind:wind_developer"];
       render();
-      take("mbeki-sorensen", "front");
+      take("mbeki-sorensen");
     }
     if (show === "refused") {
       stop();
@@ -741,7 +899,7 @@ function begin() {
       s.event.done = clock(new Date());
       for (const x of data.seats) data.people.filter((p) => p.kind === x.kind && p.verdict === "yes").slice(0, x.count).forEach((p) => (s.decisions[p.id] = { what: "invite", why: "" }));
       render();
-      take("nakashima", "front");
+      take("nakashima");
       reply("nakashima", "declined");
     }
     return;

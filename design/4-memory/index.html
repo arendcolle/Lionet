@@ -31,11 +31,13 @@
       <div id="question"></div>
     </div>
     <p id="down"></p>
-    <div class="front" id="front" role="toolbar" aria-label="Which cards should stand up?">
+    <div class="front" id="front">
       <div class="lip" aria-hidden="true"></div>
       <button type="button" class="fold" id="fold" data-do="fold"></button>
-      <div class="plate"><p class="holder" id="holder"></p><div id="years"></div></div>
-      <div id="keys"></div>
+      <p class="holder" id="holder"></p>
+      <form id="ask" data-form="say"><label for="say" class="hide">Ask the drawer</label><input id="say" autocomplete="off" spellcheck="false" placeholder="A name, a year, regrets"><button>Ask</button></form>
+      <p id="lost" role="status"></p>
+      <div id="keys" role="toolbar" aria-label="Which cards should stand up?"></div>
     </div>
   </section>
 </main>
