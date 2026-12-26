@@ -588,13 +588,14 @@ class Store:
 
         A claim of a merged record counts as first seen at the later of its own time and the merge.
         """
+        # CROSS JOIN makes SQLite start from the few records; a plain JOIN reads every claim in the database.
         rows = self.conn.execute(
             "WITH asked AS (SELECT DISTINCT COALESCE(merged_into, id) AS id FROM persons "
             "WHERE id IN (SELECT value FROM json_each(?))), "
             "records AS (SELECT p.id, a.id AS canonical, p.merged_at FROM asked a JOIN persons p ON p.id = a.id "
             "UNION ALL SELECT p.id, a.id, p.merged_at FROM asked a JOIN persons p ON p.merged_into = a.id) "
             f"SELECT {', '.join(f'c.{c}' for c in CLAIM_COLUMNS if c != 'person_id')}, r.canonical AS person_id, "
-            "r.merged_at FROM records r JOIN claims c ON c.person_id = r.id "
+            "r.merged_at FROM records r CROSS JOIN claims c ON c.person_id = r.id "
             "ORDER BY r.canonical, c.kind, c.value, c.rowid",
             (json.dumps(person_ids),),
         )

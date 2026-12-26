@@ -285,6 +285,18 @@ class SourceKindsTest(unittest.TestCase):
         self.assertEqual(store.source_kinds([]), {})
 
 
+class PersonClaimsTest(unittest.TestCase):
+    def test_one_person_s_claims_are_found_by_index_and_not_by_reading_every_claim(self):
+        """The result list asks this once per person, so a scan of all claims makes the page wait for seconds."""
+        store, asked = make_db(self), []
+        store.conn.set_trace_callback(asked.append)
+        store.claims_of(["p1"])
+        store.conn.set_trace_callback(None)
+        plan = [row[3] for row in store.conn.execute(f"EXPLAIN QUERY PLAN {asked[0]}")]
+        self.assertIn("SEARCH c USING INDEX claims_person (person_id=?)", plan)
+        self.assertFalse([step for step in plan if step.startswith("SCAN c")])
+
+
 class RejectedDeathTest(unittest.TestCase):
     def test_a_rejected_death_claim_is_dropped_so_the_person_has_not_died(self):
         """claims_of leaves a rejected death claim out, so evidence reads no death."""
