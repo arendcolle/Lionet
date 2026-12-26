@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from evals.taxonomy import Domain, Organizer, Role, Tie
+from evals.taxonomy import Country, Domain, Language, Organizer, Role, Tie, Who
 from lionet.config import ROOT
 
 
@@ -41,6 +41,9 @@ class Question(BaseModel):
     role: Role
     organizer: Organizer
     tie: Tie
+    country: Country = Field("not_set", description="where the people asked for should work")
+    who: Who = Field("not_set", description="the kind of person asked for")
+    language: Language = Field("en", description="the language the question is typed in")
     split: Split
     event: str
     event_pages: list[str]
