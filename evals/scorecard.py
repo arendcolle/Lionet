@@ -11,6 +11,8 @@ from evals.questions import Question, load
 from lionet.contracts import name_key
 from lionet.score import likely_same
 
+PARTS = ("domain", "organizer", "tie", "country", "who", "language")
+
 
 def ndcg(scores: list[int], ideal: list[int]) -> float:
     """How close the order is to the best possible one over all labelled people of the question, from 0 to 1."""
@@ -51,6 +53,18 @@ def total(rows: list[dict]) -> str:
             f"{sum(r['invited'] for r in rows):3}/{sum(r['of'] for r in rows):<3}")
 
 
+def groups(questions: list[Question], rows: dict[str, dict]) -> list[tuple[str, list[dict]]]:
+    """Each value of each part with the rows of its questions. A part with one value repeats the total, so it is left out."""
+    found = []
+    for part in PARTS:
+        mine: dict[str, list[dict]] = {}
+        for q in questions:
+            if q.id in rows:
+                mine.setdefault(getattr(q, part), []).append(rows[q.id])
+        found += mine.items() if len(mine) > 1 else []
+    return found
+
+
 def card(run: str, questions: list[Question], labels: dict[str, dict]) -> dict[str, dict]:
     """Print the run's table and return its rows by question id."""
     found = results(run)
@@ -62,11 +76,8 @@ def card(run: str, questions: list[Question], labels: dict[str, dict]) -> dict[s
     print(f"\n{run}: {len(rows)} questions, {sum(r['unlabelled'] for r in values)} people without a label")
     print(f"{'':16} good  right  order invited   (good: of ten places, right: of people shown)")
     print(f"{'all':16} {total(values)}")
-    for part in ("domain", "organizer", "tie"):
-        for value in dict.fromkeys(getattr(q, part) for q in questions):
-            mine = [rows[q.id] for q in questions if getattr(q, part) == value and q.id in rows]
-            if mine:
-                print(f"  {value:14} {total(mine)}  n={len(mine)}")
+    for value, mine in groups(questions, rows):
+        print(f"  {value:14} {total(mine)}  n={len(mine)}")
     wrong = sum((r["wrong"] for r in values), Counter())
     print("misses: " + ", ".join(f"{k} {v}" for k, v in wrong.most_common()))
     mid = {k: statistics.median(r[k] for r in values if r[k] is not None) for k in ("first", "seconds", "usd")}

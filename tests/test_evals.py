@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from evals import judge, scorecard
-from evals.questions import Question
+from evals import collect, judge, scorecard
+from evals.questions import Question, folder
 
 ASK = Question(id="climate-01", text="Who could speak about the ocean?", domain="climate", role="speak", organizer="company",
                tie="not_asked", split="tune", event="An event", event_pages=[], invited=[{"name": "Ann Smith", "job_now": ""}])
@@ -31,6 +31,26 @@ class ScorecardTest(unittest.TestCase):
     def test_the_order_scores_one_with_the_best_people_first_and_less_otherwise(self):
         self.assertEqual(scorecard.ndcg([2, 1, 0], [0, 1, 2]), 1.0)
         self.assertLess(scorecard.ndcg([0, 1, 2], [0, 1, 2]), 1.0)
+
+    def test_a_part_with_one_value_has_no_line(self):
+        """A part splits the total only when the questions differ on it, so the first set prints no country."""
+        other = ASK.model_copy(update={"id": "france-01", "country": "france"})
+        rows = {"climate-01": {"good": 1}, "france-01": {"good": 2}}
+        self.assertEqual(scorecard.groups([ASK, other], rows), [("not_set", [{"good": 1}]), ("france", [{"good": 2}])])
+
+
+class CollectTest(unittest.TestCase):
+    def test_a_cell_with_a_country_asks_for_people_who_work_there(self):
+        """A cell without a country keeps its old request, so the first set can be collected again."""
+        self.assertEqual(collect.request_of("france-health-culture", 2)["works_in"], "France")
+        self.assertNotIn("works_in", collect.request_of("health-other", 2))
+
+
+class DataFolderTest(unittest.TestCase):
+    def test_a_named_folder_replaces_the_shared_one(self):
+        """A second question set has its own labels and runs, so it never writes into the first."""
+        self.assertEqual(folder("/data/world"), Path("/data/world"))
+        self.assertEqual(folder(None).parts[-2:], (".claude", "eval-local"))
 
 
 class JudgeTest(unittest.TestCase):
