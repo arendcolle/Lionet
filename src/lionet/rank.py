@@ -1,6 +1,8 @@
 """Reciprocal rank fusion over the lane lists and the evidence lists, the order by evidence and the cuts."""
 import math
 import re
+from collections import Counter
+from itertools import groupby
 from typing import NamedTuple
 
 from lionet import evidence, geo, orgs, parse
@@ -30,6 +32,7 @@ UNDATED = "undated"
 TOP = 20
 EXEMPT_CAP = 20
 OPENALEX_CAP = 5
+EMPLOYER_CAP = 2
 TIED = ("strong", "medium")
 ROLES = ("met", "unknown", "fails")
 FITS = ("inside", "unknown", "none")
@@ -388,6 +391,23 @@ def capped(kept: list[Row], question: Question | None) -> list[Row]:
     return kept
 
 
+def spread(kept: list[Row], question: Question | None) -> list[Row]:
+    """Moves the third and later person of one employer behind the others of the same tier, unless the question names an
+    institution: an organizer invites two people of one newspaper, seldom five."""
+    if question is not None and question.chips.institutions:
+        return kept
+    out = []
+    for _, tier_rows in groupby(kept, key=lambda r: r.key[0]):
+        seen: Counter[str] = Counter()
+        first, later = [], []
+        for r in tier_rows:
+            at = r.found.employers if r.found else ()
+            (later if any(seen[e] >= EMPLOYER_CAP for e in at) else first).append(r)
+            seen.update(at)
+        out += first + later
+    return out
+
+
 def over_cap(kept: list[Row], question: Question | None) -> set[int]:
     """The indexes of the people past the first HEADING_CAP of each heading in CAPPED; none on chips before version 2."""
     if question is None or question.chips.version < 2:
@@ -445,7 +465,8 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
             for n, r in enumerate(rows)]
     rows.sort(key=lambda r: 0 if r.reason else ASIDES.index(r.aside))
     spots = [n for n, r in enumerate(rows) if r.section == "new" and not r.reason and not r.aside]
-    for n, r in zip(spots, capped([rows[n] for n in spots], question), strict=True):
+    kept = capped([rows[n] for n in spots], question)
+    for n, r in zip(spots, spread(kept, question) if whole else kept, strict=True):
         rows[n] = r
     for n in over_cap([rows[n] for n in spots], question):
         rows[spots[n]] = rows[spots[n]]._replace(reason="over_cap")

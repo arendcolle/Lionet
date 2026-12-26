@@ -169,6 +169,19 @@ class WholeRankTest(unittest.TestCase):
         self.assertEqual(list(new), ["yes", "partly", "lead", "words"])
         self.assertEqual({c.person_id for c in out if c.aside == "unfit"}, {"no", "known"})
 
+    def test_the_third_person_of_one_employer_stands_behind_the_others_of_the_tier(self):
+        """A list keeps two people of one employer on top, and everyone in order when the question names an institution."""
+        at = {"a": "times", "b": "times", "c": "times", "d": "globe"}
+        found = {p: evidence.Evidence(employers=frozenset({e})) for p, e in at.items()}
+        entries = [Entry(name_key=p, person_ids=[p], hit_person_ids=[p], lane_ranks={"scout": n}) for n, p in enumerate(at, 1)]
+
+        def order(chips: Chips) -> list[str]:
+            ask = Question(chips=chips, country="US")
+            return [c.person_id for c in rank.fuse("s", entries, {}, {}, found, ask, dict.fromkeys(at, "yes"), [], whole=True)]
+
+        self.assertEqual(order(Chips(version=2)), ["a", "b", "d", "c"])
+        self.assertEqual(order(Chips(institutions=[Chip(text="Times", origin="edited")], version=2)), ["a", "b", "c", "d"])
+
     def test_before_the_check_a_person_a_model_picked_stands_above_word_matches(self):
         """The first list shows the picked people on top, also when the word matches find no tie on them."""
         matching = evidence.Evidence(topic=evidence.Topic(words=("wind energy",), match=True),

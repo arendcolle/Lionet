@@ -125,6 +125,7 @@ class Evidence:
     only_openalex: bool = False
     job: JobFit = "none"
     age: Age = field(default_factory=Age)
+    employers: frozenset[str] = frozenset()
 
 
 def recent(stamp: str | None, today: date) -> bool:
@@ -139,6 +140,11 @@ def recent_fact(claims: list[Claim], today: date) -> bool:
     its page does not count."""
     return any(c.date_method != "read_date" and (recent(c.valid_to or c.claim_date, today)
                                                  or any(recent(f"{y:04d}", today) for y in c.years)) for c in claims)
+
+
+def employers(claims: list[Claim], today: date) -> frozenset[str]:
+    """The folded names of the organizations where a recent claim says the person works."""
+    return frozenset(name_key(c.value) for c in claims if c.relation in EMPLOYER and recent(c.valid_to or c.claim_date, today))
 
 
 def places(claims: list[Claim], facts: dict[str, Org], today: date, names: geo.Names | None = None) -> list[Place]:
@@ -417,5 +423,5 @@ def of(card: dict[str, frozenset[str]], claims: list[Claim], facts: dict[str, Or
         belgian=tie(card, alive, facts, found), role=role(alive, card, question),
         place=where(found, question, {c.id: c for c in alive}),
         sources=len({c.source_id for c in alive}), only_openalex=only_openalex(card),
-        job=job(own, card, today), age=age(own, today),
+        job=job(own, card, today), age=age(own, today), employers=employers(alive, today),
     )
