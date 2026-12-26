@@ -14,7 +14,7 @@ MAX_PEOPLE = 40
 # People per call on the facts, and the most doubtful people looked up on the web after it.
 PER_CALL = 20
 MAX_WEB = 8
-# The most people looked up although their own profile says "yes".
+# The places on the list that nobody takes on their own profile alone.
 TOP = 10
 # A long staff list must not use up the check before the researcher's people.
 MAX_NETWORK = 6
@@ -29,9 +29,10 @@ def picked(candidate: Candidate) -> bool:
     return not PICKED_LANES.isdisjoint(candidate.lane_ranks)
 
 
-def candidates(ranked: list[Candidate]) -> list[Candidate]:
+def candidates(ranked: list[Candidate], ahead: bool = False) -> list[Candidate]:
     """The first MAX_PEOPLE people to check: MAX_NETWORK of the staff's own network, which stands first on the page, then
     the people the researcher named and those of the people search, each in their order, then the other kept people by rank.
+    Ahead leaves out that last group, whose "yes" never counts before the last check.
 
     The first two groups after the network count also when the word matches cut them or set them aside, except for a death: the
     check judges the place, the tie and the institution itself.
@@ -40,7 +41,7 @@ def candidates(ranked: list[Candidate]) -> list[Candidate]:
     network = [c for c in open_ if c.section == "network"][:MAX_NETWORK]
     named = sorted((c for c in ranked if c.section == "new" and picked(c) and c.cut_reason != "died"),
                    key=lambda c: ("scout" not in c.lane_ranks, c.lane_ranks.get("scout", c.lane_ranks.get("profiles", 0))))
-    others = [c for c in open_ if c.section == "new" and not picked(c)]
+    others = [] if ahead else [c for c in open_ if c.section == "new" and not picked(c)]
     return [*network, *named, *sorted(others, key=lambda c: c.rank)][:MAX_PEOPLE]
 
 
@@ -74,12 +75,13 @@ def settled(person: Candidate, answer: FactsCheck) -> bool:
 
 
 def only_profiled(people: list[Candidate], fits: dict[int, FitVerdict]) -> list[int]:
-    """The first TOP people with a "yes" whom only their own profile vouches for.
+    """The people with a "yes" whom only their own profile vouches for, for the TOP places the others with a "yes" leave.
 
     A profile keeps saying "present" after its owner left the job or died, so these get a web check too.
     """
-    return [n for n in sorted(fits) if fits[n] == "yes" and people[n].section == "new"
-            and people[n].lane_ranks.keys() & PICKED_LANES == {"profiles"}][:TOP]
+    sure = [n for n in sorted(fits) if fits[n] == "yes" and people[n].section == "new"]
+    alone = [n for n in sure if people[n].lane_ranks.keys() & PICKED_LANES == {"profiles"}]
+    return alone[:max(0, TOP - len(sure) + len(alone))]
 
 
 def run(ctx: StepContext, inp: FitIn) -> FitOut:
@@ -93,7 +95,7 @@ def run(ctx: StepContext, inp: FitIn) -> FitOut:
     if inp.chips.version < 2:
         return FitOut(note="chips stored before this round, so no check")
     before = ctx.store.last_fit(ctx.search_id)
-    people = candidates(ctx.store.list_candidates(ctx.search_id))
+    people = candidates(ctx.store.list_candidates(ctx.search_id), inp.ahead)
     if not people:
         return before if before.verdicts else FitOut(note="nobody to check")
     claims: dict[str, list[Claim]] = {}

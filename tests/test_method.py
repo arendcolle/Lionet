@@ -191,12 +191,20 @@ class CheckTest(unittest.TestCase):
         out = self.run_check([sure, doubt], answer, ahead=True)
         self.assertEqual((out.verdicts, out.unsure), ({sure.person_id: "yes"}, [doubt.person_id]))
 
+    def test_a_check_ahead_leaves_the_word_matches_for_the_last_check(self):
+        """A "yes" for a stored person never counts before the last check, so an early call on them is money lost."""
+        people = [self.candidate("Ann Sure", 1, "scout"), self.candidate("Cas Stored", 1), self.candidate("Own Contact", 2, section="network")]
+        self.assertEqual([c.person_id for c in check.candidates(people, ahead=True)], [people[2].person_id, people[0].person_id])
+        self.assertEqual(len(check.candidates(people)), 3)
+
     def test_a_yes_from_a_profile_alone_is_looked_up_for_the_first_people(self):
-        """A profile still says "present" after its owner died, so it must not put anyone in the first ten on its own."""
-        people = [self.candidate("Ann Named", 1, "scout"), *(self.candidate(f"Profile {n}", n, "profiles") for n in range(1, check.TOP + 2))]
+        """A profile still says "present" after its owner died, so it must not put anyone in the first ten on its own.
+        The researcher's people stand first, so only the places they leave there need a look."""
+        named = [self.candidate(f"Named {n}", n, "scout") for n in range(1, check.TOP - 1)]
+        people = [*named, *(self.candidate(f"Profile {n}", n, "profiles") for n in range(1, 5))]
         self.keep(FitOut(whole=True, verdicts={c.person_id: "yes" for c in people}))
         out = self.run_check(people, lambda data: CheckAnswer(fit="no", reason="Died in 2021."))
-        self.assertEqual([out.verdicts[c.person_id] for c in people], ["yes", *["no"] * check.TOP, "yes"])
+        self.assertEqual([out.verdicts[c.person_id] for c in people], [*["yes"] * len(named), "no", "no", "yes", "yes"])
 
     def test_missing_recordings_give_a_note_and_every_call_failing_raises(self):
         """A replay without recordings ends well, a broken check is reported."""
