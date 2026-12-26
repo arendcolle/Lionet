@@ -941,6 +941,19 @@ class CheckAnswer(Model):
     reason: str = ""
 
 
+# A check of one person for one event, outside a search; told is what the person who asks said about them.
+class CheckIn(Model):
+    question: str
+    name: str
+    person_id: str | None = None
+    told: str = ""
+
+
+class SourcedAnswer(CheckAnswer):
+    page: str = ""
+    page_date: str = ""
+
+
 class FactsCheck(Model):
     number: int
     fit: Literal["yes", "partly", "no", "unsure"]

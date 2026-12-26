@@ -22,7 +22,7 @@ PROMPTS = Path(__file__).parent / "prompts"
 CLI_ENV = ("PATH", "HOME", "USER", "LANG", "TMPDIR")
 TIMEOUT_S = 60
 TIMEOUTS = {"extract": 120, "extract_leads": 120, "scout": 150, "lookup": 150, "extract_person": 120}
-BASES = {"extract_leads": "extract", "extract_person": "extract", "check_facts": "check"}
+BASES = {"extract_leads": "extract", "extract_person": "extract", "check_facts": "check", "check_one": "check"}
 TOOLS = {"scout": "WebSearch", "lookup": "WebSearch"}
 MODEL = "haiku"
 DATA_NAME = re.compile(r"[a-z][a-z_]*")
@@ -40,6 +40,7 @@ AGENTS = {
     "research": Agent("opus", "WebSearch,WebFetch", 240),
     "check": Agent("sonnet", "WebSearch,WebFetch", 120),
     "check_facts": Agent("sonnet", "", 60),
+    "check_one": Agent("sonnet", "WebSearch,WebFetch", 120),
     "profiles": Agent("sonnet", "", 90),
 }
 

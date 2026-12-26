@@ -2,13 +2,26 @@
 one by one with web access."""
 import logging
 
-from lionet.contracts import PICKED_LANES, Candidate, CheckAnswer, Claim, FactsAnswer, FactsCheck, FitIn, FitOut, FitVerdict
+from lionet.contracts import (
+    PICKED_LANES,
+    Candidate,
+    CheckAnswer,
+    CheckIn,
+    Claim,
+    FactsAnswer,
+    FactsCheck,
+    FitIn,
+    FitOut,
+    FitVerdict,
+    SourcedAnswer,
+)
 from lionet.llm import FixtureMissing
 from lionet.steps import StepContext, as_of, fan_out
 
 log = logging.getLogger("lionet.step")
 TASK = "check"
 FACTS_TASK = "check_facts"
+ONE_TASK = "check_one"
 MAX_PEOPLE = 40
 # People per call on the facts, and the most people looked up on the web after it.
 PER_CALL = 20
@@ -115,3 +128,15 @@ def run(ctx: StepContext, inp: FitIn) -> FitOut:
             verdicts[person.person_id], reasons[person.person_id] = answer.fit, answer.reason
     return FitOut(whole=True, verdicts=verdicts, reasons=reasons, unsure=[c.person_id for c in people if c.person_id not in verdicts],
                   note="; ".join(f"{type(e).__name__}: {e}" for e in errors))
+
+
+def one(ctx: StepContext, inp: CheckIn) -> SourcedAnswer:
+    """The verdict on one person for one event and the page that decided it; a person Lionet does not hold is checked
+    on the name and what the asker told."""
+    claims = ctx.store.claims_of([inp.person_id]) if inp.person_id else []
+    sources = ctx.store.get_sources(list({c.source_id for c in claims}))
+    block = facts(inp.name, claims, {key: source.url for key, source in sources.items()})
+    if inp.told:
+        block += f"\nsaid by the organizer, not confirmed: {inp.told}"
+    given = {"question": inp.question, "today": as_of(ctx).date().isoformat(), "person": block}
+    return ctx.llm.structured(ONE_TASK, given, SourcedAnswer).value
