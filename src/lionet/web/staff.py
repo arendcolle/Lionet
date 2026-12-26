@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
-from lionet import deepen, exporter, identity, importer, network
+from lionet import deepen, exporter, guests, identity, importer, network
 from lionet.contracts import (
     IMPORT_COLUMNS,
     PROFILE_COLUMN,
@@ -204,8 +204,12 @@ def person_cards(store: Store, search: Search, shown: int, show_skipped: bool, v
                  [[section_heading(firsts[c.key].title, firsts[c.key].count) if c.key in firsts else None,
                    result_card(c, search.id, here, shown)] for c in group_cards]]
                 for section, title in SECTIONS.items() if (group_cards := [c for c in found.cards if c.section == section])]
-    count = None if active else count_line(found.matched, found.not_on_map,
-                                           [h.a("Export", href=f"/searches/{search.id}/export.csv")] if found.total else [])
+    links = [h.a("Export", href=f"/searches/{search.id}/export.csv")] if found.total else []
+    if found.total and store.last_fit(search.id).whole:
+        event = guests.of_search(store, search.id)
+        links.append(h.a(f"Back to {event.title}", href=f"/events/{event.id}#more") if event
+                     else h.a("Make an event", href=f"/events/new?search={search.id}"))
+    count = None if active else count_line(found.matched, found.not_on_map, links)
     more = show_more(found.shown, found.matched, href(shown + RESULTS_STEP, show_skipped), RESULTS_STEP,
                      f"card-{found.next_key}") if found.next_key else None
     hidden = skipped_line(found.skipped_hidden, show_skipped, href(shown, not show_skipped))

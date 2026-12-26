@@ -14,13 +14,13 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from lionet import config, method, net
+from lionet import config, guests, method, net
 from lionet.config import Settings
 from lionet.contracts import HttpClient
 from lionet.llm import StructuredLLM, from_settings
 from lionet.steps import redact, setup_logging
 from lionet.store import Store
-from lionet.web import debug, staff
+from lionet.web import debug, events, staff
 from lionet.web.parts import error_page
 from lionet.worker import Worker, new_id, now
 
@@ -79,6 +79,7 @@ def create_app(settings: Settings, llm: StructuredLLM | None, http: HttpClient |
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         store.migrate()
         worker.sweep()
+        guests.purge(store, now().astimezone().date())
         yield
         worker.shutdown()
         store.close()
@@ -86,6 +87,7 @@ def create_app(settings: Settings, llm: StructuredLLM | None, http: HttpClient |
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store, app.state.worker = store, worker
     app.include_router(staff.router)
+    app.include_router(events.router)
     app.include_router(debug.router)
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 

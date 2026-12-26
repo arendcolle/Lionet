@@ -94,8 +94,8 @@ def page(title: str, *body: object, refresh: int | None = None, extra_head: obje
     """A full document with the Lionet header, or the debug nav when debug; refresh reloads every that many seconds
     when JavaScript is off.
 
-    extra_head adds head children before the site styles, current names the header link of this page ("search" or
-    "network") and body_class goes on body. Only debug pages link to other debug pages.
+    extra_head adds head children before the site styles, current names the header link of this page ("search",
+    "network" or "events") and body_class goes on body. Only debug pages link to other debug pages.
     """
     head = h.head(
         h.meta(charset="utf-8"),
@@ -115,6 +115,7 @@ def page(title: str, *body: object, refresh: int | None = None, extra_head: obje
             h.a("Lionet", href="/", class_="lionet-logo text-logo"),
             h.nav(h.a("Search", href="/", aria_current="page" if current == "search" else None),
                   h.a("Network", href="/people", aria_current="page" if current == "network" else None),
+                  h.a("Events", href="/events", aria_current="page" if current == "events" else None),
                   class_="lionet-nav text-body", aria_label="Main"),
             class_="lionet-header",
         )
