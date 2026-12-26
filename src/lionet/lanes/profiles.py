@@ -19,7 +19,7 @@ NONE_FOUND = "the people search returned nobody"
 def search(ctx: StepContext, text: str) -> list[dict]:
     """The profiles for one description: name, url and description each."""
     body = {"entity_type": "people", "objective": text, "match_limit": PER_SEARCH}
-    return ctx.http.post(URL, body, cost=lambda _: USD, cache="prefer").json().get("entities") or []
+    return ctx.http.post(URL, body, cost=lambda _: USD).json().get("entities") or []
 
 
 def merge(lists: list[list[dict]]) -> list[dict]:
