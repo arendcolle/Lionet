@@ -5,6 +5,7 @@ from typing import NamedTuple
 
 from lionet import evidence, geo, orgs, parse
 from lionet.contracts import (
+    PICKED_LANES,
     Aside,
     Candidate,
     CardFit,
@@ -427,7 +428,7 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
         verdict = next((verdicts[p] for p in e.person_ids if p in verdicts), None)
         checked = bool(verdicts) and section == "new" and not any(p in unsure for p in e.person_ids)
         passed = whole and section == "new" and verdict in ("yes", "partly")
-        level = tier(ev, question, "scout" in e.lane_ranks, verdict, checked)
+        level = tier(ev, question, not PICKED_LANES.isdisjoint(e.lane_ranks), verdict, checked)
         if whole:
             # Once the check ran, nobody it did not confirm and the researcher did not name stands in the open list.
             level = whole_tier(ev, verdict) if passed or level <= 4 else 7

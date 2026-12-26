@@ -12,6 +12,7 @@ import httpx
 from pydantic import (
     BaseModel,
     ConfigDict,
+    Field,
     ValidationInfo,
     field_validator,
     model_validator,
@@ -36,7 +37,9 @@ SourceKind = Literal["page", "record", "seed_page", "import", "vendor_record", "
 StepStatus = Literal["running", "ok", "error", "skipped", "interrupted"]
 SearchStatus = Literal["queued", "running", "done", "failed", "interrupted"]
 SearchKind = Literal["search", "job"]
-LaneName = Literal["seeds", "openalex", "web", "web_topic", "scout", "linkedin"]
+LaneName = Literal["seeds", "openalex", "web", "web_topic", "scout", "linkedin", "profiles"]
+# The lanes whose model picked its people on the whole question, which word matching cannot do.
+PICKED_LANES: frozenset[LaneName] = frozenset({"scout", "profiles"})
 ChipOrigin = Literal["parsed", "edited"]
 Depth = Literal["quick"]
 IdentifierScheme = Literal["seed", "openalex", "orcid", "profile_url", "mention", "email", "import"]
@@ -860,6 +863,23 @@ class ScoutLead(Model):
 class ScoutLeads(Model):
     searches: list[str] = []
     people: list[ScoutLead] = []
+
+
+class SearchDescriptions(Model):
+    descriptions: list[str] = Field(min_length=1, max_length=6)
+
+
+class PickedProfile(Model):
+    number: int
+    role: str = ""
+    employer: str = ""
+    place: str = ""
+    belgium: str = ""
+    studied: bool = False
+
+
+class PickedProfiles(Model):
+    people: list[PickedProfile]
 
 
 class LaneOut(Model):

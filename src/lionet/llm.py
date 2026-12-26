@@ -40,6 +40,7 @@ AGENTS = {
     "research": Agent("opus", "WebSearch,WebFetch", 240),
     "check": Agent("sonnet", "WebSearch,WebFetch", 120),
     "check_facts": Agent("sonnet", "", 60),
+    "profiles": Agent("sonnet", "", 90),
 }
 
 
@@ -117,8 +118,10 @@ class ClaudeCli:
         self.api_key, self.secrets = settings.anthropic_api_key, settings.secrets()
 
     def argv(self, system: str, schema_text: str, tools: str = "", model: str | None = None) -> list[str]:
+        """The call's command line; a model such as "opus/low" also names the effort."""
+        name, _, effort = (model or self.model).partition("/")
         return [
-            "claude", "-p", "--model", model or self.model, "--output-format", "json", f"--json-schema={schema_text}",
+            "claude", "-p", "--model", name, *(["--effort", effort] if effort else []), "--output-format", "json", f"--json-schema={schema_text}",
             f"--tools={tools}", *(["--allowedTools", *tools.split(",")] if tools else []),
             "--setting-sources=", "--strict-mcp-config", "--no-session-persistence",
             f"--system-prompt={system}",

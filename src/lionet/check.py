@@ -2,14 +2,17 @@
 one by one with web access."""
 import logging
 
-from lionet.contracts import Candidate, CheckAnswer, Claim, FactsAnswer, FitIn, FitOut, FitVerdict
+from lionet.contracts import PICKED_LANES, Candidate, CheckAnswer, Claim, FactsAnswer, FactsCheck, FitIn, FitOut, FitVerdict
 from lionet.llm import FixtureMissing
 from lionet.steps import StepContext, as_of, fan_out
 
 log = logging.getLogger("lionet.step")
 TASK = "check"
 FACTS_TASK = "check_facts"
-MAX_PEOPLE = 24
+MAX_PEOPLE = 40
+# People per call on the facts, and the most people looked up on the web after it.
+PER_CALL = 20
+MAX_WEB = 12
 # A long staff list must not use up the check before the researcher's people.
 MAX_NETWORK = 6
 FACTS = 12
@@ -19,18 +22,22 @@ def records_of(candidate: Candidate) -> list[str]:
     return candidate.card_person_ids or candidate.hit_person_ids or candidate.person_ids[:1]
 
 
+def picked(candidate: Candidate) -> bool:
+    return not PICKED_LANES.isdisjoint(candidate.lane_ranks)
+
+
 def candidates(ranked: list[Candidate]) -> list[Candidate]:
     """The first MAX_PEOPLE people to check: MAX_NETWORK of the staff's own network, which stands first on the page, then
-    the people the researcher named, in its order, then the other kept people by rank.
+    the people the researcher named and those of the people search, each in their order, then the other kept people by rank.
 
-    The researcher's people count also when the word matches cut them or set them aside, except for a death: the
+    The first two groups after the network count also when the word matches cut them or set them aside, except for a death: the
     check judges the place, the tie and the institution itself.
     """
     open_ = [c for c in ranked if c.cut_reason is None and c.aside is None]
     network = [c for c in open_ if c.section == "network"][:MAX_NETWORK]
-    named = sorted((c for c in ranked if c.section == "new" and "scout" in c.lane_ranks and c.cut_reason != "died"),
-                   key=lambda c: c.lane_ranks["scout"])
-    others = [c for c in open_ if c.section == "new" and "scout" not in c.lane_ranks]
+    named = sorted((c for c in ranked if c.section == "new" and picked(c) and c.cut_reason != "died"),
+                   key=lambda c: ("scout" not in c.lane_ranks, c.lane_ranks.get("scout", c.lane_ranks.get("profiles", 0))))
+    others = [c for c in open_ if c.section == "new" and not picked(c)]
     return [*network, *named, *sorted(others, key=lambda c: c.rank)][:MAX_PEOPLE]
 
 
@@ -42,20 +49,25 @@ def facts(name: str, claims: list[Claim], urls: dict[str, str]) -> str:
     return "\n".join([name, *list(lines)[:FACTS]])
 
 
-def settled(ctx: StepContext, given: dict[str, str], people: list[Candidate], blocks: list[str]) -> dict[int, CheckAnswer]:
-    """The clear answers by place in people, from one call on the facts without web access.
-
-    A "no" settles anyone. A "yes" settles only a person the researcher named, whose pages this search read. A failed
-    call settles nobody, so everyone goes to the web check.
-    """
-    listed = "\n\n".join(f"{n}. {block}" for n, block in enumerate(blocks, 1))
-    try:
+def read_facts(ctx: StepContext, given: dict[str, str], blocks: list[str]) -> dict[int, FactsCheck]:
+    """The answers from the facts alone, without web access, by place in blocks; a failed call leaves its people out."""
+    def ask(start: int) -> list[FactsCheck]:
+        listed = "\n\n".join(f"{n}. {block}" for n, block in enumerate(blocks[start:start + PER_CALL], 1))
         rows = ctx.llm.structured(FACTS_TASK, {**given, "people": listed}, FactsAnswer).value.people
-    except Exception as e:
-        log.warning("the check on facts failed, so everyone goes to the web check: %s: %s", type(e).__name__, e)
-        return {}
-    return {r.number - 1: CheckAnswer(fit=r.fit, reason=r.reason) for r in rows if 1 <= r.number <= len(people)
-            and (r.fit == "no" or (r.fit == "yes" and "scout" in people[r.number - 1].lane_ranks))}
+        return [r.model_copy(update={"number": start + r.number - 1}) for r in rows if 1 <= r.number <= PER_CALL]
+
+    found = {}
+    for answer in fan_out(ask, range(0, len(blocks), PER_CALL), ctx.settings.llm_workers):
+        if isinstance(answer, Exception):
+            log.warning("a check on facts failed, so its people go to the web check: %s: %s", type(answer).__name__, answer)
+        else:
+            found |= {r.number: r for r in answer if r.number < len(blocks)}
+    return found
+
+
+def settled(person: Candidate, answer: FactsCheck) -> bool:
+    """Whether the facts are enough: a "no" for anyone, a "yes" only for a person whose pages this search read."""
+    return answer.fit == "no" or (answer.fit == "yes" and picked(person))
 
 
 def run(ctx: StepContext, inp: FitIn) -> FitOut:
@@ -79,7 +91,11 @@ def run(ctx: StepContext, inp: FitIn) -> FitOut:
     blocks = [facts(names[c.person_id].display_name, [x for p in records_of(c) for x in claims.get(p, [])], urls)
               for c in people]
     given = {"question": inp.question, "today": today}
-    clear = settled(ctx, given, people, blocks)
+    read = read_facts(ctx, given, blocks)
+    clear = {n: CheckAnswer(fit=r.fit, reason=r.reason) for n, r in read.items() if settled(people[n], r)}
+    doubtful = [n for n in sorted(read) if n not in clear]
+    # Past the web limit a person keeps the answer from the facts, as "partly" at best.
+    clear |= {n: CheckAnswer(fit="partly", reason=read[n].reason) for n in doubtful[MAX_WEB:]}
     open_ = [n for n in range(len(people)) if n not in clear]
     asked = fan_out(lambda n: ctx.llm.structured(TASK, {**given, "person": blocks[n]}, CheckAnswer).value, open_,
                     ctx.settings.llm_workers)

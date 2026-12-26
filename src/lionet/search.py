@@ -193,17 +193,8 @@ def run_lane(ctx: StepContext, lane: Lane, given: LaneIn) -> tuple[LaneOut, bool
         ctx.store.close()
 
 
-def run(ctx: StepContext, search: Search) -> Callable[[], None]:
-    """Run the Quick steps: parse, cities, the seeds lane alone, then the other lanes side by side, with a publish as
-    each lane ends but the last, then the steps after the lanes.
-
-    The first lookup pass starts after the seeds publish, beside the other lanes, and the steps after the lanes wait
-    for it. The method says which lanes run and whether the lookup passes do. The web_topic lane starts once every lane
-    before it has ended and been published. A lane that raises keeps its error row and counts as an empty output; raises
-    RuntimeError when every lane did.
-    """
-    how = method.of(ctx.settings)
-    lanes = [lane for lane in LANES if how.lanes is None or lane.name in how.lanes]
+def understand(ctx: StepContext, search: Search) -> Chips:
+    """Run the parse step, unless the search has its chips, then build the city index the lanes and the ranking read."""
     inp = ParseIn(question=search.question)
     if search.chips is not None:
         chips = skip_step(ctx, "parse", inp, ParseOut(chips=search.chips)).chips
@@ -215,7 +206,20 @@ def run(ctx: StepContext, search: Search) -> Callable[[], None]:
             run_step(ctx, "cities", cities, CitiesIn())
         except Exception:  # noqa: BLE001 the error is kept on the step row and a lane builds the index when it needs it
             pass
-    lane_in = LaneIn(search_id=search.id, chips=chips, depth=search.depth, question=search.question)
+    return chips
+
+
+def run(ctx: StepContext, search: Search) -> Callable[[], None]:
+    """Run the Quick steps: the method's early lanes start, then parse, cities, the seeds lane alone, then the other
+    lanes side by side, with a publish as each lane ends but the last, then the steps after the lanes.
+
+    The first lookup pass starts after the seeds publish, beside the other lanes, and the steps after the lanes wait
+    for it. The method says which lanes run and whether the lookup passes do. The web_topic lane starts once every lane
+    before it has ended and been published. A lane that raises keeps its error row and counts as an empty output; raises
+    RuntimeError when every lane did.
+    """
+    how = method.of(ctx.settings)
+    lanes = [lane for lane in LANES if lane.name in how.lanes]
     outs: list[LaneOut | None] = [None] * len(lanes)
     failed, started = 0, None
     with ThreadPoolExecutor(max_workers=len(lanes) + 1, thread_name_prefix="lionet-lane") as pool:
@@ -229,7 +233,11 @@ def run(ctx: StepContext, search: Search) -> Callable[[], None]:
                 return False
             return lanes[i].name != WAITS or None not in outs[:i]
 
-        waiting, pending = list(range(len(lanes))), {}
+        early = LaneIn(search_id=search.id, chips=Chips(), depth=search.depth, question=search.question)
+        pending = {submit(i, early): i for i, lane in enumerate(lanes) if lane.name in how.early}
+        waiting = [i for i in range(len(lanes)) if i not in pending.values()]
+        chips = understand(ctx, search)
+        lane_in = early.model_copy(update={"chips": chips})
         while waiting or pending:
             for i in [i for i in waiting if ready(i)]:
                 waiting.remove(i)
