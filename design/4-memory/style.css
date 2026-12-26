@@ -157,7 +157,7 @@ h3 .ask { justify-self: start; margin-top: 4px; padding-inline: 6px; }
 .stage { flex: 1; position: relative; min-height: 0; }
 .well { position: absolute; inset: var(--back, 22px) 0 0; transition: inset 240ms; background: var(--edge); clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%); }
 .well::before { content: ""; position: absolute; inset: 7px 0 0; background: var(--deep); clip-path: polygon(8.9% 0, 91.1% 0, 98.8% 100%, 1.2% 100%); }
-.stack { position: absolute; inset: 0; }
+.stack { position: absolute; inset: 0; isolation: isolate; }
 .slot { position: absolute; left: 0; top: 0; height: 330px; transition: transform var(--time, 200ms) cubic-bezier(.22, 1.18, .42, 1) var(--wait, 0ms), width 200ms; will-change: transform; }
 .slot button { width: 100%; height: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-rows: var(--row, 27px) 25px 25px 1fr; column-gap: 16px; padding: 0 16px; font-size: 18px; line-height: 25px; color: var(--ink); background: linear-gradient(rgb(30 37 34 / var(--shade)) 0 0), var(--card); --card: var(--known); box-shadow: 0 -1px 0 rgb(30 37 34 / .8), inset 0 1.5px 0 rgb(255 255 255 / .5); transition: --shade 180ms; }
 .slot.new button { --card: var(--new); }
@@ -356,6 +356,7 @@ body.reading #room, body.reading #line { display: none; }
   .person { min-height: 0; }
   .care { margin-top: 2px; }
   .care li { font-size: 18px; line-height: 25px; padding-left: 12px; }
+  .care span { display: block; margin-left: 0; }
   .halves { display: block; }
   .halves > div + div { border-left: 0; border-top: 1px solid rgb(31 29 26 / .2); padding: 12px 0 0; margin-top: 16px; }
   .heads span { display: none; }
