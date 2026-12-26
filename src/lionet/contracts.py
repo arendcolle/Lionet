@@ -4,7 +4,7 @@ import json
 import re
 import unicodedata
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal, Protocol
 from urllib.parse import urlsplit
 
@@ -62,6 +62,7 @@ FitVerdict = Literal["yes", "partly", "no"]
 PlaceFit = Literal["inside", "outside", "abroad", "unknown", "none"]
 AddedVia = Literal["search", "import", "profile"]
 CardState = Literal["network", "new", "name_match", "added", "skipped"]
+GuestStatus = Literal["to_ask", "asked", "yes", "no", "came"]
 LookupKind = Literal["openalex_author", "orcid_employment", "web_person"]
 Verdict = Literal["matched", "ambiguous", "no_match", "error"]
 LookupOutcome = Literal["added", "nothing_new", "not_sure", "failed"]
@@ -1215,3 +1216,70 @@ class ImportStepIn(Model):
 
 class ImportStepOut(Model):
     counts: dict[str, int]
+
+
+# An event staff fill with guests, called a guest list in the code because an Event is a staff decision.
+class GuestList(Model):
+    id: str
+    title: str
+    day: date
+    places: int
+    search_id: str
+    created_at: datetime
+    # The day after which Lionet deletes the list with its guests' answers.
+    keep_until: date
+
+
+# A person the check looked at, with the facts and the source the office had when the list was made.
+class GuestFacts(Model):
+    person_id: str
+    rank: int
+    fit: FitVerdict
+    reason: str
+    role: str | None = None
+    employer: str | None = None
+    place: str | None = None
+    lat: float | None = None
+    lon: float | None = None
+    # The tie in words; None when the question asked for none.
+    tie: str | None = None
+    source: str | None = None
+    source_href: str | None = None
+    source_date: str | None = None
+
+
+class GuestChange(Model):
+    id: str
+    person_id: str
+    at: datetime
+    before: GuestStatus
+    after: GuestStatus
+
+
+class Guest(GuestFacts):
+    name: str
+    status: GuestStatus = "to_ask"
+    # The guest who said no and whose place this one was asked for.
+    in_place_of: str | None = None
+    # Why this person was asked for that place, as the page said it at that moment.
+    chosen: str | None = None
+    # Whether staff skipped the person in Lionet, now.
+    skipped: bool = False
+    # The changes of status that were not undone, oldest first.
+    history: list[GuestChange] = []
+
+
+# Who moves up for a place: the guest, the one who said no (None for a place nobody was asked for) and why.
+class Suggestion(Model):
+    guest: Guest
+    instead: Guest | None = None
+    why: str
+    close: bool = False
+
+
+# An earlier event a person was asked for.
+class AskedBefore(Model):
+    list_id: str
+    title: str
+    day: date
+    status: GuestStatus
