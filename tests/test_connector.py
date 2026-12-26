@@ -96,7 +96,7 @@ class LookUpTest(ConnectorTest):
     def test_a_person_comes_with_network_decisions_and_dated_sources(self):
         """Another spelling finds the person; each fact has its page and date, and a decision its event and reason.
 
-        An undone decision is left out, and so are contact details.
+        An undone decision is left out. So are contact details, and the answer says that Lionet has them.
         """
         ann = self.person("Katrien De Smet", ("role", "Port director", "2025-01-10"), ("email", "k@example.org", "2025-01-10"), member=True)
         network.skip(self.store, [ann], now=now(), occasion="Port dinner", reason="Too far away")
@@ -107,6 +107,7 @@ class LookUpTest(ConnectorTest):
             self.assertIn(part, text)
         self.assertNotIn("Wind lunch", text)
         self.assertNotIn("k@example.org", text)
+        self.assertIn("Contact details: stored", text)
 
     def test_two_people_with_one_name_both_come_back_and_nobody_is_said_plainly(self):
         """Both records of one name are shown with a request to ask which one; no match says there is no record."""

@@ -298,6 +298,8 @@ class Connector:
         lines = [f"{plain(view.name, 100)} (person_id {person_id})",
                  f"In the office's network: {f'yes, since {view.added}' if view.status == 'in_list' else 'no'}.",
                  "Decisions of the office:" if made else "Decisions of the office: none recorded.", *(f"- {d}" for d in made)]
+        contact = any(c.kind in CONTACT for c in self.store.claims_of([person_id]))
+        lines.append(f"Contact details: {'stored, and shown only on the person page in Lionet' if contact else 'none stored'}.")
         told = [f"Latest known job and place: {job}"] if job else []
         told += [self.check_line(c) for c in checks[:3]]
         told += self.facts(person_id)
