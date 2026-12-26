@@ -955,6 +955,12 @@ def card(store: Store, search: Search, candidate: Candidate, today: date) -> Car
     return card_view(store, search, candidate, candidate_view(store, candidate, today), is_skipped(store, candidate), today)
 
 
+def job_source(store: Store, candidate: Candidate) -> ClaimView | None:
+    """The newest claim on what the candidate does, for a card without a reason line."""
+    claim = newest([c for c in store.claims_of(identity.on_card(store, candidate)) if c.kind in ("role", "affiliation")])
+    return claim_view(claim, store.get_sources([claim.source_id])[claim.source_id], None) if claim else None
+
+
 def checked_people(store: Store, search: Search, today: date) -> list[GuestFacts]:
     """The search's kept people with a verdict of the check, in list order, with the facts and the source of their cards.
 
@@ -967,7 +973,7 @@ def checked_people(store: Store, search: Search, today: date) -> list[GuestFacts
         view = candidate_view(store, candidate, today) if key else None
         if view is None or view.person_id in found:
             continue
-        cite = view.evidence
+        cite = view.evidence or job_source(store, candidate)
         found[view.person_id] = GuestFacts(
             person_id=view.person_id, rank=len(found) + 1, fit=checked.verdicts[key], reason=checked.reasons.get(key, ""),
             role=view.role, employer=view.employer, place=view.place, lat=view.lat, lon=view.lon,
