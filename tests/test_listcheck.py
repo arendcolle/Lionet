@@ -138,9 +138,10 @@ class ConfirmTest(unittest.TestCase):
         ctx.llm.structured.assert_not_called()
 
     def test_an_old_page_does_not_show_that_a_row_is_still_right(self):
-        """The page's own date counts when the model gave none, and after two years right becomes unsure."""
-        for published, state in (("2024-01-05", "unsure"), ("2026-02-01", "right"), (None, "right")):
-            self.assertEqual(self.state(answer("right"), "Ann Example, CEO", published=published).state, state)
+        """After two years right becomes unsure. A recent date in the page's tags can be an edit, so it is not shown."""
+        for published, state, shown in (("2024-01-05", "unsure", "2024-01-05"), ("2026-02-01", "right", ""), (None, "right", "")):
+            found = self.state(answer("right"), "Ann Example, CEO", published=published)
+            self.assertEqual((found.state, found.page_date), (state, shown))
 
 
 class RunTest(unittest.TestCase):

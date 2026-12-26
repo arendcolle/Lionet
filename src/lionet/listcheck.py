@@ -280,7 +280,7 @@ def names_organisation(text: str, organisation: str, person: str) -> bool:
 
 
 def confirm(ctx: StepContext, person: Person, result: RowResult, organisation: str, today: str) -> RowResult:
-    """The result after Lionet opened its page: with the page's own date when the model gave none.
+    """The result after Lionet opened its page.
 
     It becomes unsure when the page is gone, does not name the person or the new organisation, or is too old to show
     that a row is still right. When Lionet cannot read the page, as on LinkedIn, the quoted words and the address have
@@ -289,7 +289,10 @@ def confirm(ctx: StepContext, person: Person, result: RowResult, organisation: s
     if not result.page or ctx.http is None:
         return result
     page = pageread.read(ctx, result.page)
-    result = result.model_copy(update={"page_date": result.page_date or page.published or ""})
+    oldest = f"{int(today[:4]) - STALE_YEARS}{today[4:]}"
+    # A recent date in the page's tags can be its last edit, so only an old one counts when the model saw none.
+    if not result.page_date and page.published and page.published < oldest:
+        result = result.model_copy(update={"page_date": page.published})
     if result.state in ("unsure", "not_found"):
         return result
     doubt = lambda why: result.model_copy(update={"state": "unsure", "corrections": [], "sentence": f"{why} {result.sentence}"})
@@ -301,7 +304,6 @@ def confirm(ctx: StepContext, person: Person, result: RowResult, organisation: s
     told = text or f"{result.quote} {result.page}"
     if result.state == "changed" and organisation and not names_organisation(told, organisation, person.name):
         return doubt("The page does not name the new organisation:")
-    oldest = f"{int(today[:4]) - STALE_YEARS}{today[4:]}"
     if result.state == "right" and result.page_date and result.page_date < oldest[:len(result.page_date)]:
         return result.model_copy(update={"state": "unsure", "sentence": f"Last seen in this job in {result.page_date[:4]}."})
     return result
