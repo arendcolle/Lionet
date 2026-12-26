@@ -1215,3 +1215,60 @@ class ImportStepIn(Model):
 
 class ImportStepOut(Model):
     counts: dict[str, int]
+
+
+# The list check: a guest list a user pastes, row by row, and what the web says about each row.
+ListState = Literal["right", "changed", "left", "died", "twice", "not_found", "unsure"]
+
+
+class ListAnswer(Model):
+    """The model's answer on one person: the new values only when the state is changed, and the page that says so."""
+
+    state: Literal["right", "changed", "left", "died", "not_found", "unsure"]
+    title: str = ""
+    organisation: str = ""
+    place: str = ""
+    sentence: str = ""
+    page: str = ""
+    page_date: str = ""
+    quote: str = ""
+
+
+class Correction(Model):
+    column: int
+    old: str
+    new: str
+
+
+class RowResult(Model):
+    state: ListState
+    corrections: list[Correction] = []
+    sentence: str = ""
+    page: str = ""
+    page_date: str = ""
+    quote: str = ""
+    # The row number of the person this row repeats, for state twice.
+    same_as: int | None = None
+
+
+class ListRow(Model):
+    n: int
+    cells: list[str]
+    result: RowResult | None = None
+    refused: bool = False
+
+
+class GuestList(Model):
+    id: str
+    name: str
+    created_at: datetime
+    header: list[str]
+
+
+class ListIn(Model):
+    list_id: str
+
+
+class ListOut(Model):
+    states: dict[str, int]
+    failed: int = 0

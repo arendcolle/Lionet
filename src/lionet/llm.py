@@ -41,6 +41,7 @@ AGENTS = {
     "check": Agent("sonnet", "WebSearch,WebFetch", 120),
     "check_facts": Agent("sonnet", "", 60),
     "profiles": Agent("sonnet", "", 90),
+    "listcheck": Agent("sonnet", "WebSearch,WebFetch", 150),
 }
 
 
