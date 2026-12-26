@@ -147,6 +147,10 @@ class Chips(Model):
     queries: list[WebQuery] = []
 
 
+# What a lane gets that starts before the question is parsed.
+UNPARSED = Chips(version=2)
+
+
 class Search(Model):
     id: str
     kind: SearchKind = "search"
@@ -850,6 +854,8 @@ class LaneIn(Model):
     depth: Depth = "quick"
     first_heading: int | None = None
     question: str = ""
+    # The names the first round found, for a second round that looks for others.
+    found: list[str] | None = None
 
 
 class ScoutLead(Model):
@@ -915,6 +921,8 @@ class RankOut(Model):
 class FitIn(Model):
     question: str
     chips: Chips
+    # Whether a lane still runs, so more people and pages will follow.
+    ahead: bool = False
 
 
 class FitOut(Model):
