@@ -341,7 +341,7 @@ def ask(ctx: StepContext, person: Person, today: str) -> ListAnswer:
 def check(ctx: StepContext, cells: list[str], cols: dict[str, int], today: str) -> RowResult:
     """The result of one row: the web check, what it means for the cells, then a look at the page it names."""
     person = person_of(cells, cols)
-    if not person.name:
+    if not name_words(person.name):
         return RowResult(state="unsure", sentence="This row has no name.")
     answer = ask(ctx, person, today)
     return confirm(ctx, person, judge(answer, cells, cols, today), answer.organisation, today)

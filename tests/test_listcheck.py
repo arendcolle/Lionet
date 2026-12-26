@@ -132,6 +132,11 @@ class ConfirmTest(unittest.TestCase):
         self.assertEqual(self.state(answer(organisation="New Works", quote="CTO"), failed="robots.txt disallows it").state, "unsure")
         self.assertEqual(self.state(answer("left"), failed=f"GET {PAGE} returned 404: gone").page, "")
 
+    def test_a_row_with_only_a_dash_for_a_name_is_not_looked_up(self):
+        ctx = mock.Mock()
+        self.assertEqual(listcheck.check(ctx, ["-", *CELLS[1:]], COLS, TODAY).sentence, "This row has no name.")
+        ctx.llm.structured.assert_not_called()
+
     def test_an_old_page_does_not_show_that_a_row_is_still_right(self):
         """The page's own date counts when the model gave none, and after two years right becomes unsure."""
         for published, state in (("2024-01-05", "unsure"), ("2026-02-01", "right"), (None, "right")):
