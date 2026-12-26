@@ -504,19 +504,19 @@ class Connector:
         if search is None or search.kind != "search":
             raise Refused(f"Lionet has no search with the id '{plain(search_id)}'.")
         fit, by_key = self.store.last_fit(search.id), {c.person_id: c for c in self.store.list_candidates(search.id, kept_only=True)}
+        verdicts = fit.verdicts if fit.whole else {}
         cards = present.results(self.store, search, self.today(), len(by_key)).cards
-        shown = [c for c in cards if fit.verdicts.get(c.key) in ("yes", "partly") or (c.key not in fit.verdicts and check.picked(by_key[c.key]))]
-        shown.sort(key=lambda c: {"yes": 0, "partly": 1}.get(fit.verdicts.get(c.key), 2))
+        shown = [c for c in cards if verdicts.get(c.key) in ("yes", "partly") or (c.key not in verdicts and check.picked(by_key[c.key]))]
+        shown.sort(key=lambda c: {"yes": 0, "partly": 1}.get(verdicts.get(c.key), 2))
         lines = [f"Search '{plain(search.question)}' of {present.day_words(search.created_at)}: {self.progress(search)}",
                  f"{len(shown)} people to consider" + (f", the first {FOUND} follow." if len(shown) > FOUND else ".") if shown else
                  "Nobody to consider so far."]
         for card in shown[:FOUND]:
-            person, evidence = card.person, card.person.evidence
+            person = card.person
             job = ", ".join(x for x in (person.role, person.employer, person.place) if x)
-            verdict = FITS.get(fit.verdicts.get(card.key), "not checked yet")
-            source = f"Source: {evidence.url or evidence.label} (dated {evidence.date})" if evidence else "No source on the card."
-            lines.append("\n".join([self.short(person.person_id), f"Check: {verdict}.",
-                                    quoted([job or "Job unknown", *([card.why] if card.why else []), source])]))
+            verdict = FITS.get(verdicts.get(card.key), "named by the web search, not checked. Use check_person before the user invites them")
+            lines.append("\n".join([self.short(person.person_id), f"Check: {verdict}.", quoted(
+                [job or "Job unknown", *([card.why] if card.why else []), *self.facts(person.person_id)[:2]])]))
         return "\n\n".join(lines)
 
     def progress(self, search: Search) -> str:

@@ -7,7 +7,7 @@ from unittest import mock
 
 from lionet import connector, network
 from lionet.connector import LEGACY, META, MODERN, TAG, TOOLS, Connector
-from lionet.contracts import Candidate, ClaimDraft, FitOut, Identifier, Search, Source, StepRun
+from lionet.contracts import Candidate, ClaimDraft, FitOut, Identifier, Search, Source, SourcedAnswer, StepRun
 from lionet.worker import Worker, now
 from tests.helpers import StubLLM, make_db, make_settings
 
@@ -195,7 +195,11 @@ class CheckAndSearchTest(ConnectorTest):
 
     def test_a_slow_check_returns_its_id_and_a_failed_one_is_no_verdict(self):
         """An assistant never waits past WAIT_S: it gets an id. A check that broke says nothing about the person."""
-        with mock.patch.object(connector, "WAIT_S", 0.05), mock.patch.object(connector.check, "one", side_effect=lambda *_: time.sleep(0.5)):
+        def slow(ctx, inp):
+            time.sleep(0.5)
+            return SourcedAnswer(fit="yes", reason="Late.")
+
+        with mock.patch.object(connector, "WAIT_S", 0.05), mock.patch.object(connector.check, "one", side_effect=slow):
             self.assertIn("still running", self.call("check_person", event="Port dinner", name="Bo New"))
         self.connector.checks.submit(lambda: None).result()
         self.llm.error = RuntimeError("down")
@@ -230,6 +234,24 @@ class CheckAndSearchTest(ConnectorTest):
         self.assertLess(text.index(names["yes"]), text.index(names["partly"]))
         self.assertNotIn(names["no"], text)
         self.assertIn("not complete", text)
+        self.assertIn("https://example.org/", text)
+
+    def test_a_judgement_on_words_alone_is_not_passed_on_as_a_check(self):
+        """The default search judges stored words only, which says nothing about the place or today's job.
+
+        Such a yes must read as not checked.
+        """
+        pat = self.person("Pat Words", ("topic", "wind", "2026-01-01"))
+        self.store.create_search(Search(id="s1", question="wind", status="done", created_at=now(), code_sha=None, dirty=False,
+                                        llm_mode="replay", settings_json="{}", boot_id="b"))
+        self.store.save_candidates("s1", [Candidate(search_id="s1", person_id=pat, person_ids=[pat], hit_person_ids=[pat], section="new",
+                                                    rank=1, score=1.0, lane_ranks={"scout": 1})], [])
+        step = self.store.start_step(StepRun(id="f1", search_id="s1", seq=0, step="fit", status="running", started_at=now(),
+                                             input_model="FitIn"), json.dumps({"question": "wind", "chips": {}}))
+        self.store.finish_step(step.model_copy(update={"status": "ok", "ended_at": now()}), FitOut(verdicts={pat: "yes"}).model_dump_json())
+        text = self.call("find_new_people", search_id="s1")
+        self.assertIn("not checked", text)
+        self.assertNotIn("this person fits", text)
 
 
 class RecordTest(ConnectorTest):
