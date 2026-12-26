@@ -231,6 +231,13 @@ class Store:
             "WHERE s.search_id = ? AND s.step = 'fit' AND s.status = 'ok' ORDER BY s.seq DESC LIMIT 1", (search_id,)).fetchone()
         return FitOut.model_validate_json(row[0]) if row and row[0] else FitOut()
 
+    def step_outputs(self, step: str) -> list[tuple[datetime, str, str]]:
+        """The end time, input and output of every step of this name that ended ok, oldest first."""
+        rows = self.conn.execute(
+            "SELECT s.ended_at, p.input_json, p.output_json FROM step_runs s JOIN step_payloads p ON p.step_run_id = s.id "
+            "WHERE s.step = ? AND s.status = 'ok' ORDER BY s.ended_at, s.seq", (step,))
+        return [(_at(r[0]), r[1], r[2]) for r in rows]
+
     def add_call(self, call: StepCall) -> None:
         row = call.model_dump()
         self.conn.execute(
