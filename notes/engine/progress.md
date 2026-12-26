@@ -23,7 +23,7 @@ Both methods share every step and contract. A method is one row in `src/lionet/m
 - The switch is built: `method.py`, `check.py`, prompts `research.md` and `check.md`, `AGENTS` in `llm.py`. `LIONET_MODELS=task=model` swaps a model for a test. The old pipeline's 1251 tests pass unchanged.
 - First live question on `research` ("program directors of theaters in New York City"): the first ten all fit, $1.39, 202 s. Of that, the researcher took 83 s, reading its pages another 80 s, the check 20 s.
 - Subagents share one budget of 200 web searches a turn. Work that searches a lot runs through `evals/agent.py`, one `claude -p` session per call.
-- H6 and H7 wait: the MagicX public key and the Treg token in the Keychain were cut at 128 characters by the password prompt, and both services refuse them. MagicX is a typing aid that needs a catalog set up in its web editor, and it returns suggestions for the next words. It does not replace `parse` on the server.
+- H6 and H7 waited for two keys that were stored cut off. Both were tested on 2026-12-26, see "MagicX and treg".
 
 ### The gold set
 
@@ -63,11 +63,24 @@ Both methods share every step and contract. A method is one row in `src/lionet/m
 - Kept Opus at normal effort. Whatever is lost after this step is lost in page reading, the check or the ranking.
 - Page reading takes as long as its longest call. Those calls read pages that name many leads and write 5,000 to 9,700 tokens.
 
-### MagicX and treg
+### MagicX and treg (tested 2026-12-26)
 
-- Both stored keys stop at 128 characters, because the macOS password prompt cuts longer input. Both services refuse them, so neither was tested on real searches.
-- MagicX is an autocomplete that suggests the next words while someone types. It needs a catalog made in its web editor. It belongs in the front end and does not replace reading the question on the server.
-- treg would sit in one place, the lookup of a person's job today. The check already does that with web search, at about 2 cents a person.
+**MagicX does not replace `parse` (H6 is wrong).** Its field for the parts of a typed question came back empty on 16 of 16 tuning questions. Its docs say the field fills only once someone picks a suggestion. An answer takes 1.6 s. What it does give, without a catalog of ours, is a follow-up to choose from, such as a region for a question about French puppeteers. That is a front-end idea. The product behind the key still has a sample set-up: an empty box suggests "Check grades".
+
+**treg is not needed (H7 is right in one place, and Parallel covers it).** Spent: $0.23 of the $1.
+
+| Use | Result |
+|---|---|
+| Source of people, 32 tuning questions, the question sent as typed | 2 of 102 invited guests in the first 20, against 31 for `research` |
+| Quality of its first ten, 8 short questions, one per domain | 44% good, against 86% for `research` and 49% for `classic` |
+| Today's job of 12 people whose job change is known | 7 right, 1 old title, 2 namesakes, 2 without an answer |
+
+- A perfect job lookup would repair few misses. People who left their job are 2 of the 32 misses on the held-out questions.
+- 32 of its 35 good people are not in the list of `research`.
+
+**The first list on the page is nearly all wrong.** `research` shows stored people after about 18 s and replaces them when the check ends, some 3 minutes later. On the same 8 questions that first list has 1 good person in 80 places. treg's people search has 35 in 80, in 2 s, for $0.005. Seven of the 8 questions ask for no Belgian tie, and the stored people were collected for one, so a question that asks for a tie may do better than this.
+
+That search is Parallel's `findall/entity-search`. Called directly with the key Lionet already has, it gave 18 of the same 20 people in 1.6 s.
 
 ### Second score, all 32 tuning questions, every person labelled
 
@@ -159,10 +172,11 @@ All 32 held-out questions after all: the meter showed room. They come from real 
 
 ### What is left
 
+- The first list, shown while the research runs, has 1 good person in 80 places. It is on the to-do list with the measured alternative.
 - The customer's 7 questions were not run on the new method, to stay under the usage limit.
 - People from the staff's own network with "partly" stand first on the page. The decision is on the to-do list.
 - 17% of the researcher's people are lost on pages Lionet cannot read. The text of a search result could stand in for the page.
 - Speed: the researcher waits 9 s for `parse`, and the check runs 24 people in two waves of 12.
-- H2 (several short searches side by side) was not tested. H6 and H7 wait for two keys that were stored cut off.
+- H2 (several short searches side by side) was not tested. H6 and H7 are tested, see "MagicX and treg".
 - The page does not show the check's reason yet. The back end gives it as `CardView.why`.
 - `evals.scorecard` reads the tuning questions unless it gets `--questions held_out`.
