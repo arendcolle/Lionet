@@ -47,6 +47,18 @@ class ProfilesLaneTest(unittest.TestCase):
         self.assertEqual(claims, {"studied_at": "KU Leuven", "lives_in": "Boston, Massachusetts"})
         self.assertEqual((hit.lane, out.total_seen), ("profiles", 1))
 
+    def test_a_profile_that_hides_the_surname_is_left_out(self):
+        """An invitation needs a full name, and a middle initial does not count as a hidden surname."""
+        rows = [{**BOB, "name": "Bob S.", "url": "https://www.linkedin.com/in/bob-s"}, {**ANN, "name": "Ann E. Example"}]
+        self.assertEqual([r["name"] for r in profiles.merge([rows])], ["Ann E. Example"])
+
+    def test_only_the_name_is_kept_and_a_page_titled_with_a_job_is_left_out(self):
+        """Letters behind the name would hide that the researcher found the same person, and do not belong on a letter."""
+        names = ["Ann van der Example, AIA, LEED AP", "Bob (Bo) Example (he/him) - Wind | LinkedIn", "eva example",
+                 "Principal wind engineer, North Wind", "Wind Engineer at North Wind", "Ann"]
+        rows = [{**ANN, "name": name, "url": f"https://www.linkedin.com/in/p{n}"} for n, name in enumerate(names)]
+        self.assertEqual([profiles.who(r) for r in profiles.merge([rows])], ["Ann van der Example", "Bob Example", "eva example"])
+
     def test_a_failed_search_leaves_the_people_of_the_others(self):
         """One broken search costs its own people only; all of them broken is an error of the lane."""
         pick = PickedProfile(number=1, role="Director of Permits", employer="North Wind")

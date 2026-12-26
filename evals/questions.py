@@ -1,15 +1,24 @@
 """The gold questions: what an organizer of a real event could have typed, and the invited people who answer it."""
 import json
+import os
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from evals.taxonomy import Domain, Organizer, Role, Tie
+from evals.taxonomy import Country, Domain, Language, Organizer, Role, Tie, Who
 from lionet.config import ROOT
 
-# The evaluation data names real people and the repo is public, so it stays in the main checkout, outside git.
-DATA = next((p for p in (ROOT, *ROOT.parents) if (p / ".claude" / "eval-local").is_dir()), ROOT) / ".claude" / "eval-local"
+
+def folder(own: str | None) -> Path:
+    """The folder own names, else .claude/eval-local of the main checkout: the data names real people and the repo is
+    public, so it stays outside git."""
+    if own:
+        return Path(own)
+    return next((p for p in (ROOT, *ROOT.parents) if (p / ".claude" / "eval-local").is_dir()), ROOT) / ".claude" / "eval-local"
+
+
+DATA = folder(os.environ.get("LIONET_EVAL_DATA"))
 QUESTIONS = DATA / "questions.json"
 
 # tune is for improving the search, held_out only for the final score, customer holds questions a customer typed.
@@ -32,6 +41,9 @@ class Question(BaseModel):
     role: Role
     organizer: Organizer
     tie: Tie
+    country: Country = Field("not_set", description="where the people asked for should work")
+    who: Who = Field("not_set", description="the kind of person asked for")
+    language: Language = Field("en", description="the language the question is typed in")
     split: Split
     event: str
     event_pages: list[str]

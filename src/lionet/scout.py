@@ -5,7 +5,7 @@ from typing import NamedTuple
 from urllib.parse import urldefrag, urlsplit
 
 from lionet import parse
-from lionet.contracts import Chips, Considered, ScoutLead, ScoutLeads, clean_name, name_key
+from lionet.contracts import UNPARSED, Chips, Considered, ScoutLead, ScoutLeads, clean_name, name_key
 from lionet.llm import FixtureMissing
 from lionet.steps import StepContext, fan_out
 
@@ -52,13 +52,14 @@ def angles(chips: Chips) -> list[str]:
     return ["place", "speakers", "boards", "lists"]
 
 
-# Belgium and Flanders in English, Dutch and French.
-TIE_WORDS = re.compile(r"\b(belg|flem|fland|vlaam|vlaan|flam)", re.IGNORECASE)
+# Belgium and Flanders in English, Dutch and French, but not the organizer's own delegation.
+TIE_WORDS = re.compile(r"\b(belg|flem|fland|vlaam|vlaan|vlam|flam|antwerp|anvers|ghent|gent\b|leuven|louvain|brussel|bruxelles|bruges|brugge)"
+                       r"\w*(?!\w|\s+(delegation|office|mission|visit))", re.IGNORECASE)
 # The starting points of the strong researcher: the tie, the workplace and the public stage.
 STARTS = {
     "tie": "Start from the tie. Belgian and Flemish networks in and around the asked place: chambers of commerce and their "
            "boards, clubs, fellowship programmes such as BAEF and Fulbright, alumni chapters and alumni pages of Belgian "
-           "universities and schools, US offices of Belgian companies and institutions, and the Belgian and Flemish press "
+           "universities and schools, offices there of Belgian companies and institutions, and the Belgian and Flemish press "
            "on people who made a career there. From those, keep the people who fit the rest of the question.",
     "work": "Start from the workplace. The organizations in the asked place where such people work: their staff, faculty, "
             "team and board pages, directories and rosters. When the question asks for a tie to Belgium or Flanders, look "
@@ -76,13 +77,15 @@ class Researcher(NamedTuple):
     angles: Callable[[str, Chips], dict[str, str]]
 
 
-def starts(question: str, _: Chips) -> dict[str, str]:
-    """The starting points for the question; the tie only when its words ask for one, so the search need not be parsed."""
-    return STARTS if TIE_WORDS.search(question) else {k: v for k, v in STARTS.items() if k != "tie"}
+def starts(question: str, chips: Chips) -> dict[str, str]:
+    """The starting points for the question; the tie only when it asks for one, read from its words before it is parsed."""
+    asked = TIE_WORDS.search(question) if chips == UNPARSED else chips.tie
+    return STARTS if asked else {k: v for k, v in STARTS.items() if k != "tie"}
 
 
 HAIKU = Researcher("scout", lambda _, chips: {k: ANGLES[k] for k in angles(chips)})
 STRONG = Researcher("research", starts)
+AGAIN = Researcher("research_again", lambda *_: {"again": "Start where the others did not look."})
 
 
 def page_key(url: str) -> str:
@@ -128,15 +131,18 @@ def merge(answers: list[ScoutLeads]) -> tuple[list[ScoutLead], list[Considered]]
     return leads, considered
 
 
-def find(ctx: StepContext, question: str, chips: Chips, researcher: Researcher = HAIKU) -> tuple[list[ScoutLead], list[Considered]]:
-    """The researcher's people for the question, one call per angle at once, merged by cleaned name.
+def find(ctx: StepContext, question: str, chips: Chips, researcher: Researcher = HAIKU,
+         found: list[str] | None = None) -> tuple[list[ScoutLead], list[Considered]]:
+    """The researcher's people for the question, one call per angle at once, merged by cleaned name. found names the people
+    an earlier round found, for a researcher that looks for others.
 
     A failed angle gives a row. When every angle failed, the first error is raised, except when every error is a
     missing recording: then there are no leads and a note, so a replay of an older search ends ok.
     """
     texts = researcher.angles(question, chips)
     keys = list(texts)
-    answers = fan_out(lambda k: ctx.llm.structured(researcher.task, {"question": question, "angle": texts[k]}, ScoutLeads).value,
+    given = {"question": question, "country": ctx.settings.country} | ({"found": "\n".join(found)} if found is not None else {})
+    answers = fan_out(lambda k: ctx.llm.structured(researcher.task, {**given, "angle": texts[k]}, ScoutLeads).value,
                       keys, min(len(keys), ctx.settings.llm_workers))
     considered, good = [], []
     for key, answer in zip(keys, answers):

@@ -34,6 +34,8 @@ class Settings(BaseModel):
     llm_workers: int = Field(12, ge=1)
     llm_procs: int = Field(16, ge=1)
     scout: bool = True
+    # Where the office works: a question that names no country is about this one.
+    country: str = "the United States"
     # The search method, a name in method.METHODS.
     method: str = "classic"
     # Another model for a task, by task name.
@@ -95,6 +97,7 @@ def from_env(server: bool = False) -> Settings:
         "llm_procs": env.get("LIONET_LLM_PROCS"),
         "scout": None if env.get("LIONET_SCOUT") is None else env["LIONET_SCOUT"].lower() not in ("0", "false"),
         "stored_record": env.get("LIONET_STORED_RECORD") == "1",
+        "country": env.get("LIONET_COUNTRY"),
         "method": env.get("LIONET_METHOD"),
         "models": dict(pair.split("=", 1) for pair in env["LIONET_MODELS"].split(",")) if env.get("LIONET_MODELS") else None,
     }
