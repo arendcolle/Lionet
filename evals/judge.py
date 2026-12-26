@@ -71,12 +71,12 @@ def label(pairs: list[Pair], questions: dict[str, Question], model: str = MODEL,
                  "people": [{"id": f"p{n}", "name": r.name, "said": r.said} for n, r in enumerate(rows, 1)]}
         answer, usd = agent.ask("judge", asked, Labels, model, agent.WEB)
         given = {a.id: a for a in answer.people}
+        new = {row.key(): {"name": row.name, "by": model, **given[f"p{n}"].model_dump(exclude={"id"})}
+               for n, row in enumerate(rows, 1) if f"p{n}" in given}
         with lock:
-            for n, row in enumerate(rows, 1):
-                if f"p{n}" in given:
-                    labels[row.key()] = {"name": row.name, "by": model, **given[f"p{n}"].model_dump(exclude={"id"})}
             path.parent.mkdir(exist_ok=True)
-            path.write_text(json.dumps(labels, indent=1, ensure_ascii=False))
+            # Read again before each write, because another run's judge may have added labels.
+            path.write_text(json.dumps(read(path) | new, indent=1, ensure_ascii=False))
         return usd
 
     with ThreadPoolExecutor(8) as pool:

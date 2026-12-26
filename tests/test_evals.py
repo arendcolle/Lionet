@@ -1,6 +1,10 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
-from evals import scorecard
+from evals import judge, scorecard
 from evals.questions import Question
 
 ASK = Question(id="climate-01", text="Who could speak about the ocean?", domain="climate", role="speak", organizer="company",
@@ -20,6 +24,21 @@ class ScorecardTest(unittest.TestCase):
     def test_the_order_scores_one_with_the_best_people_first_and_less_otherwise(self):
         self.assertEqual(scorecard.ndcg([2, 1, 0], [0, 1, 2]), 1.0)
         self.assertLess(scorecard.ndcg([0, 1, 2], [0, 1, 2]), 1.0)
+
+
+class JudgeTest(unittest.TestCase):
+    def test_labels_another_judge_adds_meanwhile_are_kept(self):
+        """Two judges can work at once, and a run without its labels would look worse than it is."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "labels.json"
+
+            def ask(prompt, asked, schema, model, tools):
+                path.write_text(json.dumps({"climate-01|bob jones": {"score": 2}}))
+                return judge.Labels(people=[{"id": "p1", "score": 1, "now": "", "wrong": "kind", "level": "senior", "why": ""}]), 0.1
+
+            with mock.patch("evals.agent.ask", ask), mock.patch("builtins.print"):
+                judge.label([judge.Pair(question="climate-01", name="Ann Smith", said="")], {"climate-01": ASK}, "sonnet", path)
+            self.assertEqual({k: v["score"] for k, v in judge.read(path).items()}, {"climate-01|bob jones": 2, "climate-01|ann smith": 1})
 
 
 if __name__ == "__main__":
