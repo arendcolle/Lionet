@@ -20,7 +20,7 @@ from lionet.contracts import HttpClient
 from lionet.llm import StructuredLLM, from_settings
 from lionet.steps import redact, setup_logging
 from lionet.store import Store
-from lionet.web import debug, staff
+from lionet.web import checklist, debug, staff
 from lionet.web.parts import error_page
 from lionet.worker import Worker, new_id, now
 
@@ -86,6 +86,7 @@ def create_app(settings: Settings, llm: StructuredLLM | None, http: HttpClient |
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store, app.state.worker = store, worker
     app.include_router(staff.router)
+    app.include_router(checklist.router)
     app.include_router(debug.router)
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 

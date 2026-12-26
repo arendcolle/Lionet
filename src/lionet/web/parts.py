@@ -752,7 +752,7 @@ def data_table(label: str, headers: list[str], rows: list[list[tuple[str, str | 
     )
 
 
-def upload_form(error: str | None) -> Safe:
+def upload_form(error: str | None, action: str = "/imports") -> Safe:
     """The CSV file Field with its hint and Upload; error is the sentence under the field."""
     return h.form(
         h.div(
@@ -766,7 +766,7 @@ def upload_form(error: str | None) -> Safe:
             class_="lionet-field",
         ),
         h.button("Upload", class_="lionet-btn lionet-btn--dark text-control"),
-        method="post", action="/imports", enctype="multipart/form-data",
+        method="post", action=action, enctype="multipart/form-data",
     )
 
 
