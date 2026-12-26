@@ -71,8 +71,9 @@ h1.to { font-size: 24px; line-height: 1.15; letter-spacing: -0.01em; }
 .sure[data-sure="one source"]::before { background: linear-gradient(90deg, var(--small) 50%, transparent 50%); }
 .sure[data-sure="not confirmed"]::before { background: none; }
 .why { margin-top: 14px; font-size: 20px; line-height: 1.4; }
-.small, .flags { font-size: 16px; line-height: 1.4; color: var(--small); margin-top: 14px; }
-.flags { color: var(--ink); font-weight: 550; }
+.small { font-size: 16px; line-height: 1.4; color: var(--small); margin-top: 14px; }
+.mind { margin-top: 12px; font-weight: 700; line-height: 1.3; }
+h1 ~ .colleague { margin-top: 10px; }
 .source { margin-top: 16px; font: 400 22px/1.32 Newsreader, Georgia, serif; }
 .source footer { font: 450 16px/1.4 Archivo, sans-serif; font-stretch: 80%; color: var(--small); margin-top: 5px; }
 .source.none { border: 1.5px dashed var(--small); padding: 12px 14px; font: 600 18px/1.4 Archivo, sans-serif; }
@@ -186,21 +187,26 @@ dialog :focus-visible { outline-color: var(--yellow); }
 .shot .pencil { left: -4px; top: -2px; width: calc(100% + 8px); height: calc(100% + 4px); color: var(--yellow); }
 .no .shot > span, .later .shot > span { position: relative; z-index: 1; }
 .shot .pencil path { stroke-width: 3px; }
+.about { display: none; }
+.others { display: none; }
 .because { display: block; font-size: 14px; line-height: 1.2; font-stretch: 80%; color: var(--yellow); }
 #paper { display: none; }
 
-@media (min-width: 640px) and (max-width: 1079px) {
+@media screen and (min-width: 640px) and (max-width: 1079px) {
   :root { --edge: 7vw; --name: 54px; }
   #acts { grid-template-columns: repeat(2, 280px); }
-  .strip ul { grid-template-columns: repeat(4, 1fr); }
+  .strip ul { grid-template-columns: 1fr 1fr; }
 }
-@media (max-width: 1079px) and (max-height: 760px) {
+@media screen and (max-width: 639px) {
+  .strip ul { grid-template-columns: 1fr; }
+}
+@media screen and (max-width: 1079px) and (max-height: 760px) {
   :root { --name: 33px; }
   html { font-size: 17px; line-height: 1.38; }
   #back:empty { min-height: 0; padding: 0; }
   main { padding-top: 10px; }
   .slot { margin-bottom: 7px; font-size: 16px; }
-  .job, .why, .source, .flags, .small { margin-top: 9px; }
+  .job, .why, .source, .mind, .small { margin-top: 9px; }
   .why { font-size: 18px; line-height: 1.34; }
   .source { font-size: 19.5px; line-height: 1.26; }
   .source footer { margin-top: 3px; }
@@ -211,7 +217,7 @@ dialog :focus-visible { outline-color: var(--yellow); }
   #line { padding-top: 7px; }
   .names { margin-top: 12px; }
 }
-@media (max-width: 1079px) {
+@media screen and (max-width: 1079px) {
   .question .beside-label { display: none; }
   dialog[open] { padding-bottom: 0; display: flex; flex-direction: column; }
   .sheet-top { display: contents; }
@@ -220,7 +226,9 @@ dialog :focus-visible { outline-color: var(--yellow); }
   .strip:first-of-type { margin-top: 18px; }
   .strip a { padding: 5px 7px 6px; }
   .shot { padding: 6px 9px 8px; margin-top: 2px; }
-  .shot .who { font-stretch: 80%; }
+  .strip .about { display: grid; gap: 4px; padding: 4px 9px 6px; font-size: 16px; line-height: 1.3; font-stretch: 88%; }
+  .because { padding: 0 9px 6px; }
+  .about b, .about i { font-style: normal; font-weight: 650; }
 }
 
 @media (hover: hover) {
@@ -230,7 +238,7 @@ dialog :focus-visible { outline-color: var(--yellow); }
 
 @media (min-width: 1080px) {
   :root { --edge: clamp(32px, 9.5vw, 180px); --name: clamp(44px, 7.1vh, 64px); }
-  body { grid-template-rows: auto minmax(0, 600px) auto minmax(0, 1fr) auto; grid-template-areas: "top" "wall" "acts" "." "floor"; }
+  body { grid-template-rows: auto minmax(0, 640px) auto minmax(0, 1fr) auto; grid-template-areas: "top" "wall" "acts" "." "floor"; }
   body > header { grid-template: "today count every" auto "back count every" auto / minmax(0, 1fr) auto auto; gap: 0 28px; padding: 28px 32px 0 var(--edge); background: none; pointer-events: none; }
   body > header > * { pointer-events: auto; }
   #everyone { margin-bottom: -200px; padding: 9px 14px 14px; gap: 9px; font-size: 18px; }
@@ -239,9 +247,9 @@ dialog :focus-visible { outline-color: var(--yellow); }
   #today, #count { font-size: 17px; }
   #count { max-width: 270px; text-align: right; }
   #back { min-height: 40px; padding-top: 6px; font-size: 17px; }
-  main { padding-block: 22px 16px; }
+  main { padding-block: 18px 8px; }
   .label { max-width: none; display: grid; grid-template-columns: 560px minmax(0, 330px); gap: 0 clamp(40px, 7vw, 110px); }
-  .label.nothing, .label.full, .label.nobody, .label.course, .label.closed, .label.error, .label.wait, .label.round, .label.empty { grid-template-columns: 780px; }
+  .label.nothing, .label.crossed, .label.full, .label.nobody, .label.course, .label.closed, .label.error, .label.wait, .label.round, .label.empty { grid-template-columns: 780px; }
   .question { grid-template-columns: 640px minmax(0, 300px); }
   .written input, .written textarea { font-size: 34px; }
   .stepper input { font-size: 68px; }
@@ -253,6 +261,21 @@ dialog :focus-visible { outline-color: var(--yellow); }
   .nothing .why, .full .why, .nobody .why, .course .why, .closed .why, .error .why, .wait .why, .round .why, .empty .why { max-width: 560px; }
   .job { font-size: 19px; margin-top: 18px; }
   .beside-label { padding-top: 44px; }
+  .person, .visit { grid-template-columns: 560px minmax(0, 560px); column-gap: 56px; margin-right: calc(32px - var(--edge)); }
+  .person .beside-label, .visit .beside-label { padding-top: 84px; }
+  .person .why, .visit .why { margin-top: 11px; font-size: 20px; line-height: 1.36; }
+  .person .job, .visit .job, .person .source, .visit .source, .person .else, .visit .else { margin-top: 12px; }
+  .hang .colleague .pencil { width: 300px; margin: 1px 0 2px; }
+  .others { display: block; }
+  .more:not([hidden]) + .others { display: none; }
+  .others h2 { font-size: 18px; font-stretch: 80%; font-weight: 600; margin-bottom: 8px; }
+  .others ul { list-style: none; padding: 0; }
+  .others li { display: grid; grid-template-columns: 178px minmax(0, 1fr); gap: 16px; padding: 5px 0 6px; border-top: 1px solid #c9c9c4; font-size: 16px; line-height: 1.28; font-stretch: 88%; }
+  .others a { font-weight: 650; text-decoration-thickness: 1px; }
+  .others li span, .others b, .others i { display: block; }
+  .others div:first-child span { color: var(--small); }
+  .others b { font-weight: 700; }
+  .others i { font-style: normal; font-weight: 550; color: var(--red); }
   .beside-label .colleague { margin: 0 0 34px; font-size: 32px; line-height: 1.12; }
   .beside-label .colleague .pencil { height: 14px; margin: 3px 0 6px; }
   .beside-label .colleague .pencil path { stroke-width: 4px; }
@@ -301,7 +324,7 @@ dialog :focus-visible { outline-color: var(--yellow); }
 }
 
 @media print {
-  @page { size: A4 portrait; margin: 11mm 14mm; }
+  @page { size: A4 portrait; margin: 9mm 12mm; }
   @page sheet { size: A4 landscape; margin: 10mm; }
   html, body { background: #fff; height: auto; display: block; font-size: 10.5pt; line-height: 1.32; }
   body > :not(#paper):not(.defs) { display: none !important; }
@@ -310,12 +333,12 @@ dialog :focus-visible { outline-color: var(--yellow); }
   #paper h1 { font-size: 21pt; line-height: 1.05; }
   #paper header p { font-size: 12pt; margin-top: 1.5mm; }
   #paper .to { margin: 2mm 0 0; color: var(--small); }
-  #paper .guests { margin-top: 4mm; }
-  #paper article { display: grid; grid-template-columns: 57mm 1fr 21mm; gap: 4mm; padding: 1.4mm 0 1.6mm; border-top: 0.5pt solid #999; break-inside: avoid; }
+  #paper .guests { margin-top: 3mm; }
+  #paper article { display: grid; grid-template-columns: 56mm 1fr 21mm; gap: 3mm; padding: 1.2mm 0 1.4mm; border-top: 0.5pt solid #999; break-inside: avoid; }
   #paper h3 { font-size: 11pt; line-height: 1.12; font-stretch: 106%; font-weight: 640; }
   #paper article p { font-size: 9.6pt; line-height: 1.25; }
   #paper .small { font-size: 8.4pt; margin-top: 0.7mm; }
-  #paper .place { font-stretch: 80%; text-align: right; }
+  #paper .place { font-stretch: 70%; text-align: right; }
   #paper .answer { font-weight: 650; }
   #paper .also { margin-top: 3mm; font-size: 9pt; }
   body[data-print="sheet"] #paper { page: sheet; }

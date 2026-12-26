@@ -2,8 +2,9 @@ import { load, memory, play } from "../shared/lionet.js";
 import { html as letterHtml, letter, own, plain } from "./letters.js";
 import { mark, smallSheet, strike } from "./pencil.js";
 import { fillPaper } from "./paper.js";
-import { LARGE, REASONS, ROUND, TODAY, answersDue, empty, free, invited, lettersDay, now, open, pick, places, proposeStage, replay, seatsFor } from "./state.js";
-import { Number_, addDays, capital, date, daysBetween, kindCount, longWeekday, month, nobodyYet, number, plural, polite, safe, sum, weekday, workday } from "./words.js";
+import { notes, past, twin, warnings } from "./record.js";
+import { LARGE, REASONS, ROUND, TODAY, answersDue, because, empty, free, invited, lettersDay, now, open, pick, places, proposeStage, queue, replay, seatsFor, unseen } from "./state.js";
+import { Number_, addDays, capital, date, daysBetween, kindCount, longWeekday, nobodyYet, number, plural, polite, safe, sum, weekday, workday } from "./words.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const options = new URLSearchParams(location.search);
@@ -16,6 +17,7 @@ const sheet = $("#sheet");
 const data = await load();
 const event = data.event;
 const noun = event.title.split(" ")[0].toLowerCase();
+const head = event.host_title.split(" ")[0].toLowerCase();
 const example = event.question.replace(/^Who should we invite to (.)([^?]*)\?/, (_, a, rest) => `${a.toUpperCase()}${rest}.`);
 
 // A state opened from the address leaves the user's own evening alone.
@@ -28,6 +30,7 @@ let stopSearch = () => {};
 let looking = null;
 let stagePick = null;
 let absent = null;
+let out = new Set();
 let hungAt = 0;
 let moving = false;
 let drawn = null;
@@ -61,7 +64,7 @@ function arrived() {
   const s = state();
   const waits = ["wait", "nothing", "empty", "full"].includes(wall.dataset.task);
   if (!location.hash && waits && !moving) draw();
-  else footer(s), header(s);
+  else footer(s), header(s), fillOthers(s);
   if (sheet.open) fillSheet(s);
 }
 
@@ -73,9 +76,15 @@ function finishSearch() {
 
 // ---- What the user does
 
+function clearMarks() {
+  stagePick = absent = null;
+  out = new Set();
+}
+
 function act(action, { leave } = {}) {
   if (moving || performance.now() - hungAt < 280) return;
   mem.log.push(action);
+  clearMarks();
   mem.wall = null;
   returned = false;
   save();
@@ -107,7 +116,10 @@ function done(s) {
     course: () => (a.yes ? "I changed the order." : "The order stays as it was."),
     leave: () => `${seat.label}: ${plural(a.n, "place stays", "places stay")} empty.`,
     stop: () => `${capital(plural(empty(s), "place stays", "places stay"))} empty.`,
-    write: () => "Choosing is done.",
+    shown: () => `The list is with the ${head}.`,
+    write: () => `The ${head} approves the list.`,
+    cross: () => `The ${head} crossed out ${many(a.out)}.`,
+    said: () => `${name}: crossed out by the ${head}.`,
     rest: () => `Put off until ${weekday(a.until)}.`,
     round: () => "",
     stage: () => `${capital(number(a.ids.length))} on stage.`,
@@ -131,29 +143,35 @@ function quote(fact) {
   return `<blockquote class="source"><p>${safe(fact.quote)}</p><footer>${source(fact.source)}</footer></blockquote>`;
 }
 
-function colleague(p) {
-  const row = data.old_list_check.find((r) => r.state !== "duplicate" && data.old_list.find((o) => o.row === r.row && (o.name === p.name || r.now === p.name)));
-  const remark = data.old_list.find((o) => o.row === row?.row)?.remark;
-  const notes = [];
-  if (p.known) notes.push([`${data.colleague[p.known.by].name}, who has known this guest since ${p.known.since}`, p.known.note]);
-  if (remark && !p.known) notes.push(["In your office's guest list", remark]);
-  return notes.map(([who, note]) => said(note, who)).join("");
-}
+const colleague = (p) => notes(data, p).map((n) => said(n.note, n.who ? `${n.who}, who has known this guest since ${n.since}` : "In your office's guest list")).join("");
 
 // What people wrote: red pencil over a line drawn by hand.
 const said = (words, who) => `<figure class="colleague"><p>${safe(words)}</p>${mark("line", words)}<figcaption>${safe(who)}</figcaption></figure>`;
 
-const OUTCOME = { came: "Came to", spoke: "Spoke at", declined: "Sent regrets for", "no answer": "Did not answer for" };
-const past = (h) => `${OUTCOME[h.outcome]} the ${h.event.charAt(0).toLowerCase()}${h.event.slice(1)}, ${month(h.date)}`;
+const work = (p) => (p.org === "Independent" ? "Works independently" : p.org);
 
-function person(p, { struck } = {}) {
+// The warnings come before everything else, so that nobody decides without them.
+function person(p, s, { struck } = {}) {
   const [job] = p.facts;
-  const flags = p.flags.map((f) => capital(f)).join(". ");
+  const mind = warnings(data, s, p);
   return `<h1 tabindex="-1"><span class="name${struck ? " struck" : ""}">${breakable(p.name)}</span></h1>
-    <p class="job">${safe(p.role)}<br>${safe(p.org === "Independent" ? "Works independently" : p.org)}, ${safe(p.city)} ${sure(job.state)}</p>
-    <p class="why">${safe(p.reason)}${p.link ? ` ${safe(p.link)}` : ""}</p>
-    ${quote(job)}
-    ${flags ? `<p class="flags">${safe(flags)}.</p>` : ""}`;
+    ${mind.length ? `<p class="mind">${mind.map((w) => `${safe(w)}.`).join("<br>")}</p>` : ""}${colleague(p)}
+    <p class="job">${safe(p.role)}<br>${safe(work(p))}, ${safe(p.city)} ${sure(job.state)}</p>
+    <p class="why">${safe(p.reason)}${p.link ? ` ${safe(p.link)}` : ""}${p.flags.includes("speaks Dutch") ? " Speaks Dutch." : ""}</p>
+    ${quote(job)}`;
+}
+
+// Everyone else for the same place, to compare without a press.
+function others(p, s) {
+  const ids = queue(data, s, context(), p.kind, p.id);
+  if (!ids.length) return `<h2>Nobody else is ready for this place${mem.finishedAt ? "" : " yet"}.</h2>`;
+  return `<h2>Also ready for this place</h2><ul>${ids.map((id) => data.person[id]).map((x) => `<li><div><a href="#p=${x.id}">${safe(x.name)}</a><span>${safe(work(x))}</span></div><div>${about(x, s)}</div></li>`).join("")}</ul>`;
+}
+const about = (p, s) => `<span class="reason">${safe(p.reason)}</span>${warnings(data, s, p).map((w) => `<b>${safe(w)}.</b>`).join("")}${notes(data, p).map((n) => `<i>${safe(n.note)}</i>`).join("")}`;
+
+function fillOthers(s) {
+  const p = data.person[wall.dataset.person];
+  if (p && !moving) $(".others", wall).innerHTML = others(p, s);
 }
 
 // A name may break after a hyphen, and nowhere else inside a word.
@@ -251,12 +269,12 @@ const views = {
     const where = seat.count === 1 ? `${seat.label}, one place` : `${seat.label}, place ${taken + 1} of ${seat.count}`;
     const slot = t.of ? `For the place of <span class="gone">${safe(data.person[t.of].name)}</span>` : t.again ? `You put this person off earlier. ${where}` : t.same ? `For the same place. ${where}` : where;
     const days = daysBetween(s.today, mem.brief.date);
-    const ready = t.of ? `<p class="small">Checked on ${date(TODAY)} with the others, and kept ready. ${days < 14 ? `The ${noun} is in ${plural(days, "day", "days")}, so telephone before you write.` : `The ${noun} is in ${plural(Math.floor(days / 7), "week", "weeks")}.`}</p>` : "";
+    const ready = t.of && s.writing ? `<p class="small">Checked on ${date(TODAY)} with the others, and kept ready. The ${head} has not seen this name. ${days < 14 ? `The ${noun} is in ${plural(days, "day", "days")}, so telephone before you write.` : `The ${noun} is in ${plural(Math.floor(days / 7), "week", "weeks")}.`}</p>` : "";
     return {
-      slot, more: p,
-      body: person(p) + ready,
+      slot, more: p, others: true,
+      body: person(p, s) + ready,
       acts: [
-        { label: t.of ? "Invite, and write the letter" : "Invite", key: "I", main: true, run: () => act({ t: "invite", id: p.id, ...(t.of && { write: true }) }) },
+        { label: t.of && s.writing ? "Invite, and write the letter" : "Invite", key: "I", main: true, run: () => act({ t: "invite", id: p.id, ...(t.of && s.writing && { write: true }) }) },
         { label: "Not this time", key: "N", run: () => act({ t: "no", id: p.id }) },
         { label: "Later", key: "L", run: () => act({ t: "later", id: p.id }) },
       ],
@@ -330,18 +348,52 @@ const views = {
     };
   },
 
+  // The head sees the list before a letter goes out.
   full(t, s) {
     const [n, blank] = [invited(s).length, empty(s)];
     const day = lettersDay(mem.brief);
-    const early = day > s.today;
+    const ids = unseen(s);
+    const first = ids.length === n;
     return {
-      body: `<h1 tabindex="-1" class="said">${blank ? `${capital(all(n))}, ${plural(blank, "place", "places")} empty.` : `${capital(plural(places(s), "place", "places"))}, ${all(n)}.`} You can stop choosing.</h1>
-        <p class="why">${early ? `The letters should go out by ${weekday(day)}, eight weeks before the ${noun}.` : "The letters should go out now."}</p>
-        ${places(s) > LARGE ? "" : `<ul class="names">${s.seats.flatMap((seat) => invited(s, seat.kind)).map((id) => `<li>${safe(data.person[id].name)}</li>`).join("")}</ul>`}`,
+      body: `<h1 tabindex="-1" class="said">${blank ? `${capital(all(n))}, ${plural(blank, "place", "places")} empty.` : `${capital(plural(places(s), "place", "places"))}, ${all(n)}.`} ${first ? `Now the ${head}.` : `The ${head} has not seen ${number(ids.length)} of them.`}</h1>
+        <p class="why">${first ? `Show the ${head} the list before you write. ` : ""}${day > s.today ? `The letters should go out by ${weekday(day)}, eight weeks before the ${noun}.` : "The letters should go out now."}</p>
+        ${places(s) > LARGE ? "" : `<ul class="names">${ids.map((id) => `<li>${safe(data.person[id].name)}</li>`).join("")}</ul>`}`,
       acts: [
-        { label: "Write the letters", main: true, run: () => act({ t: "write" }) },
-        { label: `Print the list for the ${event.host_title.split(" ")[0].toLowerCase()}`, run: () => print("list") },
-        { label: "Not today", run: () => act({ t: "rest", until: early ? day : workday(addDays(s.today, 1)) }) },
+        { label: `Print the list for the ${head}`, main: true, run: () => { print("list"); act({ t: "shown" }); } },
+        { label: `The ${head} has answered`, run: () => act({ t: "shown" }) },
+        { label: "Not today", run: () => act({ t: "rest", until: workday(addDays(s.today, 1)) }) },
+      ],
+    };
+  },
+
+  head(t, s) {
+    const ids = unseen(s);
+    const before = invited(s).length - ids.length;
+    const gone = ids.filter((id) => out.has(id));
+    const kept = ids.length - gone.length;
+    const label = !gone.length ? ({ 1: "Approved", 2: "Both approved" }[ids.length] ?? `All ${number(ids.length)} approved`) : `${kept ? `${capital(number(kept))} approved, ` : ""}${kept ? number(gone.length) : capital(number(gone.length))} crossed out`;
+    return {
+      list: true, slot: `The list is with the ${head}`,
+      body: `<h1 tabindex="-1" class="said">What did the ${head} say?</h1><p class="why">${before ? `The other ${number(before)} ${before === 1 ? "is" : "are"} approved. ` : ""}Tap a name to cross it out.</p>${rows(ids, (id) => !out.has(id), "Approved", "Crossed out", s)}`,
+      acts: [
+        { label, main: true, run: () => act(gone.length ? { t: "cross", out: gone } : { t: "write" }) },
+        { label: "No answer yet", run: () => act({ t: "rest", until: workday(addDays(s.today, 1)) }) },
+      ],
+      ready: () => onRows((id) => (out.has(id) ? out.delete(id) : out.add(id))),
+    };
+  },
+
+  crossed({ id }) {
+    const p = data.person[id];
+    const keep = (text) => act({ t: "said", id, text }, { leave: true });
+    return {
+      slot: `Crossed out by the ${head}`,
+      body: `<h1 tabindex="-1"><span class="name">${breakable(p.name)}</span></h1>
+        <p class="why"><label for="said">What was the reason? Write it as the ${head} said it.</label></p>
+        <div class="written"><textarea id="said" rows="2"></textarea>${mark("line", "said")}</div>`,
+      acts: [
+        { label: "Keep the reason", main: true, run: () => ($("#said").value.trim() ? keep($("#said").value.trim()) : $("#said").focus()) },
+        { label: "No reason given", run: () => keep("") },
       ],
     };
   },
@@ -355,7 +407,7 @@ const views = {
       body: `<h1 tabindex="-1" class="said">Who are the ${number(n)} on stage?</h1>
         <p class="why">I marked one from each of the first ${number(n)} kinds. Tap to change it. Each of them gets a letter of their own.</p>
         ${rows(invited(s), (id) => stagePick.has(id), "On stage", "Front rows", s)}`,
-      acts: [{ label: off ? (off > 0 ? `${capital(number(off))} too many` : `Mark ${number(-off)} more`) : `These ${number(n)}`, main: true, off: !!off, run: () => { const ids = [...stagePick]; stagePick = null; act({ t: "stage", ids }); } }],
+      acts: [{ label: off ? (off > 0 ? `${capital(number(off))} too many` : `Mark ${number(-off)} more`) : `These ${number(n)}`, main: true, off: !!off, run: () => act({ t: "stage", ids: [...stagePick] }) }],
       ready: () => onRows((id) => (stagePick.has(id) ? stagePick.delete(id) : stagePick.add(id))),
     };
   },
@@ -415,7 +467,7 @@ const views = {
     const later = Object.values(s.people).filter((p) => p.mark === "later").length;
     const last = t.until > mem.brief.date;
     const then = last ? `${capital(all(n))} ${n === 1 ? "comes" : "come"}. The day after the ${noun} I ask who was there.`
-      : t.until === lettersDay(mem.brief) && !s.writing ? "I bring you the letters then."
+      : !s.writing && free(s) < 1 ? (s.shown ? `I ask then what the ${head} said.` : `I bring you the list for the ${head} then.`)
       : out ? `${capital(plural(out, "letter waits", "letters wait"))} for an answer. If one comes sooner, tap the name under Everyone.`
       : later ? `You put off ${all(later)}. I bring ${later === 1 ? "that name" : "them"} back then.` : "";
     return { bare: true, body: `<h1 tabindex="-1" class="said">Nothing needs you until ${weekday(t.until)}.</h1>${then ? `<p class="small">${then}</p>` : ""}` };
@@ -430,7 +482,7 @@ const views = {
     return {
       list: true, slot: `The day after the ${noun}`,
       body: `<h1 tabindex="-1" class="said">${silent.length ? "Who came?" : "Everyone came. Tap who did not."}</h1>${silent.length ? `<p class="why">${silent.length < ids.length ? `I marked the ${number(ids.length - silent.length)} who said yes. ` : ""}${Number_(silent.length)} never answered. Tap a name to change it.</p>` : ""}${rows(ids, (id) => !absent.has(id), "Came", "Did not come", s, (id) => (s.people[id].answer === "comes" ? "" : "Never answered"))}`,
-      acts: [{ label: n === 0 ? "Nobody came" : absent.size ? `${Number_(n)} came` : "Everyone came", main: true, run: () => { const gone = [...absent]; absent = null; act({ t: "came", ids, absent: gone }); } }],
+      acts: [{ label: n === 0 ? "Nobody came" : absent.size ? `${Number_(n)} came` : "Everyone came", main: true, run: () => act({ t: "came", ids, absent: [...absent] }) }],
       ready: () => onRows((id) => (absent.has(id) ? absent.delete(id) : absent.add(id))),
     };
   },
@@ -465,13 +517,13 @@ const views = {
     let [slot, buttons] = [`${s.seats.find((x) => x.kind === p.kind)?.label ?? ""}, not decided yet`, [invite, no, later]];
     if (p.verdict === "no") [slot, buttons] = ["Looked at, not proposed", []];
     else if (s.closed) [slot, buttons] = [m.came ? "Came" : m.came === false ? "Did not come" : word(p, s), []];
-    else if (m.mark === "no") [slot, buttons] = [`Not this time${m.why && m.why !== "none" ? `: ${REASONS[m.why].toLowerCase()}` : ""}`, [{ ...invite, label: over ? invite.label : "Invite after all" }, later]];
+    else if (m.mark === "no") [slot, buttons] = [`${word(p, s)}${m.by ? ` by the ${head}` : ""}${because(m) ? `: ${m.by ? safe(because(m)) : because(m).toLowerCase()}` : ""}`, [{ ...invite, label: over ? invite.label : "Invite after all" }, later]];
     else if (m.mark === "later") [slot, buttons] = ["You put this person off", [invite, no]];
     else if (m.mark === "regrets") [slot, buttons] = [`Sent regrets on ${date(m.answered)}`, [{ label: "Comes after all", run: () => act({ t: "comes", id }) }]];
     else if (m.answer === "comes") [slot, buttons] = [`Comes. Answered by ${date(m.answered)}`, [read, { label: "Sent regrets after all", run: () => act({ t: "regrets", id }, { leave: true }) }]];
     else if (m.sent) [slot, buttons] = [`Letter sent on ${date(m.sent)}, no answer yet`, [{ label: "Comes", main: true, run: () => act({ t: "comes", id }) }, { label: "Sent regrets", run: () => act({ t: "regrets", id }, { leave: true }) }, read]];
     else if (m.mark === "invited") [slot, buttons] = [`Invited on ${date(m.on)}, no letter yet`, [no, later, read]];
-    return { slot, more: p, struck: m.mark === "regrets", body: person(p, { struck: m.mark === "regrets" }), acts: [...buttons, back] };
+    return { slot, more: p, others: p.verdict !== "no" && (!m.mark || m.mark === "later"), body: person(p, s, { struck: m.mark === "regrets" }), acts: [...buttons, back] };
   },
 
   read({ id }, s) {
@@ -493,7 +545,7 @@ function rows(ids, on, yes, no, s, note = () => "") {
   const kinds = s.seats.filter((seat) => ids.some((id) => s.kindOf(id) === seat.kind));
   return `<div class="groups">${kinds.map((seat) => `<section><h2>${safe(seat.label)}</h2><ul class="rows">${ids.filter((id) => s.kindOf(id) === seat.kind).map((id) => {
     const p = data.person[id];
-    return `<li><button type="button" data-row="${id}" aria-pressed="${on(id)}"><span class="who">${safe(p.name)}<small>${note(id) || safe(p.role)}</small></span><span class="word">${on(id) ? yes : no}</span></button></li>`;
+    return `<li><button type="button" data-row="${id}" aria-pressed="${on(id)}"><span class="who">${on(id) || no !== "Crossed out" ? safe(p.name) : `<span class="gone">${safe(p.name)}</span>`}<small>${note(id) || safe(p.role)}</small></span><span class="word">${on(id) ? yes : no}</span></button></li>`;
   }).join("")}</ul></section>`).join("")}</div>`;
 }
 
@@ -520,31 +572,31 @@ function address(p) {
 
 function beside(t, s, people, already) {
   const [p] = people;
-  const notes = [];
+  const lines = [];
   if (people.length > 1) {
     const known = people.filter((x) => address(x).use).length;
-    notes.push(`<p>Your mail opens with ${plural(known, "address", "addresses")} from your own list, in Bcc, so that the guests do not see each other. I have none for the other ${number(people.length - known)}.</p>`);
-    notes.push(`<details><summary>The ${number(people.length)} names</summary><p>${people.map((x) => safe(x.name)).join("<br>")}</p></details>`);
-    return `<aside class="beside">${notes.join("")}</aside>`;
+    lines.push(`<p>Your mail opens with ${plural(known, "address", "addresses")} from your own list, in Bcc, so that the guests do not see each other. I have none for the other ${number(people.length - known)}.</p>`);
+    lines.push(`<details><summary>The ${number(people.length)} names</summary><p>${people.map((x) => safe(x.name)).join("<br>")}</p></details>`);
+    return `<aside class="beside">${lines.join("")}</aside>`;
   }
-  notes.push(`<p>${address(p).text}</p>`);
-  if (!p.title || p.title === "Editor") notes.push("<p>I found no form of address, so the letter uses the full name.</p>");
-  if (t.instead) notes.push("<p>The letter does not say that another guest was asked first.</p>");
+  lines.push(`<p>${address(p).text}</p>`);
+  if (!p.title || p.title === "Editor") lines.push("<p>I found no form of address, so the letter uses the full name.</p>");
+  if (t.instead) lines.push("<p>The letter does not say that another guest was asked first.</p>");
   if (t.type !== "reminder") {
-    if (!already) notes.push("<p>It names no other guest, because nobody has said yes.</p>");
-    if (p.flags.includes("speaks Dutch")) notes.push("<p>Speaks Dutch. You could add a line by hand.</p>");
+    if (!already) lines.push("<p>It names no other guest, because nobody has said yes.</p>");
+    if (p.flags.includes("speaks Dutch")) lines.push("<p>Speaks Dutch. You could add a line by hand.</p>");
     const critic = p.flags.find((f) => f.includes("critic"));
-    if (critic) notes.push(`<p>${capital(safe(critic))}. Tell the ${safe(event.host_title.toLowerCase())} before this goes out.</p>`);
-    const twin = p.flags.some((f) => f.includes("family name")) && data.people.find((x) => x.id !== p.id && x.name.split(" ").at(-1) === p.name.split(" ").at(-1) && s.people[x.id]?.mark === "invited");
-    if (twin) notes.push(`<p>${safe(twin.name)} is on the list too. Check that each gets the right letter.</p>`);
+    if (critic && !s.people[p.id]?.approved) lines.push(`<p>${capital(safe(critic))}. Tell the ${safe(event.host_title.toLowerCase())} before this goes out.</p>`);
+    const other = twin(data, s, p);
+    if (other) lines.push(`<p>${safe(other.name)} is on the list too. Check that each gets the right letter.</p>`);
     const o = own(p);
     if (t.type !== "group" && o) {
-      notes.push(`<h2>What the letter rests on</h2><ul>${o.rests.map((i) => `<li>${safe(p.facts[i].says)} ${sure(p.facts[i].state)}<br><span class="small">${source(p.facts[i].source)}</span></li>`).join("")}${o.record ? p.history.map((h) => `<li>${safe(past(h))}.<br><span class="small">Your own record</span></li>`).join("") : ""}</ul>`);
-      if (o.left) notes.push(`<h2>What I left out</h2><p>${safe(o.left)}</p>`);
+      lines.push(`<h2>What the letter rests on</h2><ul>${o.rests.map((i) => `<li>${safe(p.facts[i].says)} ${sure(p.facts[i].state)}<br><span class="small">${source(p.facts[i].source)}</span></li>`).join("")}${o.record ? p.history.map((h) => `<li>${safe(past(h))}.<br><span class="small">Your own record</span></li>`).join("") : ""}</ul>`);
+      if (o.left) lines.push(`<h2>What I left out</h2><p>${safe(o.left)}</p>`);
     }
-    if (t.type !== "group" && !o) notes.push("<p>I have no sentence about this guest that I would sign. Add one of your own.</p>");
+    if (t.type !== "group" && !o) lines.push("<p>I have no sentence about this guest that I would sign. Add one of your own.</p>");
   }
-  return `<aside class="beside">${notes.join("")}${colleague(p)}</aside>`;
+  return `<aside class="beside">${lines.join("")}${colleague(p)}</aside>`;
 }
 
 function settle() {
@@ -574,7 +626,7 @@ function restart(brief) {
   mem = fresh();
   if (brief) mem.brief = brief;
   progress = "";
-  stagePick = absent = null;
+  clearMarks();
   store.clear();
   history.replaceState(null, "", location.pathname + location.search);
   draw();
@@ -678,10 +730,10 @@ const unsentLeft = (s) => invited(s).some((id) => !s.people[id].sent);
 
 const word = (p, s) => {
   const m = s.people[p.id];
-  if (!m?.mark) return location.hash === "" && wall.dataset.person === p.id ? "On the wall now" : "Not seen yet";
+  if (!m?.mark) return "Not seen yet";
   if (m.came === true) return "Came";
   if (m.came === false) return "Did not come";
-  if (m.mark === "no") return "Not this time";
+  if (m.mark === "no") return m.by ? "Crossed out" : "Not this time";
   if (m.mark === "later") return "Later";
   if (m.mark === "regrets") return "Sent regrets";
   if (m.answer === "comes") return "Comes";
@@ -691,8 +743,8 @@ const MARK = { invited: "ring", no: "cross", later: "dash", regrets: "line" };
 
 export function frameHtml(p, s, words) {
   const m = s.people[p.id];
-  const why = m?.mark === "no" && m.why && m.why !== "none" ? `<span class="because">${REASONS[m.why]}</span>` : "";
-  return `<span class="edge"><span>${frame[p.id]}</span><span class="word">${words}</span></span><span class="shot"><span class="who">${safe(p.name)}</span><span class="job">${safe(p.role)}</span>${m?.mark ? mark(MARK[m.mark], p.id) : ""}</span>${why}`;
+  const why = m?.mark === "no" && because(m) ? `<span class="because">${safe(because(m))}</span>` : "";
+  return `<span class="edge"><span>${frame[p.id]}</span><span class="word">${words}</span></span><span class="shot"><span class="who">${safe(p.name)}</span><span class="job">${safe(p.role)}</span>${m?.mark ? mark(MARK[m.mark], p.id) : ""}</span><span class="about"><span>${safe(work(p))}</span>${about(p, s)}</span>${why}`;
 }
 
 export function strips(s) {
@@ -707,6 +759,7 @@ export function strips(s) {
 function fillSheet(s) {
   const { rows: kinds, not } = strips(s);
   const top = sheet.scrollTop;
+  const here = (p) => p.id === wall.dataset.person;
   const stop = !s.writing && !s.closed && free(s) > 0 && invited(s).length > 0;
   sheet.innerHTML = `<div class="sheet-top">
       <h2 id="sheet-title">Everyone</h2>
@@ -719,7 +772,7 @@ function fillSheet(s) {
       </div>
     </div>
     ${kinds.map(({ seat, n, left, people }) => `<section class="strip"><h3>${safe(seat.label)}<span>${n} of ${seat.count - left}${left ? `, ${number(left)} left empty` : ""}</span></h3>
-      <ul>${people.map((p) => `<li><a href="#p=${p.id}" data-id="${p.id}" class="${s.people[p.id]?.mark ?? (word(p, s) === "Not seen yet" ? "open" : "current")}">${frameHtml(p, s, word(p, s))}</a></li>`).join("")}${people.length ? "" : `<li class="blank">${mem.finishedAt ? "Nobody found." : "Nobody checked yet."}</li>`}</ul></section>`).join("")}
+      <ul>${people.map((p) => `<li><a href="#p=${p.id}" data-id="${p.id}" class="${s.people[p.id]?.mark ?? (here(p) ? "current" : "open")}">${frameHtml(p, s, here(p) ? "On the wall now" : word(p, s))}</a></li>`).join("")}${people.length ? "" : `<li class="blank">${mem.finishedAt ? "Nobody found." : "Nobody checked yet."}</li>`}</ul></section>`).join("")}
     ${not.length ? `<section class="strip not"><h3>Looked at, not proposed</h3><ul>${not.map((p) => `<li><a href="#p=${p.id}" data-id="${p.id}"><span class="edge"><span>${frame[p.id]}</span></span><span class="shot"><span class="who">${safe(p.name)}</span><span class="job">${safe(p.reason)}</span></span></a></li>`).join("")}</ul></section>` : ""}`;
   sheet.scrollTop = top;
   sheet.onclick = (e) => {
@@ -737,6 +790,7 @@ function openSheet() {
   const from = $("#everyone").getBoundingClientRect();
   sheet.showModal();
   sheet.scrollTop = 0;
+  if (innerWidth < 1080) $(".current", sheet)?.closest(".strip").scrollIntoView();
   if (!still.matches) sheet.animate([{ clipPath: `inset(${from.top}px ${innerWidth - from.right}px ${innerHeight - from.bottom}px ${from.left}px)` }, { clipPath: "inset(0)" }], { duration: 220, easing: "cubic-bezier(.2,.7,.2,1)" });
 }
 const closeSheet = () => { location.hash = ""; };
@@ -756,7 +810,7 @@ function current(s) {
 function label(t, s, view) {
   const el = document.createElement("div");
   el.className = `label ${t.is}${view.letter ? " letter" : ""}${view.list ? " list" : ""}${view.bare ? " bare" : ""}`;
-  el.innerHTML = `<div class="hang">${view.slot ? `<p class="slot">${view.slot}</p>` : ""}${view.body}${view.more ? elseButton("wide") : ""}</div>${view.more ? `<div class="beside-label">${colleague(view.more)}${elseButton("narrow")}${more(view.more)}</div>` : view.aside ? `<div class="beside-label">${view.aside}</div>` : ""}`;
+  el.innerHTML = `<div class="hang">${view.slot ? `<p class="slot">${view.slot}</p>` : ""}${view.body}${view.more ? elseButton("wide") : ""}</div>${view.more ? `<div class="beside-label">${elseButton("narrow")}${more(view.more)}<div class="others">${view.others ? others(view.more, s) : ""}</div></div>` : view.aside ? `<div class="beside-label">${view.aside}</div>` : ""}`;
   el.querySelectorAll(".else").forEach((button) => (button.onclick = () => {
     const panel = el.querySelector(".more");
     panel.hidden = !panel.hidden;
@@ -825,7 +879,7 @@ async function draw({ leave = false, quiet = false } = {}) {
   view.ready?.();
   if (sheet.open) fillSheet(s);
   if (!quiet) (next.querySelector("textarea, #places") ?? next.querySelector("h1"))?.focus({ preventScroll: true });
-  hungAt = performance.now();
+  if (!quiet) hungAt = performance.now();
   below();
 }
 
@@ -886,7 +940,7 @@ addEventListener("hashchange", () => {
 sheet.addEventListener("cancel", (e) => { e.preventDefault(); closeSheet(); });
 addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-  if (e.target.id === "occasion" && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); acts.querySelector(".main").click(); return; }
+  if (e.target.matches("#occasion, #said") && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); acts.querySelector(".main").click(); return; }
   if (e.target.matches("input") && e.key === "Enter" && mem.step < 4) { e.target.dispatchEvent(new Event("change")); acts.querySelector(".main").click(); return; }
   if (e.target.matches("input, textarea")) return;
   const key = e.key.toLowerCase();

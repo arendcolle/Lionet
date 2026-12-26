@@ -12,6 +12,9 @@ export const REASONS = {
   none: "No reason",
 };
 
+// Why someone is not on the list, in the words of whoever said no.
+export const because = (m) => (m.by === "head" ? m.said : m.why && m.why !== "none" ? REASONS[m.why] : "") || "";
+
 export const lettersDay = (brief) => addDays(brief.date, -56);
 
 // The places per kind, scaled when the user asks for another number than the example has.
@@ -27,13 +30,14 @@ export function seatsFor(data, places) {
 export function replay(data, brief, log) {
   const s = {
     today: TODAY, people: {}, seats: seatsFor(data, brief.places), left: {}, gaps: [], reasons: {}, course: {},
-    asking: null, same: null, writing: false, rest: null, stage: null, seen: 0, asked: 0, closed: false,
+    asking: null, crossed: [], same: null, shown: false, writing: false, rest: null, stage: null, seen: 0, asked: 0, closed: false,
   };
   const at = (id) => (s.people[id] ??= {});
   const kind = (s.kindOf = (id) => data.person[id].kind);
   const invite = (id) => {
     const gap = s.gaps.find((g) => g.kind === kind(id) && !g.by);
-    Object.assign(at(id), { mark: "invited", on: s.today, instead: gap?.of ?? null });
+    Object.assign(at(id), { mark: "invited", on: s.today, instead: gap && at(gap.of).mark === "regrets" ? gap.of : null });
+    s.shown = false;
     if (gap) {
       gap.by = id;
       if (s.stage?.includes(gap.of)) s.stage = s.stage.map((x) => (x === gap.of ? id : x));
@@ -41,11 +45,12 @@ export function replay(data, brief, log) {
     s.same = null;
   };
   const send = (ids) => ids.forEach((id) => Object.assign(at(id), { sent: s.today, ask: workday(addDays(s.today, 7)), asks: 0 }));
+  const approve = () => Object.values(s.people).filter((p) => p.mark === "invited").forEach((p) => (p.approved = true));
   const unsent = () => Object.keys(s.people).filter((id) => at(id).mark === "invited" && !at(id).sent);
 
   const steps = {
     invite(a) { invite(a.id); s.seen++; if (a.write) s.writing = true; },
-    no(a) { Object.assign(at(a.id), { mark: "no", on: s.today, why: null }); s.asking = a.id; s.same = kind(a.id); s.seen++; },
+    no(a) { Object.assign(at(a.id), { mark: "no", on: s.today, why: null, by: null }); s.asking = a.id; s.same = kind(a.id); s.seen++; },
     why(a) { at(a.id).why = a.why; s.asking = null; s.reasons[a.why] = (s.reasons[a.why] ?? 0) + 1; },
     later(a) { const p = at(a.id); Object.assign(p, { mark: "later", on: s.today, times: (p.times ?? 0) + 1 }); s.same = null; s.seen++; },
     course(a) { s.course[a.why] = a.yes; },
@@ -56,7 +61,15 @@ export function replay(data, brief, log) {
       s.same = null;
     },
     stop() { for (const seat of s.seats) s.left[seat.kind] = (s.left[seat.kind] ?? 0) + open(s, seat); s.gaps.forEach((g) => (g.by ??= "left")); s.same = null; },
-    write() { s.writing = true; s.rest = null; },
+    shown() { s.shown = true; },
+    // The head approves the list, or approves it except for the names in a.out.
+    write() { approve(); s.writing = true; s.rest = null; },
+    cross(a) {
+      a.out.forEach((id) => { Object.assign(at(id), { mark: "no", on: s.today, by: "head", said: "" }); s.gaps.push({ of: id, kind: kind(id), by: null }); });
+      approve();
+      s.crossed = [...a.out];
+    },
+    said(a) { at(a.id).said = a.text; s.crossed.shift(); },
     rest(a) { s.rest = a.until; },
     round() { s.seen = 0; s.asked = 0; },
     stage(a) { s.stage = a.ids; },
@@ -82,7 +95,8 @@ export function replay(data, brief, log) {
       a.picks.forEach((id) => invite(id));
       s.gaps.forEach((g) => (g.by ??= "left"));
       for (const seat of s.seats) s.left[seat.kind] = (s.left[seat.kind] ?? 0) + Math.max(0, open(s, seat));
-      Object.assign(s, { writing: true, rest: null, asking: null, same: null, asked: 0, seen: 0 });
+      approve();
+      Object.assign(s, { writing: true, rest: null, asking: null, crossed: [], same: null, asked: 0, seen: 0 });
       s.stage ??= a.stage;
       if (a.to === "letters") { s.today = a.today; return; }
       if (unsent().length) { s.today = a.posted; send(unsent()); }
@@ -97,6 +111,8 @@ export function replay(data, brief, log) {
 const marked = (s, mark) => Object.keys(s.people).filter((id) => s.people[id].mark === mark);
 const total = (s, count) => s.seats.reduce((n, seat) => n + count(seat), 0);
 export const invited = (s, kind) => marked(s, "invited").filter((id) => !kind || s.kindOf(id) === kind);
+// The names the head still has to see, in the order of the list.
+export const unseen = (s) => s.seats.flatMap((seat) => invited(s, seat.kind)).filter((id) => !s.people[id].approved);
 export const places = (s) => total(s, (seat) => seat.count);
 export const empty = (s) => total(s, (seat) => s.left[seat.kind] ?? 0);
 export const free = (s) => places(s) - empty(s) - invited(s).length;
@@ -116,6 +132,14 @@ export function pick(data, s, c, kind, of) {
   const later = marked(s, "later").filter((id) => s.kindOf(id) === kind);
   const again = later.find((id) => s.people[id].on < s.today || s.people[id].times === 1);
   return again ? { id: again, again: true } : later.length ? { tomorrow: true } : null;
+}
+
+// Everyone else who stands ready for the same place, in the order they would come.
+export function queue(data, s, c, kind, but) {
+  const found = new Set([...c.found].filter((id) => id !== but));
+  const ids = [];
+  for (let t = pick(data, s, { found }, kind); t?.id && !t.again; t = pick(data, s, { found }, kind)) { ids.push(t.id); found.delete(t.id); }
+  return [...ids, ...marked(s, "later").filter((id) => s.kindOf(id) === kind && id !== but)];
 }
 
 // Letters that wait for the user, in the order they should go out.
@@ -157,6 +181,7 @@ export function answersDue(data, s) {
 export function now(data, brief, s, c) {
   const large = places(s) > LARGE;
   if (s.asking) return { is: "why", id: s.asking };
+  if (s.crossed.length) return { is: "crossed", id: s.crossed[0] };
   if (s.today > brief.date) return { is: s.closed ? "closed" : "after" };
   if (c.error) return { is: "error" };
   const why = ["far", "faces", "close"].find((w) => s.reasons[w] >= 3 && !(w in s.course));
@@ -197,7 +222,7 @@ export function now(data, brief, s, c) {
     tomorrow = true;
   }
   if (!invited(s).length && !tomorrow) return { is: "empty" };
-  if (!s.writing && !tomorrow) return { is: "full" };
+  if (!s.writing && !tomorrow) return { is: s.shown ? "head" : "full" };
 
   const asks = answersDue(data, s);
   if (asks.length) return large && s.asked >= ROUND ? { is: "round", what: "answers", n: asks.length } : { is: "answer", id: asks[0], waiting: asks.length };
