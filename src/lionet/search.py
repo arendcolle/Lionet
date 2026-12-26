@@ -33,7 +33,7 @@ from lionet.contracts import (
     SaveOut,
     Search,
 )
-from lionet.lanes import LANES, Lane, scout
+from lionet.lanes import LANES, Lane
 from lionet.llm import StructuredLLM, from_settings
 from lionet.net import HttpError
 from lionet.steps import StepContext, run_step, skip_step
@@ -44,8 +44,8 @@ FIRST = "seeds"
 WAITS = "web_topic"
 # The place of the check that runs ahead among the pending lanes.
 AHEAD = -1
-# With fewer confirmed people the researcher goes out once more: from 15 on, the first ten places hold up without it.
-THIN = 15
+# With fewer people from the picking lanes the search looks once more: such a list nearly always ends short.
+FEW = 25
 # The most employer names the link step asks ROR about during one search.
 LINK_MOST = 40
 
@@ -142,48 +142,25 @@ def check_ahead(ctx: StepContext, chips: Chips) -> FitOut:
         ctx.store.close()
 
 
-def settle(ctx: StepContext, outs: list[LaneOut], chips: Chips) -> tuple[ResolveOut, FitOut, list[str] | None]:
-    """Link the employers of the hit people, resolve the lane outputs, rank the entries, save the candidates, ask the
-    model which of them fit the question, and rank and save again with its verdicts.
+def finish(ctx: StepContext, outs: list[LaneOut], chips: Chips, first: DeepenOut) -> Callable[[], None]:
+    """Run the steps after the lanes in order: link the employers of the hit people, resolve the lane outputs, rank the
+    entries, save the candidates, ask the model which stored people fit the question, and rank and save again with
+    its verdicts. Returns the second lookup pass, for the caller to run once the search is done.
 
-    The link step runs with version 2 chips and an HTTP client; then the linked people are returned too. A fit step that
-    raises leaves the ranking before it saved.
+    The first lookup pass ran after the seeds publish. The link step runs with version 2 chips and an HTTP client. A
+    fit step that raises leaves the ranking before it saved.
     """
-    linked = None
-    if ctx.http is not None and chips.version >= 2:
-        by_rank = sorted((h for out in outs for h in out.hits), key=lambda h: h.rank)
-        linked = list(dict.fromkeys(h.person_id for h in by_rank))
-        link(ctx, linked)
+    linking = ctx.http is not None and chips.version >= 2
+    by_rank = sorted((h for out in outs for h in out.hits), key=lambda h: h.rank)
+    hit = list(dict.fromkeys(h.person_id for h in by_rank))
+    if linking:
+        link(ctx, hit)
     resolved = run_step(ctx, "resolve", resolve.run, ResolveIn(outs=outs))
     rank_and_save(ctx, resolved, chips, so_far(ctx))
     fit = check_fit(ctx, chips)
     if fit.verdicts:
         rank_and_save(ctx, resolved, chips, fit)
-    return resolved, fit, linked
-
-
-def search_again(ctx: StepContext, chips: Chips, fit: FitOut) -> LaneOut:
-    """The researcher's second round, told who is on the list; one that raises keeps its error row and gives nobody."""
-    search = ctx.store.get_search(ctx.search_id)
-    listed = [p for p, verdict in fit.verdicts.items() if verdict != "no"]
-    names = [person.display_name for person in ctx.store.get_persons(listed).values()]
-    try:
-        return run_step(ctx, f"lane:{scout.name}", scout.run, LaneIn(search_id=search.id, chips=chips, depth=search.depth,
-                                                                     question=search.question, found=names))
-    except Exception:  # noqa: BLE001 the error is kept on the step row and the list before it stands
-        return LaneOut(lane=scout.name, query="", total_seen=0)
-
-
-def finish(ctx: StepContext, outs: list[LaneOut], chips: Chips, first: DeepenOut) -> Callable[[], None]:
-    """Settle the list from the lane outputs, and once more after a second round of the researcher when the method has
-    one and fewer than THIN people were confirmed. Returns the second lookup pass, for the caller to run once the
-    search is done; the first ran after the seeds publish."""
-    resolved, fit, linked = settle(ctx, outs, chips)
-    if method.of(ctx.settings).again and fit.verdicts and sum(v == "yes" for v in fit.verdicts.values()) < THIN:
-        more = search_again(ctx, chips, fit)
-        if more.hits:
-            resolved, fit, linked = settle(ctx, [*outs, more], chips)
-    return partial(second_pass, ctx, resolved, chips, first, linked)
+    return partial(second_pass, ctx, resolved, chips, first, hit if linking else None)
 
 
 def second_pass(ctx: StepContext, resolved: ResolveOut, chips: Chips, first: DeepenOut, linked: list[str] | None) -> None:
@@ -265,8 +242,9 @@ def run(ctx: StepContext, search: Search) -> Callable[[], None]:
     The first lookup pass starts after the seeds publish, beside the other lanes, and the steps after the lanes wait
     for it. The method says which lanes run and whether the lookup passes do. The web_topic lane starts once every lane
     before it has ended and been published. A method with early lanes has the people of its first picking lane checked
-    while the other lanes run, and publishes the answers. A lane that raises keeps its error row and counts as an empty
-    output; raises RuntimeError when every lane did. A failed parse ends the search only when no early lane runs.
+    while the other lanes run, and publishes the answers. When its picking lanes find fewer than FEW people, the lane it
+    names runs once more, told who was found. A lane that raises keeps its error row and counts as an empty output;
+    raises RuntimeError when every lane did. A failed parse ends the search only when no early lane runs.
     """
     how = method.of(ctx.settings)
     lanes = [lane for lane in LANES if lane.name in how.lanes]
@@ -294,6 +272,7 @@ def run(ctx: StepContext, search: Search) -> Callable[[], None]:
             chips = UNPARSED
             ctx.store.set_search_chips(search.id, chips, "parsed")
         lane_in = early.model_copy(update={"chips": chips})
+        looks = how.again is not None
         while waiting or pending:
             for i in [i for i in waiting if ready(i)]:
                 waiting.remove(i)
@@ -309,6 +288,14 @@ def run(ctx: StepContext, search: Search) -> Callable[[], None]:
                 else:
                     outs[i], error = future.result()
                     failed, news = failed + error, bool(outs[i].hits)
+                    if looks and all(out for lane, out in zip(lanes, outs, strict=True) if lane.name in PICKED_LANES):
+                        looks = False
+                        found = list(dict.fromkeys(h.person_id for out in outs if out and out.lane in PICKED_LANES for h in out.hits))
+                        if len(found) < FEW:
+                            names = [person.display_name for person in ctx.store.get_persons(found).values()]
+                            lanes.append(next(lane for lane in lanes if lane.name == how.again))
+                            outs.append(None)
+                            pending[submit(len(lanes) - 1, lane_in.model_copy(update={"found": names}))] = len(lanes) - 1
                 filled = [o for o in outs if o is not None]
                 if len(filled) == len(lanes) and not pending:
                     continue

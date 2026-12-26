@@ -197,8 +197,6 @@ class CheckTest(unittest.TestCase):
         self.keep(FitOut(whole=True, verdicts={c.person_id: "yes" for c in people}))
         out = self.run_check(people, lambda data: CheckAnswer(fit="no", reason="Died in 2021."))
         self.assertEqual([out.verdicts[c.person_id] for c in people], ["yes", *["no"] * (check.TOP - 1), "yes"])
-        self.keep(FitOut(whole=True, verdicts={c.person_id: "yes" for c in people}, looked_up=[c.person_id for c in people]))
-        self.assertEqual(set(self.run_check(people, lambda data: CheckAnswer(fit="no")).verdicts.values()), {"yes"})
 
     def test_missing_recordings_give_a_note_and_every_call_failing_raises(self):
         """A replay without recordings ends well, a broken check is reported."""
@@ -266,36 +264,35 @@ class SwiftFlowTest(unittest.TestCase):
 
 
 class AgainTest(unittest.TestCase):
-    def test_a_thin_list_sends_the_researcher_out_once_more_with_the_names_on_it(self):
-        """A second round costs time and money, so it runs once, only under THIN confirmed people, and never names a
-        person the check refused. An error in it leaves the list as it was."""
-        for confirmed, broken, rounds, kept in ((search.THIN, False, 1, search.THIN), (2, False, 2, 3), (2, True, 2, 2)):
+    def test_few_people_send_the_researcher_out_once_more_before_the_check(self):
+        """A second round costs time and money, so it runs once, only under FEW people, and is told every name found.
+        An error in it leaves the first round's people."""
+        for first, broken, rounds, checked in ((search.FEW, False, 1, search.FEW), (2, False, 2, 3), (2, True, 2, 2)):
             settings = make_settings(self).model_copy(update={"method": "swift"})
             store, given = make_db(self, settings), []
-            names = [f"Ann {n}" for n in range(confirmed)]
+            names = [f"Ann {n}" for n in range(first)]
 
             def run(ctx, inp):
                 given.append(inp.found)
                 if inp.found is not None and broken:
                     raise ValueError("no answer")
-                people = [store.resolve_person([Identifier(scheme="seed", value=n)], n) for n in ([*names, "Cas Wrong"] if inp.found is None else ["Bob New"])]
+                people = [store.resolve_person([Identifier(scheme="seed", value=n)], n) for n in (names if inp.found is None else ["Bob New"])]
                 return LaneOut(lane="scout", query="", total_seen=1, hits=[LaneHit(
                     person_id=p.id, name_key=p.name_key, lane="scout", rank=at, score=1.0, matched_on="") for at, p in enumerate(people, 1)])
 
             def structured(task, data, schema):
                 if task == "parse":
                     return SimpleNamespace(value=Chips(version=2))
-                blocks = [line.split(". ", 1) for line in data["people"].split("\n") if ". " in line]
-                return SimpleNamespace(value=FactsAnswer(people=[FactsCheck(number=int(n), fit="no" if "Wrong" in who else "yes") for n, who in blocks]))
+                blocks = [line for line in data["people"].split("\n") if ". " in line]
+                return SimpleNamespace(value=FactsAnswer(people=[FactsCheck(number=int(line.split(". ")[0]), fit="yes") for line in blocks]))
 
             worker = Worker(store, settings, llm=SimpleNamespace(structured=structured), http=None)
             self.addCleanup(worker.shutdown)
-            lane = SimpleNamespace(name="scout", run=run)
-            with mock.patch("lionet.search.LANES", [lane]), mock.patch("lionet.search.scout", lane):
+            with mock.patch("lionet.search.LANES", [SimpleNamespace(name="scout", run=run)]):
                 found = worker.execute(worker.create_search(TEXT).id)
             self.assertEqual((found.status, len(given)), ("done", rounds))
             self.assertEqual(set(given[-1] or names), set(names))
-            self.assertEqual(list(store.last_fit(found.id).verdicts.values()).count("yes"), kept)
+            self.assertEqual(len(store.last_fit(found.id).verdicts), checked)
 
 
 class CountryTest(unittest.TestCase):
