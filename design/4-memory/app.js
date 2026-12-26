@@ -139,7 +139,7 @@ function slots() {
 function answer() {
   const up = raised();
   const n = up.length;
-  if (s.stage === "first") return ["I stay when colleagues leave.", "Tell me which office this is. I look up what it has held and who came."];
+  if (s.stage === "first") return ["This drawer keeps what your office did, and who came.", "Give me the name of your office. I look up its public events."];
   if (s.stage === "look") {
     if (!ui.revealed) return ["Reading what this office has published.", "Public pages only."];
     const e = past[ui.revealed - 1];
@@ -250,7 +250,7 @@ function personCard(p) {
   if (!back) {
     const extra = [p.link || "No link with Flanders found", ...p.flags.map(capital)].filter(Boolean).map((x) => x.replace(/\.$/, "")).join(". ");
     return `<article class="card ${tone(p)}" aria-labelledby="card-name">${head}
-      <p class="job">${esc(p.role)} <b>${f.source ? state[f.state] : "Not confirmed"}</b></p>
+      <p class="job">${esc(p.role)}&nbsp; <b>${f.source ? state[f.state] : "Not confirmed"}</b></p>
       <p class="org">${esc(p.org)}, ${esc(p.city)}</p>
       <p class="why">${esc(p.reason)}${{ yes: "", partly: " <b>Fits partly</b>", no: " <b>Not proposed</b>" }[p.verdict]}</p>
       <p class="tie">${extra ? `${esc(extra)}.` : ""}</p>
