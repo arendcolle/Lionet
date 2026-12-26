@@ -10,7 +10,7 @@ from unittest import mock
 from lionet import check, evidence, method, present, rank, scout, search
 from lionet.config import Settings
 from lionet.contracts import (UNPARSED, Candidate, CheckAnswer, Chip, Chips, Entry, FactsAnswer, FactsCheck, FitIn, FitOut,
-                              Identifier, LaneHit, LaneIn, LaneOut, Question, Search, Span, StepRun)
+                              Identifier, LaneHit, LaneIn, LaneOut, Question, ScoutLeads, Search, Span, StepRun)
 from lionet.lanes import profiles
 from lionet.lanes import scout as scout_lane
 from lionet.llm import FixtureMissing
@@ -191,12 +191,12 @@ class CheckTest(unittest.TestCase):
         out = self.run_check([sure, doubt], answer, ahead=True)
         self.assertEqual((out.verdicts, out.unsure), ({sure.person_id: "yes"}, [doubt.person_id]))
 
-    def test_a_yes_from_a_profile_alone_is_looked_up_when_it_stands_near_the_top(self):
+    def test_a_yes_from_a_profile_alone_is_looked_up_for_the_first_people(self):
         """A profile still says "present" after its owner died, so it must not put anyone in the first ten on its own."""
-        people = [self.candidate("Ann Named", 1, "scout"), *(self.candidate(f"Profile {n}", n, "profiles") for n in range(1, check.TOP + 1))]
+        people = [self.candidate("Ann Named", 1, "scout"), *(self.candidate(f"Profile {n}", n, "profiles") for n in range(1, check.TOP + 2))]
         self.keep(FitOut(whole=True, verdicts={c.person_id: "yes" for c in people}))
         out = self.run_check(people, lambda data: CheckAnswer(fit="no", reason="Died in 2021."))
-        self.assertEqual([out.verdicts[c.person_id] for c in people], ["yes", *["no"] * (check.TOP - 1), "yes"])
+        self.assertEqual([out.verdicts[c.person_id] for c in people], ["yes", *["no"] * check.TOP, "yes"])
 
     def test_missing_recordings_give_a_note_and_every_call_failing_raises(self):
         """A replay without recordings ends well, a broken check is reported."""
@@ -293,6 +293,22 @@ class AgainTest(unittest.TestCase):
             self.assertEqual((found.status, len(given)), ("done", rounds))
             self.assertEqual(set(given[-1] or names), set(names))
             self.assertEqual(len(store.last_fit(found.id).verdicts), checked)
+            self.assertEqual(store.failed_lanes(found.id), [], "the page would say that the list may be incomplete")
+
+    def test_the_second_round_asks_for_others_than_the_people_found(self):
+        """Without the names the researcher finds the same people again."""
+        settings = make_settings(self).model_copy(update={"method": "swift", "scout": True})
+        asked = []
+
+        def structured(task, data, schema):
+            asked.append((task, data["found"]))
+            return SimpleNamespace(value=ScoutLeads())
+
+        http = SimpleNamespace(get=mock.Mock(side_effect=HttpError("no city list")))
+        ctx = StepContext(search_id="s", store=make_db(self, settings), llm=SimpleNamespace(structured=structured), http=http, now=now,
+                          new_id=new_id, log=logging.getLogger("lionet.step"), settings=settings)
+        scout_lane.run(ctx, LaneIn(search_id="s", chips=ASK.chips, question=TEXT, found=["Ann Lead", "Bob Found"]))
+        self.assertEqual(asked, [("research_again", "Ann Lead\nBob Found")])
 
 
 class CountryTest(unittest.TestCase):

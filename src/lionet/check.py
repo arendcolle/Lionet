@@ -5,7 +5,6 @@ from itertools import batched
 
 from lionet.contracts import PICKED_LANES, Candidate, CheckAnswer, Claim, FactsAnswer, FactsCheck, FitIn, FitOut, FitVerdict
 from lionet.llm import FixtureMissing
-from lionet.rank import TIED
 from lionet.steps import StepContext, as_of, fan_out
 
 log = logging.getLogger("lionet.step")
@@ -15,7 +14,7 @@ MAX_PEOPLE = 40
 # People per call on the facts, and the most doubtful people looked up on the web after it.
 PER_CALL = 20
 MAX_WEB = 8
-# How far down the page a "yes" from someone's own profile alone is looked up too.
+# The most people looked up although their own profile says "yes".
 TOP = 10
 # A long staff list must not use up the check before the researcher's people.
 MAX_NETWORK = 6
@@ -75,16 +74,12 @@ def settled(person: Candidate, answer: FactsCheck) -> bool:
 
 
 def only_profiled(people: list[Candidate], fits: dict[int, FitVerdict]) -> list[int]:
-    """The people among the first TOP of the page with a "yes" whom only their own profile vouches for.
+    """The first TOP people with a "yes" whom only their own profile vouches for.
 
     A profile keeps saying "present" after its owner left the job or died, so these get a web check too.
     """
-    def place(n: int) -> tuple:
-        tied = people[n].fit is not None and people[n].fit.tie_grade in TIED
-        return people[n].section != "network", not tied, "scout" not in people[n].lane_ranks, n
-
-    first = sorted((n for n, fit in fits.items() if fit == "yes"), key=place)[:TOP]
-    return [n for n in first if people[n].section == "new" and people[n].lane_ranks.keys() & PICKED_LANES == {"profiles"}]
+    return [n for n in sorted(fits) if fits[n] == "yes" and people[n].section == "new"
+            and people[n].lane_ranks.keys() & PICKED_LANES == {"profiles"}][:TOP]
 
 
 def run(ctx: StepContext, inp: FitIn) -> FitOut:

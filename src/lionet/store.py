@@ -313,9 +313,11 @@ class Store:
         return ids
 
     def failed_lanes(self, search_id: str) -> list[str]:
-        """The names of the search's lane steps that ended in error, in step order."""
+        """The names of the search's lanes that only ended in error, in step order; a lane whose other round ended ok counts
+        as read."""
         rows = self.conn.execute(
-            "SELECT step FROM step_runs WHERE search_id = ? AND step LIKE 'lane:%' AND status = 'error' ORDER BY seq",
+            "SELECT step FROM step_runs WHERE search_id = ? AND step LIKE 'lane:%' GROUP BY step "
+            "HAVING sum(status = 'error') = count(*) ORDER BY min(seq)",
             (search_id,),
         )
         return [r[0] for r in rows]

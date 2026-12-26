@@ -9,8 +9,9 @@ from lionet.contracts import LaneName
 
 class Method(NamedTuple):
     """researcher is what the scout lane runs; fit is the module whose run(ctx, FitIn) gives the FitOut; lanes names the
-    lanes that run; lookups says whether the deepen passes run; again names the lane that runs once more when the picking lanes found few people; early names the lanes that need only the
-    question, so they start before it is parsed and their people are checked while another lane still runs."""
+    lanes that run; lookups says whether the deepen passes run; early names the lanes that need only the question, so
+    they start before it is parsed and their people are checked while another lane still runs; again names the lane that
+    runs once more when the picking lanes found few people."""
 
     researcher: scout.Researcher
     fit: ModuleType
