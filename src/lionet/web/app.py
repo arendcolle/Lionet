@@ -16,11 +16,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from lionet import config, method, net
 from lionet.config import Settings
+from lionet.connector import Connector
 from lionet.contracts import HttpClient
 from lionet.llm import StructuredLLM, from_settings
 from lionet.steps import redact, setup_logging
 from lionet.store import Store
-from lionet.web import debug, staff
+from lionet.web import debug, mcp, staff
 from lionet.web.parts import error_page
 from lionet.worker import Worker, new_id, now
 
@@ -87,6 +88,8 @@ def create_app(settings: Settings, llm: StructuredLLM | None, http: HttpClient |
     app.state.store, app.state.worker = store, worker
     app.include_router(staff.router)
     app.include_router(debug.router)
+    if settings.mcp_key:
+        app.include_router(mcp.router_for(Connector(store, worker), settings.mcp_key.get_secret_value()))
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
     @app.exception_handler(StarletteHTTPException)
