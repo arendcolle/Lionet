@@ -378,7 +378,7 @@ function blocks(about) {
   const all = rest.map((s) => blockView(s, about, few, false, size));
   const bar = S.plan === "dinner" ? `<div class="slab long"></div>` : "";
   if (small.matches) return stageView(about) + seats.map((s) => blockView(s, about, few || s === front, !few, size)).join("");
-  return `${stageView(about)}${front ? blockView(front, about, true, true) + bar : ""}<div class="blocks n${rest.length} ${S.plan}">${bar && !front ? all.slice(0, 3).join("") + bar + all.slice(3).join("") : all.join("")}</div>`;
+  return `${stageView(about)}${front ? blockView(front, about, true, true) + bar : ""}<div class="blocks n${rest.length} as-${S.plan}">${bar && !front ? all.slice(0, 3).join("") + bar + all.slice(3).join("") : all.join("")}</div>`;
 }
 
 function doorView() {
