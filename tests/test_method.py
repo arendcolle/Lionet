@@ -265,6 +265,16 @@ class WholeRankTest(unittest.TestCase):
         out = rank.fuse("s", entries, {}, {}, found, ASK, {"profile": "yes", "picked": "yes", "partly": "partly"}, whole=True)
         self.assertEqual([c.person_id for c in out], ["picked", "profile", "partly"])
 
+    def test_an_own_contact_who_fits_partly_makes_room_once_the_check_confirmed_someone(self):
+        """The office's own contacts open the page, so one who fits only partly is set aside when others are confirmed.
+        While nobody is confirmed the contact stays open."""
+        entries = [Entry(name_key=key, person_ids=[key], hit_person_ids=[key], lane_ranks={lane: 1})
+                   for key, lane in (("known", "seeds"), ("new", "scout"))]
+        found = {key: evidence.Evidence() for key in ("known", "new")}
+        for answer, place in (("yes", "unfit"), ("partly", None)):
+            out = rank.fuse("s", entries, {"known": "in_list"}, {}, found, ASK, {"known": "partly", "new": answer}, whole=True)
+            self.assertEqual({c.person_id: c.aside for c in out}, {"known": place, "new": None}, answer)
+
     def test_the_third_person_of_one_employer_stands_behind_the_others_of_the_tier(self):
         """A list keeps two people of one employer on top, and everyone in order when the question names an institution."""
         at = {"a": "times", "b": "times", "c": "times", "d": "globe"}

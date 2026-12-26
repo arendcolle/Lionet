@@ -292,13 +292,14 @@ def order_key(found: "evidence.Evidence | None", question: Question | None, leve
 
 
 def aside(section: Section, found: "evidence.Evidence | None", question: Question | None,
-          verdict: FitVerdict | None) -> Aside | None:
+          verdict: FitVerdict | None, sure: bool = False) -> Aside | None:
     """Why a person stands outside the open list: outside a required area, abroad under a US place, or a fit check
-    "no". In the network section only a "no" does. None without evidence or on chips stored before version 2."""
+    "no". In the network section only a "no" does, and with sure, when a check on the whole question confirmed others, a
+    "partly" too, since that section opens the page. None without evidence or on chips stored before version 2."""
     if found is None or question is None or question.chips.version < 2:
         return None
     if section == "network":
-        return "unfit" if verdict == "no" else None
+        return "unfit" if verdict == "no" or (sure and verdict == "partly") else None
     place = place_fit(found, question)
     if place == "outside" and parse.place_must(question.chips):
         return "outside"
@@ -441,6 +442,7 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
     belgian, found, verdicts, unsure = belgian or {}, found or {}, verdicts or {}, unsure or []
     # Without an answer or a person a model picked, the word matches are all there is to order by.
     whole = whole and (bool(verdicts) or any(not PICKED_LANES.isdisjoint(e.lane_ranks) for e in entries))
+    sure = whole and "yes" in verdicts.values()
     extra = evidence_lists(found)
     rows = []
     for e in entries:
@@ -465,7 +467,7 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
             # Most guests who were really invited come from the researcher, so its people lead their tier.
             key = (*key[:SAME_TIER], "scout" not in e.lane_ranks, *key[SAME_TIER:])
         rows.append(Row(key, e, section, entry_parts, ev,
-                        level, reason, None if passed else aside(section, ev, question, verdict), passed))
+                        level, reason, None if passed else aside(section, ev, question, verdict, sure), passed))
     rows.sort(key=lambda r: (*r.key, -score(r.parts), r.entry.person_ids[0]))
     back = exempt(rows, question)
     rows = [r._replace(reason=(None if n in back or r.passed else r.reason or no_tie(r.section, r.found, question))
