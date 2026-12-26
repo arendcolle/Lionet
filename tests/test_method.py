@@ -256,6 +256,15 @@ class WholeRankTest(unittest.TestCase):
         self.assertEqual(list(new), ["yes", "partly", "lead", "words"])
         self.assertEqual({c.person_id for c in out if c.aside == "unfit"}, {"no", "known"})
 
+    def test_the_researcher_s_people_lead_the_people_the_check_confirmed(self):
+        """A profile that repeats the question's words does not push down whom the researcher picked."""
+        words = evidence.Evidence(topic=evidence.Topic(words=("wind energy",), match=True), job="known")
+        found = {"profile": words, "picked": evidence.Evidence(), "partly": evidence.Evidence()}
+        lanes = {"profile": {"profiles": 1}, "picked": {"scout": 9}, "partly": {"scout": 1}}
+        entries = [Entry(name_key=p, person_ids=[p], hit_person_ids=[p], lane_ranks=lanes[p]) for p in found]
+        out = rank.fuse("s", entries, {}, {}, found, ASK, {"profile": "yes", "picked": "yes", "partly": "partly"}, whole=True)
+        self.assertEqual([c.person_id for c in out], ["picked", "profile", "partly"])
+
     def test_the_third_person_of_one_employer_stands_behind_the_others_of_the_tier(self):
         """A list keeps two people of one employer on top, and everyone in order when the question names an institution."""
         at = {"a": "times", "b": "times", "c": "times", "d": "globe"}

@@ -48,6 +48,8 @@ OLD_YEARS = 60
 RETIRED_YEARS = 45
 # The last tier under each heading, where an old first record sorts.
 LAST_TIER = {1: 2, 2: 4, 3: 6, 4: 7}
+# The parts of order_key that put a person in a tier and at its end; the parts behind them order the people within it.
+SAME_TIER = 6
 
 
 def year(value: str | None) -> int | None:
@@ -458,7 +460,11 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
             known = picked or any(p in unsure for p in e.person_ids)
             level = whole_tier(ev, verdict) if passed or (known and level <= 4) else 7
         reason = None if passed else cut_reason(section, ev, question) if ev else unread_cut(section, e, entry_parts)
-        rows.append(Row(BLANK if section == "network" else order_key(ev, question, level, verdict, passed), e, section, entry_parts, ev,
+        key = BLANK if section == "network" else order_key(ev, question, level, verdict, passed)
+        if whole and section == "new":
+            # Most guests who were really invited come from the researcher, so its people lead their tier.
+            key = (*key[:SAME_TIER], "scout" not in e.lane_ranks, *key[SAME_TIER:])
+        rows.append(Row(key, e, section, entry_parts, ev,
                         level, reason, None if passed else aside(section, ev, question, verdict), passed))
     rows.sort(key=lambda r: (*r.key, -score(r.parts), r.entry.person_ids[0]))
     back = exempt(rows, question)
