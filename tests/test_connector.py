@@ -164,6 +164,7 @@ class KnownPeopleTest(ConnectorTest):
         """
         law = self.person("Lea Law", ("topic", "tax law", "2026-01-01"), member=True)
         text = self.call("find_known_people", subject="wireless networks")
+        self.assertIn("Also stored: tax law", text)
         self.assertIn("0 people the office already has match", text)
         self.assertIn(law, text)
 

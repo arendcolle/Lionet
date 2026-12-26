@@ -53,7 +53,7 @@ STEP = "check_one"
 CONTACT = ("email", "phone")
 DECISIONS = ("add", "skip", "remove")
 FITS = {"yes": "yes, this person fits", "partly": "partly, one part is weak or not confirmed", "no": "no, this person does not fit"}
-FACTS, QUOTE_CHARS, PEOPLE, MATCHES, OTHERS, FOUND = 10, 160, 4, 12, 25, 20
+FACTS, QUOTE_CHARS, PEOPLE, MATCHES, OTHERS, ALSO, FOUND = 10, 160, 4, 12, 25, 6, 20
 # An assistant waits this long for a check, then gets an id to ask again with.
 WAIT_S = 45.0
 CHECKS_AT_ONCE = 4
@@ -417,10 +417,15 @@ class Connector:
             told += [self.check_line(c) for c in checks]
             lines.append("\n".join([self.line_of(p), *(f"  - {d}" for d in made[p]), *([quoted(told)] if told else [])]))
         if rest:
-            named = [". ".join([", ".join(x for x in (views[p].name, views[p].role, views[p].employer, views[p].place) if x)
-                                + f" (person_id {p})", *made[p][:1]]) for p in rest[:OTHERS]]
-            lines.append(f"{len(rest)} other people are in the network without a word of the subject in their facts. Judge from their job "
-                         "if one fits, and say that this is your own guess:\n" + quoted(named))
+            named = []
+            for p in rest[:OTHERS]:
+                job = [x for x in (views[p].name, views[p].role, views[p].employer, views[p].place) if x]
+                newest = sorted(claims.get(p, []), key=lambda c: c.claim_date or "", reverse=True)
+                known = [v for v in dict.fromkeys(plain(c.value, 60) for c in newest if c.kind in ("affiliation", "topic", "role")) if v not in job]
+                also = [f"Also stored: {'; '.join(known[:ALSO])}"] if known else []
+                named.append(". ".join([f"{', '.join(job)} (person_id {p})", *also, *made[p][:1]]))
+            lines.append(f"{len(rest)} other people are in the network without a word of the subject in their facts. Judge from what is stored "
+                         "about them if one fits, for example a company in that field, and say that this is your own guess:\n" + quoted(named))
         if not people:
             lines = ["The office's network is empty and no earlier search confirmed anyone, so Lionet has nobody for this. Tell the user."]
         return "\n\n".join(lines)
