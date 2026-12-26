@@ -10,9 +10,11 @@ from unittest import mock
 from lionet import check, evidence, method, present, rank, scout, search
 from lionet.config import Settings
 from lionet.contracts import (UNPARSED, Candidate, CheckAnswer, Chip, Chips, Entry, FactsAnswer, FactsCheck, FitIn, FitOut,
-                              Identifier, LaneHit, LaneOut, Question, Search, Span, StepRun)
+                              Identifier, LaneHit, LaneIn, LaneOut, Question, Search, Span, StepRun)
+from lionet.lanes import profiles
 from lionet.lanes import scout as scout_lane
 from lionet.llm import FixtureMissing
+from lionet.net import HttpError
 from lionet.steps import StepContext
 from lionet.worker import Worker, new_id, now
 from tests.helpers import make_db, make_settings
@@ -222,6 +224,31 @@ class SwiftFlowTest(unittest.TestCase):
 
         search_id, _ = self.search(broken, threading.Event())
         self.assertEqual((self.store.get_search(search_id).status, len(self.store.list_candidates(search_id, kept_only=True))), ("done", 2))
+
+
+class CountryTest(unittest.TestCase):
+    def test_every_prompt_that_reads_the_office_s_country_gets_it(self):
+        """An office outside the US sets its own country, and a call without it would look for people in no country."""
+        settings = make_settings(self).model_copy(update={"country": "the Netherlands", "method": "swift"})
+        store, asked = make_db(self, settings), {}
+
+        def structured(task, data, schema):
+            asked[task] = data
+            raise FixtureMissing("none")
+
+        http = SimpleNamespace(get=mock.Mock(side_effect=HttpError("no city list")))
+        ctx = StepContext(search_id="s", store=store, llm=SimpleNamespace(structured=structured), http=http, now=now, new_id=new_id,
+                          log=logging.getLogger("lionet.step"), settings=settings)
+        person = store.resolve_person([Identifier(scheme="seed", value="Ann")], "Ann")
+        store.list_candidates = lambda _: [Candidate(search_id="s", person_id=person.id, person_ids=[person.id], section="new", rank=1,
+                                                     score=1.0, lane_ranks={"scout": 1})]
+        scout.find(ctx, TEXT, ASK.chips, scout.STRONG)
+        check.run(ctx, FitIn(question=TEXT, chips=ASK.chips))
+        profiles.people(ctx, TEXT, [{"name": "Ann Example", "url": "", "description": ""}], [])
+        with self.assertRaises(FixtureMissing):
+            profiles.run(ctx, LaneIn(search_id="s", chips=ASK.chips, question=TEXT))
+        readers = {f.stem for f in (SRC / "prompts").glob("*.md") if "<country>" in f.read_text()}
+        self.assertEqual({task for task, data in asked.items() if data.get("country") == "the Netherlands"} - {"check_facts"}, readers - {"scout"})
 
 
 class TieWordsTest(unittest.TestCase):

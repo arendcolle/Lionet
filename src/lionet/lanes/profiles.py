@@ -70,7 +70,8 @@ def people(ctx: StepContext, question: str, rows: list[dict], considered: list[C
     def read(start: int) -> list[tuple[dict, PickedProfile]]:
         mine = rows[start:start + PER_CALL]
         listed = "\n\n".join(f"{n}. {who(r)}\n{flat(r['description'])[:CHARS]}" for n, r in enumerate(mine, 1))
-        answer = ctx.llm.structured("profiles", {"question": question, "today": day, "people": listed}, PickedProfiles).value
+        given = {"question": question, "today": day, "country": ctx.settings.country, "people": listed}
+        answer = ctx.llm.structured("profiles", given, PickedProfiles).value
         return [(mine[p.number - 1], p) for p in answer.people if 1 <= p.number <= len(mine)]
 
     answers = fan_out(read, range(0, len(rows), PER_CALL), ctx.settings.llm_workers)
@@ -87,7 +88,7 @@ def run(ctx: StepContext, inp: LaneIn) -> LaneOut:
     """
     if not inp.question:
         return LaneOut(lane=name, query="", total_seen=0, considered=[web.note("no question text")])
-    texts = ctx.llm.structured("describe", {"question": inp.question}, SearchDescriptions).value.descriptions
+    texts = ctx.llm.structured("describe", {"question": inp.question, "country": ctx.settings.country}, SearchDescriptions).value.descriptions
     lists = fan_out(lambda t: search(ctx, t), texts, len(texts))
     if all(isinstance(found, Exception) for found in lists):
         raise lists[0]

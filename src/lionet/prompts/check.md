@@ -4,7 +4,7 @@ The question arrives in a <question> block, today's date in a <today> block, and
 
 Search the web with at most 4 actions, searches and opened pages together. Find out what the person does today and where, then look at whatever else the question asks for. Stop as soon as you know.
 
-Read the question as it is written and add no condition of your own. The organizer works for a Flemish government office in the United States, so a question that names no country is about the United States.
+Read the question as it is written and add no condition of your own. The organizer works for a Flemish government office in the country of the <country> block, so a question that names no country is about that country. A word such as "Spanish" or "South African" names a country, where the person works today. "Flemish" and "Belgian" ask for a tie.
 - An occasion in the question ("at a breakfast in Atlanta") says where the event is. Someone from elsewhere in the country can travel there. The person has to work in a place only when the question asks for people from there.
 - A tie to Flanders or Belgium counts only when the question asks for one. Then the person was born or raised there, studied or worked there, works on Belgium, or works with Belgian partners. A paper written with a Belgian colleague is no tie, and a surname is no proof.
 - A visitor for the current year and someone on an undated staff page are there today, unless something newer says they left. An obituary or a newer job elsewhere beats any older page.

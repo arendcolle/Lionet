@@ -92,7 +92,7 @@ def run(ctx: StepContext, inp: FitIn) -> FitOut:
     today = as_of(ctx).date().isoformat()
     blocks = [facts(names[c.person_id].display_name, [x for p in records_of(c) for x in claims.get(p, [])], urls)
               for c in people]
-    given = {"question": inp.question, "today": today}
+    given = {"question": inp.question, "today": today, "country": ctx.settings.country}
     read = read_facts(ctx, given, blocks)
     clear = {n: CheckAnswer(fit=r.fit, reason=r.reason) for n, r in read.items() if settled(people[n], r)}
     # The staff's own network comes last: an answer does not move them on the page.

@@ -138,7 +138,8 @@ def find(ctx: StepContext, question: str, chips: Chips, researcher: Researcher =
     """
     texts = researcher.angles(question, chips)
     keys = list(texts)
-    answers = fan_out(lambda k: ctx.llm.structured(researcher.task, {"question": question, "angle": texts[k]}, ScoutLeads).value,
+    given = {"question": question, "country": ctx.settings.country}
+    answers = fan_out(lambda k: ctx.llm.structured(researcher.task, {**given, "angle": texts[k]}, ScoutLeads).value,
                       keys, min(len(keys), ctx.settings.llm_workers))
     considered, good = [], []
     for key, answer in zip(keys, answers):
