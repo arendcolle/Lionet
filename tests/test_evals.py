@@ -1,7 +1,8 @@
 import unittest
+from pathlib import Path
 
 from evals import scorecard
-from evals.questions import Question
+from evals.questions import Question, folder
 
 ASK = Question(id="climate-01", text="Who could speak about the ocean?", domain="climate", role="speak", organizer="company",
                tie="not_asked", split="tune", event="An event", event_pages=[], invited=[{"name": "Ann Smith", "job_now": ""}])
@@ -20,6 +21,13 @@ class ScorecardTest(unittest.TestCase):
     def test_the_order_scores_one_with_the_best_people_first_and_less_otherwise(self):
         self.assertEqual(scorecard.ndcg([2, 1, 0], [0, 1, 2]), 1.0)
         self.assertLess(scorecard.ndcg([0, 1, 2], [0, 1, 2]), 1.0)
+
+
+class DataFolderTest(unittest.TestCase):
+    def test_a_named_folder_replaces_the_shared_one(self):
+        """A second question set has its own labels and runs, so it never writes into the first."""
+        self.assertEqual(folder("/data/world"), Path("/data/world"))
+        self.assertEqual(folder(None).parts[-2:], (".claude", "eval-local"))
 
 
 if __name__ == "__main__":
