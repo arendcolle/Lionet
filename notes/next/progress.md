@@ -2,9 +2,32 @@
 
 ## State, 2026-12-26 evening
 
-- Branch `engine/faster`, on top of `engine/research-method` (pull request 127, open).
-- Three research reports are being written to `.claude/eval-local/next/research/`: `customer.md`, `patterns.md`, `moat.md`.
-- The server waits for its owner to approve a login. Everything else goes on without it.
+- `engine/faster` holds the new method `swift` (people search first, researcher from the first second, a check that runs ahead). `research` and `classic` are unchanged except for the two-step check in `research`.
+- `engine/broader` holds a second question set by country (being collected).
+- `idea/check-my-list` and `idea/refill` are product experiments (being built).
+- `ui/base` has the design principles and sample people, and `ui/1-…` to `ui/5-…` start from it.
+- The server has a second copy of the app in `~/lionet-next` with its own database. It waits for a sign-in to Claude there, so that tests use the subscription.
+
+## A plain assistant against Lionet
+
+The same 16 held-out questions, typed in one sentence to a model with web search and no other instruction ("Give me a list of 10 people I can invite, with ... a source link"). Same judge, same labels. Copilot itself was not measured.
+
+| | Good in the first ten | Invited guests found | Time | Cost |
+|---|---|---|---|---|
+| Plain Sonnet | 72% | 4 of 50 | 38 s | $0.15 |
+| Plain Opus | 88% | 10 of 50 | 72 s | $0.40 |
+| Lionet `classic` | 51% | 12 of 50 | 209 s | $0.91 |
+| Lionet `research` | 91% | 25 of 50 | 213 s | $1.31 |
+
+- On the first ten names the lead over a strong plain assistant is 3 points. It will shrink with each model.
+- What Lionet has over it: more good people, a check of each one, and what the office itself knows and decides. The rest of this round works on those, and on time and cost.
+
+## S1: a people search gives the first list
+
+- A model turns the question into five descriptions, a people search returns about 90 profiles in 3 s for $0.025, and a model picks from them. The lane ends 14 to 20 s after the question and costs $0.15.
+- On eight tuning questions it picked 104 people. 66 are good, 9 are not, and the judge could not confirm 29 because their only page is a profile it cannot open. 58 of the 66 are not in any list `research` gave.
+- The page hid them at first: 56 of the first 60 places went to stored people matched on words, 1 of them good. People a model picked now stand above word matches from the first list on.
+- Profiles come from LinkedIn through the search service, as in the `classic` method. Whether they may be stored is an open question for the owner.
 
 ## S2 and S3: a cheaper check
 
