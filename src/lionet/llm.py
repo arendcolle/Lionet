@@ -39,8 +39,8 @@ class Agent(NamedTuple):
 AGENTS = {
     "research": Agent("opus", "WebSearch,WebFetch", 240),
     "check": Agent("sonnet/low", "WebSearch,WebFetch", 120),
-    "check_facts": Agent("sonnet", "", 60),
-    "profiles": Agent("sonnet", "", 90),
+    "check_facts": Agent("sonnet/low", "", 60),
+    "profiles": Agent("haiku/low", "", 90),
 }
 
 
