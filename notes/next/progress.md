@@ -29,6 +29,30 @@ The same 16 held-out questions, typed in one sentence to a model with web search
 - The page hid them at first: 56 of the first 60 places went to stored people matched on words, 1 of them good. People a model picked now stand above word matches from the first list on.
 - Profiles come from LinkedIn through the search service, as in the `classic` method. Whether they may be stored is an open question for the owner.
 
+## A result list opens in 0.3 s instead of 4 s
+
+SQLite read all 587,000 stored facts once for every person on the page. The query now starts from the person (`CROSS JOIN` in `Store._person_claims`). Six real searches on the server: 2.9 to 4.4 s before, 0.2 to 0.5 s after. It helps every method, so it has its own pull request from main (`fix/slow-list`).
+
+## Cheaper models where they answer the same
+
+Same people, same labels, no new searches.
+
+| Call | Before | Now | Good people | Cost a search |
+|---|---|---|---|---|
+| Check on stored facts | Sonnet | Sonnet, low effort | 97% to 96% get "yes" | $0.05 to $0.02 for 24 people |
+| Web check of a doubtful person | Sonnet, $0.025 | Sonnet, low effort, $0.019 | 23 of 30 both | a quarter less |
+| Reading the profiles | Sonnet, 25 a call | Haiku, low effort, 10 a call | 79 to 76 | $0.13 to $0.012 |
+
+Tried and dropped: Haiku for the web check (16 of 30 good people instead of 23), two web actions instead of four (22 of 30, 13% cheaper), the question read at low effort (1.5 s faster, other wording), a cache on name folding (0.3 s of 1.3 s).
+
+## Two people of one employer at most
+
+In 21 of 88 lists the first ten held three or more people of one employer, such as five of one newspaper. The third and later one now stands behind the others of the same group, unless the question names an institution. Lists with a crowd go from 21 to 7, and the share of good people stays 90%.
+
+## A review of the new flow
+
+A fresh reviewer found no blocker and five real gaps, all fixed with a test: a list that folded away when the people search found nobody, web checks spent on the office's own people, a doubtful person called a part fit past the limit, ties missed in words such as "Vlamingen", and a failed parse that threw the researcher's people away.
+
 ## S2 and S3: a cheaper check
 
 `.claude/eval-local/next/check_lab.py VARIANT...` checks the same 384 people of 16 tuning questions again, 272 of them with a label, without a new search. Its output is in `check-VARIANT.json` next to it.
