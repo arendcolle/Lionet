@@ -12,7 +12,7 @@ FACTS_TASK = "check_facts"
 MAX_PEOPLE = 40
 # People per call on the facts, and the most people looked up on the web after it.
 PER_CALL = 20
-MAX_WEB = 12
+MAX_WEB = 8
 # A long staff list must not use up the check before the researcher's people.
 MAX_NETWORK = 6
 FACTS = 12
@@ -71,16 +71,18 @@ def settled(person: Candidate, answer: FactsCheck) -> bool:
 
 
 def run(ctx: StepContext, inp: FitIn) -> FitOut:
-    """Return a verdict and a reason for each candidate; unsure names the people without an answer.
+    """Return a verdict and a reason for each candidate; unsure names the people without an answer. A person an earlier
+    check of this search answered for keeps that answer.
 
     No call for chips stored before version 2 or without a candidate. When every call failed, the first error is
     raised, except a run of missing recordings, which gives a note and ends ok.
     """
     if inp.chips.version < 2:
         return FitOut(note="chips stored before this round, so no check")
-    people = candidates(ctx.store.list_candidates(ctx.search_id))
+    before = ctx.store.last_fit(ctx.search_id)
+    people = [c for c in candidates(ctx.store.list_candidates(ctx.search_id)) if before.verdicts.keys().isdisjoint(c.person_ids)]
     if not people:
-        return FitOut(note="nobody to check")
+        return before if before.verdicts else FitOut(note="nobody to check")
     claims: dict[str, list[Claim]] = {}
     for c in ctx.store.claims_of(list(dict.fromkeys(p for x in people for p in records_of(x)))):
         claims.setdefault(c.person_id, []).append(c)
@@ -102,12 +104,12 @@ def run(ctx: StepContext, inp: FitIn) -> FitOut:
     found = clear | dict(zip(open_, asked, strict=True))
     answers = [found[n] for n in range(len(people))]
     errors = [a for a in answers if isinstance(a, Exception)]
-    if len(errors) == len(answers):
+    if len(errors) == len(answers) and not before.verdicts:
         if not all(isinstance(e, FixtureMissing) for e in errors):
             raise errors[0]
         return FitOut(note="no recorded check for this question")
-    verdicts: dict[str, FitVerdict] = {}
-    reasons: dict[str, str] = {}
+    verdicts: dict[str, FitVerdict] = dict(before.verdicts)
+    reasons: dict[str, str] = dict(before.reasons)
     for person, answer in zip(people, answers, strict=True):
         if not isinstance(answer, Exception):
             verdicts[person.person_id], reasons[person.person_id] = answer.fit, answer.reason

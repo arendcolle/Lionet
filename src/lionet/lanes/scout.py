@@ -79,7 +79,7 @@ def run(ctx: StepContext, inp: LaneIn) -> LaneOut:
         raise RuntimeError("the scout lane needs an HTTP client and an LLM")
     researcher = method.of(ctx.settings).researcher
     leads, considered = scout.find(ctx, inp.question, inp.chips, researcher)
-    query = "; ".join(researcher.angles(inp.chips))
+    query = "; ".join(researcher.angles(inp.question, inp.chips))
     wanted, rows = to_read(leads)
     considered += rows
     givers = {key: [lead for lead in leads if key in {scout.page_key(p) for p in lead.pages[:PAGES_PER_LEAD]}]

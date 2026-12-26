@@ -125,6 +125,21 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(out.verdicts, {named.person_id: "yes", doubt.person_id: "partly", stored.person_id: "partly",
                                         wrong.person_id: "no"})
 
+    def test_a_second_check_keeps_the_answers_of_the_first_and_asks_only_about_new_people(self):
+        """The people checked while the researcher still works are not looked up again when it ends."""
+        ann, bob, looked_up = self.candidate("Ann First", 1, "profiles"), self.candidate("Bob Later", 1, "scout"), []
+        given = StepRun(id="fit0", search_id="s1", seq=0, step="fit", status="running", started_at=now(), input_model="FitIn")
+        kept = self.store.start_step(given, "{}")
+        self.store.finish_step(kept.model_copy(update={"status": "ok", "ended_at": now()}),
+                               FitOut(whole=True, verdicts={ann.person_id: "no"}, reasons={ann.person_id: "Left."}).model_dump_json())
+
+        def answer(data):
+            looked_up.append(data["person"].split("\n")[0] if "person" in data else "facts")
+            return CheckAnswer(fit="yes", reason="Leads.") if "person" in data else FactsAnswer(people=[])
+
+        out = self.run_check([ann, bob], answer)
+        self.assertEqual((out.verdicts, looked_up), ({ann.person_id: "no", bob.person_id: "yes"}, ["facts", "Bob Later"]))
+
     def test_missing_recordings_give_a_note_and_every_call_failing_raises(self):
         """A replay without recordings ends well, a broken check is reported."""
         def failing(error):

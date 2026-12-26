@@ -9,20 +9,23 @@ from lionet.config import Settings
 class Method(NamedTuple):
     """researcher is what the scout lane runs; fit is the module whose run(ctx, FitIn) gives the FitOut; lanes names the
     lanes that run; lookups says whether the deepen passes run; early names the lanes that need only the
-    question, so they start before it is parsed."""
+    question, so they start before it is parsed; checks_ahead has the people of the first lists checked while a lane
+    still runs."""
 
     researcher: scout.Researcher
     fit: ModuleType
     lanes: frozenset[str]
     lookups: bool = True
     early: frozenset[str] = frozenset()
+    checks_ahead: bool = False
 
 
 METHODS = {
     "classic": Method(scout.HAIKU, fitcheck, frozenset({"seeds", "openalex", "web", "web_topic", "scout", "linkedin"})),
     # The check looks up what each person does today, so no lookup pass follows it.
     "research": Method(scout.STRONG, check, frozenset({"seeds", "scout"}), lookups=False),
-    "swift": Method(scout.STRONG, check, frozenset({"seeds", "scout", "profiles"}), lookups=False, early=frozenset({"profiles"})),
+    "swift": Method(scout.STRONG, check, frozenset({"seeds", "scout", "profiles"}), lookups=False, early=frozenset({"scout", "profiles"}),
+                    checks_ahead=True),
 }
 
 

@@ -1,4 +1,5 @@
 """Ask a web researcher for people, one call per search angle, and merge its leads into one list of people with pages."""
+import re
 from collections.abc import Callable
 from typing import NamedTuple
 from urllib.parse import urldefrag, urlsplit
@@ -51,6 +52,8 @@ def angles(chips: Chips) -> list[str]:
     return ["place", "speakers", "boards", "lists"]
 
 
+# Belgium and Flanders in English, Dutch and French.
+TIE_WORDS = re.compile(r"\b(belg|flem|fland|vlaam|vlaan|flam)", re.IGNORECASE)
 # The starting points of the strong researcher: the tie, the workplace and the public stage.
 STARTS = {
     "tie": "Start from the tie. Belgian and Flemish networks in and around the asked place: chambers of commerce and their "
@@ -70,15 +73,15 @@ class Researcher(NamedTuple):
     """How a method asks for people: the prompt task and the search angles for a question, one call per angle."""
 
     task: str
-    angles: Callable[[Chips], dict[str, str]]
+    angles: Callable[[str, Chips], dict[str, str]]
 
 
-def starts(chips: Chips) -> dict[str, str]:
-    """The starting points for the question; the tie only when the question has one."""
-    return STARTS if chips.tie is not None else {k: v for k, v in STARTS.items() if k != "tie"}
+def starts(question: str, _: Chips) -> dict[str, str]:
+    """The starting points for the question; the tie only when its words ask for one, so the search need not be parsed."""
+    return STARTS if TIE_WORDS.search(question) else {k: v for k, v in STARTS.items() if k != "tie"}
 
 
-HAIKU = Researcher("scout", lambda chips: {k: ANGLES[k] for k in angles(chips)})
+HAIKU = Researcher("scout", lambda _, chips: {k: ANGLES[k] for k in angles(chips)})
 STRONG = Researcher("research", starts)
 
 
@@ -131,7 +134,7 @@ def find(ctx: StepContext, question: str, chips: Chips, researcher: Researcher =
     A failed angle gives a row. When every angle failed, the first error is raised, except when every error is a
     missing recording: then there are no leads and a note, so a replay of an older search ends ok.
     """
-    texts = researcher.angles(chips)
+    texts = researcher.angles(question, chips)
     keys = list(texts)
     answers = fan_out(lambda k: ctx.llm.structured(researcher.task, {"question": question, "angle": texts[k]}, ScoutLeads).value,
                       keys, min(len(keys), ctx.settings.llm_workers))
