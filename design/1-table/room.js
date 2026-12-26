@@ -83,7 +83,7 @@ function unit(plan, s, inner) {
 }
 
 // Heavier lines for larger shapes, so that an outline stays open.
-const weight = (s) => `--w:${s >= 48 ? 6 : s >= 32 ? 4 : 2.6}px;--thin:${s >= 32 ? 2 : 1.4}px`;
+const weight = (s) => `--w:${s >= 48 ? 6 : s >= 32 ? 4 : 2.6}px;--thin:${s >= 32 ? 2 : 1.4}px;--dash:${s >= 48 ? "9 6" : s >= 32 ? "6 4" : "4 2.5"}`;
 
 export function block(plan, kind, index, states, size) {
   if (!states.length) return "";

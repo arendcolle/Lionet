@@ -183,7 +183,7 @@ const isFull = () => S.places.length > 0 && S.places.every((p) => isIn(p.who));
 
 function go(place, what) {
   if (isFull() || (S.done && !S.places.some(toDecide) && S.places.every((p) => !p.who || isIn(p.who)))) {
-    if (what !== "regrets" || isFull()) return void (S.open = null);
+    if (what !== "regrets" || isFull()) return void Object.assign(S, { open: null, front: null });
   }
   if ((what === "no" || what === "regrets") && place) S.open = { place: place.id };
   else if (what === "no" || what === "later" || what === "invited") {
@@ -265,7 +265,7 @@ function placeText(place) {
   }
   const mine = S.places.filter((p) => p.kind === place.kind);
   const why = mine[0] === place && !mine.some((p) => p.who);
-  const text = place.was ? `${split(data.person[place.was])[1]} sent regrets. I have nobody else.` : S.step === "people" && S.done ? "Stays empty" : why ? seatOf(place.kind).why : "";
+  const text = place.was ? `${split(data.person[place.was])[1]} sent regrets. I have nobody else.` : why ? seatOf(place.kind).why : S.step === "people" && S.done ? "Stays empty" : "";
   return `<span class="who empty"><span class="why">${esc(text)}</span></span>`;
 }
 
@@ -299,7 +299,7 @@ function stepper(seat) {
 
 function tally(kind) {
   const mine = S.places.filter((p) => p.kind === kind);
-  return `${mine.filter((p) => isIn(p.who)).length} of ${mine.length} invited`;
+  return `${mine.filter((p) => isIn(p.who)).length} of ${mine.length}<span class="word"> invited</span>`;
 }
 
 function table(about) {
@@ -353,10 +353,10 @@ function blockView(seat, about, isOpen, canClose, size) {
   }
   const wait = all.filter(toDecide).length;
   const free = all.filter((p) => !p.who).length;
-  const note = [wait && `${wait} to decide`, free && `${free} empty`, up && `${up} on the stage`].filter(Boolean).join(", ");
-  const names = S.open || S.front ? "" : all.filter((p) => isIn(p.who)).map((p) => split(data.person[p.who])[1]).join(", ");
+  const note = [wait && `${wait} to decide`, free && (wait || S.open || S.front) && `${free} empty`, up && `${up} on the stage`].filter(Boolean).join(", ");
+  const names = S.open || S.front ? "" : all.filter((p) => isIn(p.who)).map((p) => `<span>${esc(split(data.person[p.who])[1])}</span>`).join(", ");
   const drawn = block(S.plan, seat.kind, i, mine.map((p) => ({ state: state(p), sure: sure(p.who) })), size);
-  return `<button type="button" class="block closed${asked}" data-do="open-block" data-kind="${seat.kind}" aria-expanded="false" style="${colour}"><span class="head">${head}</span>${drawn}${note ? `<span class="note">${note}</span>` : ""}${names ? `<span class="names">${esc(names)}</span>` : ""}</button>`;
+  return `<button type="button" class="block closed${asked}" data-do="open-block" data-kind="${seat.kind}" aria-expanded="false" style="${colour}"><span class="head">${head}</span>${drawn}${note ? `<span class="note">${note}</span>` : ""}${names ? `<span class="names">${names}</span>` : ""}</button>`;
 }
 
 function blocks(about) {
@@ -364,7 +364,8 @@ function blocks(about) {
   const few = S.places.length <= 16 && S.step === "people";
   const front = S.step === "people" && !few && seats.find((s) => s.kind === S.front);
   const rest = front ? seats.filter((s) => s !== front) : seats;
-  const width = small.matches ? 310 : front ? (S.open ? 124 : 196) : S.open ? 224 : 344;
+  const floor = small.matches ? innerWidth - 32 : S.open ? innerWidth - Math.min(440, Math.max(352, innerWidth * 0.3125)) - 40 : Math.min(1360, innerWidth - 80);
+  const width = small.matches ? floor - 32 : front ? (floor - 64) / 5 - 24 : (floor - 32) / 3 - 40;
   const size = { width, rows: 2, most: Math.min(...rest.map((s) => arrange(S.plan, Math.max(1, inRows(s.kind).length), { width, rows: 2 }).s)) };
   const all = rest.map((s) => blockView(s, about, few, false, size));
   const bar = S.plan === "dinner" && !small.matches ? `<div class="slab long"></div>` : "";
@@ -485,10 +486,10 @@ function panel() {
 
 function sentence(l) {
   const key = l.key ? `<button type="button" data-do="key">${esc(l.key)}</button>` : "";
-  return `<h1 aria-live="polite" aria-atomic="true"><span>${esc(l.before)}${key}${esc(l.after || "")}</span>${l.more ? ` <span class="more">${esc(l.more)}</span>` : ""}</h1>`;
+  return `<h1 aria-live="polite" aria-atomic="true"><span>${esc(l.before)}${key}${esc(l.after || "")}</span>${l.more || l.fine ? ` <span class="more">${esc(l.more)}${l.fine ? ` <button type="button" class="fine" data-do="fine">That is fine</button>` : ""}</span>` : ""}</h1>`;
 }
 
-function logView(l) {
+function logView() {
   const log = S.log;
   const said = { invited: "invited", no: "not this time", later: "later", regrets: "sent regrets" };
   let text = "";
@@ -496,17 +497,17 @@ function logView(l) {
     const more = log.then ? ` ${data.person[log.then].name} stands there now.` : ["no", "regrets"].includes(log.what) && log.asked ? " I have nobody else for this place." : "";
     text = `<p role="status"><b>${esc(data.person[log.id].name)}:</b> ${said[log.what]}.${esc(more)} <button type="button" data-do="undo">Take back</button></p>`;
   } else text = `<p role="status">${S.undo?.length ? "" : S.step === "people" && S.seen.length ? "Invite puts someone on your list. It sends nothing." : ""}</p>`;
-  return `<div class="log">${text}${l.fine ? `<button type="button" data-do="fine">That is fine</button>` : ""}</div>`;
+  return `<div class="log">${text}</div>`;
 }
 
 function searchLine() {
   if (data.drawn) return `<footer class="line"><p>I have no example people for a ${PLANS[S.plan].label.toLowerCase()}. The places stay empty.</p></footer>`;
   const n = S.places.filter((p) => p.who).length;
   const far = `${n} of ${S.places.length} places have a checked person.`;
-  const total = data.people.length;
+  const seen = S.seen.length ? `I looked at ${S.seen.length} people, ${S.seen.filter((id) => data.person[id].verdict === "yes").length} fit. ${far}` : "I looked and found nobody.";
   if (S.down) return `<footer class="line"><p><b>The state register did not answer.</b> ${capital(count(S.down.length))} people wait for it. ${S.trying ? "I am asking again." : ""}</p>${S.trying ? "" : `<button type="button" data-do="try">Try again</button>`}</footer>`;
   if (S.stopped) return `<footer class="line"><p><b>The search stopped at ${clock(S.stopped)}.</b> The ${count(S.seen.length)} people you have are safe.</p><button type="button" data-do="on">Go on from here</button></footer>`;
-  if (S.done) return `<footer class="line"><p>Finished at ${clock(S.done)}. I looked at ${total} people, ${data.people.filter((p) => p.verdict === "yes").length} fit. ${far}</p></footer>`;
+  if (S.done) return `<footer class="line"><p>Finished at ${clock(S.done)}. ${seen}</p></footer>`;
   return `<footer class="line"><p>${S.back ? `You asked: ${esc(data.event.question)} ` : ""}${esc(S.doing || "Starting")}. <b>${far}</b> You can close this. I keep going.</p></footer>`;
 }
 
@@ -545,10 +546,11 @@ function setting() {
 
 function inviting() {
   const l = lack(view());
-  const complete = ["full", "gaps"].includes(l.rule) || isFull();
+  const none = l.rule === "gaps" && !S.places.some((p) => isIn(p.who));
+  const complete = !none && (isFull() || (S.done && !S.places.some((p) => p.who && !isIn(p.who))));
   const wide = S.plan === "dinner" && S.places.length <= 16 && !small.matches && !S.open && S.places.some((p) => p.who);
   return `<div class="page people${S.open ? " with" : ""}"><header class="top"><p class="brand">Lionet</p><p class="event">${headline()}</p><nav>${wide ? `<button type="button" data-do="reasons" aria-pressed="${!!S.reasons}">Show the reasons</button>` : ""}<button type="button" data-do="change">${label("Change the places", "Places")}</button><button type="button" data-do="new">${label("Another room", "New")}</button>${complete ? "" : `<button type="button" data-do="paper">${label("Print the room", "Print")}</button>`}${small.matches ? `<button type="button" data-do="picture">See the plan</button>` : ""}</nav></header>
-  <div class="say">${sentence(l)}${complete ? `<button type="button" class="main big" data-do="paper">Print the room</button>` : "<span></span>"}${logView(l)}</div>
+  <div class="say">${sentence(l)}${complete ? `<button type="button" class="main big" data-do="paper">Print the room</button>` : none ? `<button type="button" class="main big" data-do="further">Look further</button>` : "<span></span>"}${logView()}</div>
   <div class="work"><main>${room(l)}${doorView()}</main>${panel()}</div>
   ${searchLine()}${S.picture ? picture() : ""}</div>`;
 }
@@ -560,7 +562,7 @@ function picture() {
 
 function papering() {
   return `<div class="page paper"><header class="top"><p class="brand">Lionet</p><p class="event">${headline()}</p><nav><button type="button" data-do="room">Back to the room</button></nav></header>
-  <div class="say"><h1><span>This comes out of the printer.</span> <span class="more">${S.plan === "dinner" ? "The plan, a card for each place, and every name with its reason." : "The plan, and every name with its reason."}</span></h1><button type="button" class="main big" data-do="print">Print</button></div></div>`;
+  <div class="say"><h1><span>This comes out of the printer.</span> <span class="more">${S.plan === "dinner" ? "The plan, a card for each place, and every name with its reason." : "The plan, and every name with its reason."}</span></h1><button type="button" class="main big" data-do="print">Print</button><div class="log">${S.plan === "dinner" ? "<p>Cut the cards along the dashed lines and fold them along the dotted ones.</p>" : ""}</div></div></div>`;
 }
 
 function render() {
@@ -645,8 +647,7 @@ const actions = {
     if (S.places.length > 16) S.front = small.matches ? S.front : null;
     focusNext = id ? `.place[data-place="${id}"]` : ".door button";
   },
-  decide(el, e) {
-    if (e.detail > 1) return;
+  decide(el) {
     decide(current(), el.dataset.what);
     if (!S.open) focusNext = ".say .big";
   },
@@ -694,6 +695,7 @@ const actions = {
   room() { S.step = "people"; },
   print: () => window.print(),
   on: () => search(),
+  further() { Object.assign(S, { done: null, at: 0 }); search(); },
   try() {
     S.trying = true;
     setTimeout(() => {
@@ -707,6 +709,8 @@ const actions = {
 app.addEventListener("click", (e) => {
   const el = e.target.closest("[data-do]");
   if (!el || el.disabled) return;
+  // The second click of a double click would decide on the next person, who the user has not read yet.
+  if (e.detail > 1 && !["more", "less", "move"].includes(el.dataset.do)) return;
   if (el.dataset.do === "say") e.preventDefault();
   actions[el.dataset.do](el, e);
   changed();
@@ -765,7 +769,7 @@ function beside(id, way) {
 }
 
 small.addEventListener("change", changed);
-addEventListener("resize", () => S.step === "start" && changed());
+addEventListener("resize", changed);
 
 // ---- How the page opens
 

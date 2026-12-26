@@ -23,7 +23,7 @@ h2:focus { outline: none; }
 .mark path { stroke-linejoin: miter; vector-effect: non-scaling-stroke; }
 .mark .line { fill: none; stroke: var(--c); stroke-width: var(--thin, 2px); }
 .mark.standing .line { stroke-width: var(--w, 6px); }
-.mark.unsure .line { stroke-dasharray: 9 6; }
+.mark.unsure .line { stroke-dasharray: var(--dash, 9 6); }
 .mark .fill { fill: var(--c); transform: scale(0); transform-origin: 32px 32px; transition: transform 160ms ease-out; }
 .mark.invited .fill { transform: scale(1); }
 .mark.invited.unsure .fill { transform: scale(.72); }
@@ -43,6 +43,7 @@ h2:focus { outline: none; }
 .say { display: grid; grid-template-columns: 1fr auto; column-gap: 40px; padding: 12px 40px 0; align-items: start; }
 h1 { font-size: 40px; line-height: 46px; font-weight: 700; letter-spacing: -.01em; min-height: 92px; }
 h1 .more { font-weight: 400; display: block; }
+h1 .fine { font-size: 20px; line-height: 24px; font-weight: 600; text-decoration-thickness: 2px; text-underline-offset: 4px; letter-spacing: 0; vertical-align: middle; margin-left: 8px; }
 h1 button { font-weight: inherit; text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 6px; }
 .big { font-size: 20px; line-height: 24px; font-weight: 600; padding: 14px 24px; border: 3px solid #fff; white-space: nowrap; }
 .main.big, .hint .main { background: #fff; color: var(--ink); }
@@ -96,6 +97,7 @@ button.place:hover:not(.open) .last, button.place:hover:not(.open) .why, .place.
 .run { grid-column: 2; padding: 14px 0 14px 16px; border-top: 2px solid var(--floor); display: flex; flex-direction: column; align-items: flex-start; font-size: 17px; width: 50%; z-index: 1; }
 .run.right { justify-self: end; align-items: flex-end; text-align: right; padding: 14px 16px 14px 0; }
 .run b { font-size: 19px; line-height: 24px; font-weight: 600; }
+.run b + span { margin-top: 3px; }
 .run.asked b { background: #fff; color: var(--ink); box-shadow: 0 0 0 4px #fff; }
 .gone { display: flex; gap: 24px; justify-content: center; padding-top: 16px; }
 .gone .run { width: auto; padding: 0; border: 0; }
@@ -109,23 +111,6 @@ button.place:hover:not(.open) .last, button.place:hover:not(.open) .why, .place.
 .reasons .standing .first { font-weight: 400; }
 .reasons .first, .reasons .last { display: inline; font-size: 20px; line-height: 24px; font-weight: 700; }
 .reasons .under { font-weight: 400; margin-top: 2px; }
-
-@container (max-width: 1100px) {
-  .table { grid-template-columns: minmax(0, 1fr) 240px minmax(0, 1fr); column-gap: 10px; }
-  .table .place { gap: 10px; }
-  .table .under:not(.said) { display: none; }
-  .run { padding: 14px 0 14px 12px; }
-  .run.right { padding: 14px 12px 14px 0; }
-  .run b { font-size: 18px; line-height: 21px; }
-  .run { font-size: 16px; }
-  .stage { grid-template-columns: 1fr; gap: 4px; }
-  .place.up { flex-direction: column; align-items: flex-start; gap: 4px; --pitch: 124px; }
-  .up .who { flex: none; width: 100%; }
-  .up .shape, .up .spot { width: 40px; height: 40px; }
-  .up .spot { transform: none; }
-  .up .last { font-size: 21px; line-height: 22px; }
-  .rows .under:not(.said) { display: none; }
-}
 
 /* Large rooms: a stage or a long table, and one block for each kind. */
 .stack { display: grid; gap: 16px; max-width: 1360px; margin: 0 auto; }
@@ -150,6 +135,7 @@ button.place:hover:not(.open) .last, button.place:hover:not(.open) .why, .place.
 .block.closed:hover { background: var(--ink); }
 .block .note, .block .names { font-size: 16px; line-height: 21px; }
 .block .names { font-weight: 600; }
+.names span { white-space: nowrap; }
 .block.asked .head b, .block.asked header b { background: #fff; color: var(--ink); box-shadow: 0 0 0 5px #fff; }
 .n5 .block { padding: 12px; gap: 8px; }
 .n5 .block .head { display: block; }
@@ -164,6 +150,37 @@ button.place:hover:not(.open) .last, button.place:hover:not(.open) .why, .place.
 .door button { min-height: 32px; }
 .door button b { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; margin-right: 8px; font-weight: 600; }
 .door button:hover b { text-decoration-thickness: 4px; }
+
+/* The same room when a place is open beside it. */
+@container (max-width: 1100px) {
+  .table { grid-template-columns: minmax(0, 1fr) 240px minmax(0, 1fr); column-gap: 10px; }
+  .table .place { gap: 10px; }
+  .table .under:not(.said), .rows .under:not(.said) { display: none; }
+  .table .who:has(.said) .last { font-size: 24px; line-height: 24px; }
+  .table .who:has(.said) .first, .table .said { line-height: 18px; }
+  .run { padding: 14px 0 14px 12px; font-size: 16px; }
+  .run.right { padding: 14px 12px 14px 0; }
+  .run b { font-size: 18px; line-height: 21px; }
+  .stage { grid-template-columns: 108px minmax(0, 1fr); padding: 12px 20px 8px; }
+  .place.up { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; --pitch: 112px; }
+  .up .who { flex: none; width: 100%; }
+  .up .shape, .up .spot { width: 40px; height: 40px; }
+  .up .spot { transform: none; }
+  .up .last { font-size: 21px; line-height: 22px; }
+}
+
+@container (max-width: 780px) {
+  .table { grid-template-columns: minmax(0, 1fr) 184px minmax(0, 1fr); }
+  .table .shape { width: 48px; height: 48px; }
+  .last, .table .who:has(.said) .last { font-size: 20px; line-height: 22px; }
+  .run { padding-left: 10px; }
+  .run.right { padding-right: 10px; }
+  .run b { font-size: 15px; line-height: 19px; }
+  .word { display: none; }
+  .stage { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .up .last { font-size: 17px; line-height: 19px; }
+  .rows { grid-template-columns: 1fr 1fr; }
+}
 
 /* ---- The place that is open: a field in the colour of its kind */
 .panel { background: var(--c); color: var(--ink); position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -228,10 +245,13 @@ dt { font-weight: 600; }
   .stack { gap: 12px; }
   .block { padding: 12px 16px; }
   .rows { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .rows .last { font-size: 22px; line-height: 25px; }
   .rows .under:not(.said) { display: block; }
   .shape { width: 52px; height: 52px; }
   .place { --pitch: 80px; }
   .last { font-size: 22px; line-height: 25px; }
+  .word { display: inline; }
+  .up .last { font-size: 18px; line-height: 20px; }
   .spots { grid-template-columns: 1fr 1fr; }
   .line { position: sticky; bottom: 0; z-index: 2; padding: 8px 16px; font-size: 15px; line-height: 19px; }
   .people.with { height: 100dvh; overflow: hidden; }
@@ -283,41 +303,44 @@ dt { font-weight: 600; }
 .drawn-table { display: grid; grid-template-columns: 1fr 240px 1fr; grid-template-rows: repeat(var(--rows), var(--pitch)); column-gap: 14px; }
 .drawn-table .slab { grid-column: 2; grid-row: 1 / -1; }
 .drawn-table .run { border: 0; padding: 12px 14px; font-size: 16px; line-height: 20px; }
-.sheet .spot { display: flex; align-items: center; gap: 14px; width: auto; height: auto; border: 0; }
-.sheet .spot .shape { width: 56px; height: 56px; }
-.sheet .spot b { display: block; font-size: 20px; line-height: 24px; font-weight: 600; }
-.sheet .spot span { font-size: 15px; line-height: 19px; }
-.sheet .spot.left { grid-column: 1; flex-direction: row-reverse; text-align: right; }
-.sheet .spot.right { grid-column: 3; }
-.drawn-stage { border: 2px solid var(--ink); display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 16px; padding: 12px 16px; margin-bottom: 20px; }
+.sheet .guest { display: flex; align-items: center; gap: 14px; }
+.sheet .guest .shape { width: 56px; height: 56px; }
+.sheet .guest b { display: block; font-size: 20px; line-height: 24px; font-weight: 600; }
+.sheet .guest span { font-size: 15px; line-height: 19px; }
+.sheet .guest.left { grid-column: 1; flex-direction: row-reverse; text-align: right; }
+.sheet .guest.right { grid-column: 3; }
+.drawn-stage { border: 2px solid var(--ink); display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 16px; padding: 10px 16px 14px; margin-bottom: 18px; align-items: start; }
 .drawn-stage h3 { grid-column: 1 / -1; }
-.drawn-stage .spot .shape { width: 40px; height: 40px; }
-.drawn-stage .spot b { font-size: 16px; line-height: 19px; }
+.drawn-stage .guest .shape { width: 40px; height: 40px; }
+.drawn-stage .guest b { font-size: 16px; line-height: 19px; }
 .drawn-blocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 24px; }
-.drawn-blocks li { display: flex; align-items: center; gap: 10px; font-size: 16px; line-height: 24px; }
+.drawn-blocks li { display: flex; align-items: center; gap: 10px; font-size: calc(var(--line) * .7); line-height: var(--line); }
 .drawn-blocks li b { font-weight: 500; }
-.drawn-blocks .shape { width: 18px; height: 18px; }
+.drawn-blocks .shape { width: calc(var(--line) * .75); height: calc(var(--line) * .75); }
 .sheet .drawn-blocks .line { stroke-width: 1.5px !important; }
 .sheet.cards { width: 794px; height: 1123px; padding: 0; display: grid; grid-template: 1fr 1fr / 1fr 1fr; }
-.card { display: grid; grid-template-rows: 1fr 1fr; outline: 1px dashed #8A8A90; }
+.card { display: grid; grid-template-rows: 1fr 1fr; border: 0 dashed #6E6E75; }
+.card:nth-child(odd) { border-right-width: 1px; }
+.card:nth-child(-n+2) { border-bottom-width: 1px; }
 .card > div { display: grid; place-items: center; text-align: center; padding: 16px; }
 .card .back { transform: rotate(180deg); }
-.card .front { border-top: 1px dotted #8A8A90; }
+.card .front { border-top: 1px dotted #6E6E75; }
 .card span { display: block; font-size: 24px; line-height: 30px; }
 .card b { display: block; font-size: 32px; line-height: 36px; font-weight: 600; }
-.sheet.names { width: 794px; min-height: 1123px; padding: 56px 64px; font-size: 16px; line-height: 21px; }
-.names li { padding: 10px 0; border-top: 1px solid var(--ink); break-inside: avoid; }
-.names h3 { font-size: 19px; line-height: 24px; }
-.names small { font-size: 15px; font-weight: 400; margin-left: 8px; }
-.names .from { font: 400 13px/19px Besley, Georgia, serif; }
-.names .foot { border-top: 1px solid var(--ink); padding-top: 12px; }
+.sheet.names { width: 794px; min-height: 1123px; padding: 40px 60px; font-size: 15px; line-height: 17px; }
+.names header { padding-bottom: 12px; }
+.names li { padding: 4px 0 5px; border-top: 1px solid var(--ink); break-inside: avoid; }
+.names h3 { font-size: 18px; line-height: 20px; }
+.names h3 span { font-size: 15px; font-weight: 400; }
+.names .from { font: 400 12px/15px Besley, Georgia, serif; }
+.names .foot { border-top: 1px solid var(--ink); padding-top: 8px; }
 
 @media screen and (max-width: 1160px) { .sheet { zoom: .72; } }
 @media screen and (max-width: 860px) { .sheet { zoom: .32; } .sheet.cards, .sheet.names { zoom: .45; } }
 
 @page { size: A4 portrait; margin: 0; }
 @page plan { size: A4 landscape; margin: 0; }
-@page names { size: A4 portrait; margin: 14mm 0; }
+@page names { size: A4 portrait; margin: 9mm 0; }
 @media print {
   html, body { background: #fff; }
   #app { display: none; }
@@ -326,5 +349,5 @@ dt { font-weight: 600; }
   .sheet:last-child { break-after: auto; }
   .sheet.wide { page: plan; height: 793px; min-height: 0; overflow: hidden; }
   .sheet.cards { height: 1122px; }
-  .sheet.names { page: names; min-height: 0; padding: 0 64px; }
+  .sheet.names { page: names; min-height: 0; padding: 0 60px; }
 }
