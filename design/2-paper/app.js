@@ -8,7 +8,7 @@ const options = new URLSearchParams(location.search);
 const reader = options.has("reader");
 const show = options.get("show");
 const store = memory(["2-paper", options.get("data")].filter(Boolean).join("-"));
-const narrow = matchMedia("(max-width: 1119px)");
+const narrow = matchMedia("screen and (max-width: 1119px)");
 const pace = ((options.has("fast") ? 4 : 40) * 1000) / 165; // the same speed as play(), to catch up after a reload
 const FRONT = 12;
 const LONGEST = 205; // characters that fit on the three lines of one name
@@ -146,7 +146,7 @@ function topHtml() {
   const text = w.paragraph(data.event.understood).map(({ label, before, value, after }) =>
     `${before}<span class="typed" data-edit="${label}" data-f="text-${label}" data-print="${esc(value)}"${edit ? ` contenteditable="plaintext-only" role="textbox" aria-label="${label}"` : ""}>${esc(state.text[label] ?? value)}</span>${after}`).join("");
   return `${to}<div class="row about"><span class="label">About</span><h1>${esc(data.event.title)}</h1>${proofing() ? `<p class="proof">Proof</p>` : ""}</div>
-    <div class="row occasion"><span></span><p class="text">${text}</p>${state.phase === "proof" ? `<p class="help">Is this what you mean? Click in the text and type to correct it.</p>` : ""}</div>
+    <div class="row occasion"><span></span><p class="text">${text}</p>${state.phase === "proof" ? `<p class="help">Is this what you mean? Type in the text to correct it.</p>` : ""}</div>
     <div class="row sum" id="sum" tabindex="-1"><span></span>${sumHtml()}</div>`;
 }
 
@@ -262,6 +262,8 @@ function draw() {
   const crowd = state.lines.filter((l) => l.side === 2).length > 34;
   document.body.dataset.phase = state.phase;
   document.body.classList.toggle("reader", reader);
+  const y = scrollY;
+  sheet.style.minHeight = `${sheet.offsetHeight}px`; // keeps the page from jumping while it is set again
   sheet.innerHTML = `<section class="side front" aria-label="Side one">${topHtml()}
     ${started ? `<ol class="names" id="front">${state.lines.filter((l) => l.side === 1).map(lineHtml).join("")}</ol><div class="row sign" id="sign">${signHtml()}</div>` : ""}</section>
     ${started && proofing() ? `<p class="desk order">This order is mine. Check it with protocol.</p>` : ""}
@@ -270,6 +272,8 @@ function draw() {
       <p class="row key"><span class="label"></span><span class="text">I am Lionet, and I write in this type. <span class="said">A source speaks in this one.</span> <span class="hand">What people in the office write looks like this.</span></span><span class="tally">${tally()}</span></p></section>` : ""}
     ${started ? `<p class="desk keys">Arrow keys go from name to name. ? asks, ${proofing() ? "I invites, L is for later, " : ""}N strikes, Z takes back.</p>` : ""}`;
   after(focus, value);
+  sheet.style.minHeight = "";
+  if (scrollY !== y) scrollTo(0, y);
 }
 
 const tally = () => (state.ended && state.phase !== "stopped" ? `I looked at ${data.people.length} people, ${data.people.filter((p) => p.verdict === "yes").length} fit. Search finished ${w.day(state.ended)}, ${w.hour(state.ended)}.` : "");
@@ -311,28 +315,15 @@ function typed(el, text) {
 }
 
 // Side two never grows. First the notes get shorter, then the type gets smaller, then the last notes stay on the screen.
-function fit() {
+function fit(printing) {
   const side = sheet.querySelector(".side.back");
-  if (!side) return;
+  if (!side || (narrow.matches && !printing)) return;
   document.documentElement.classList.add("a4");
   const names = side.querySelector(".names"), under = side.querySelector(".under"), crowd = side.classList.contains("crowd");
   const foot = side.querySelector(".key").offsetTop - 4, high = names && (foot - names.offsetTop) / (side.offsetWidth / 595);
-  const wide = () => names.scrollWidth > names.clientWidth + 2;
-  const low = () => (crowd ? wide() : under.offsetTop + under.offsetHeight > foot);
-  under.hidden = crowd;
-  // The lowest columns that hold every name, in the largest of three sizes that allows it.
-  for (const type of names ? [0, 1, 2] : []) {
-    side.dataset.type = type;
-    let h = 120;
-    do names.style.setProperty("--high", (h += 8)); while (wide() && h < high - 8);
-    if (!wide()) break;
-  }
-  under.hidden = false;
-  if (crowd) names.style.setProperty("--high", high);
-  for (side.dataset.notes = 0; low() && +side.dataset.notes < 2; ) side.dataset.notes++;
+  const wide = () => Boolean(names) && names.scrollWidth > names.clientWidth + 2;
+  const low = () => wide() || (!crowd && under.offsetTop + under.offsetHeight > foot);
   const items = (name) => [...under.querySelectorAll(`.${name} li`)];
-  for (const li of items("block")) li.hidden = false;
-  under.querySelectorAll(".left-out").forEach((el) => el.remove());
   const cut = (name, words) => {
     const all = items(name), out = [];
     while (low() && all.length) {
@@ -343,8 +334,21 @@ function fit() {
       under.querySelector(`.${name}`).insertAdjacentHTML("beforeend", `<p class="left-out">${words(out)}</p>`);
     }
   };
-  cut("looked", (out) => `${w.list(out)}. No room here for the reasons.`);
-  cut("notes", (out) => `No room here for the ${out.length === 1 ? "answer" : "answers"} on line ${w.list(out)}. Press ? on the screen to read ${out.length === 1 ? "it" : "them"}.`);
+  // The largest of three sizes at which every name fits, with the lowest columns that hold them.
+  for (side.dataset.type = 0; ; side.dataset.type++) {
+    side.dataset.notes = 0;
+    under.querySelectorAll(".left-out").forEach((el) => el.remove());
+    for (const li of items("block")) li.hidden = false;
+    if (names) {
+      let h = crowd ? high : 120;
+      names.style.setProperty("--high", h);
+      while (!crowd && wide() && h < high - 8) names.style.setProperty("--high", (h += 8));
+    }
+    while (low() && +side.dataset.notes < 2) side.dataset.notes++;
+    cut("looked", (out) => `${w.list(out)}. No room here for the reasons.`);
+    cut("notes", (out) => `No room here for the ${out.length === 1 ? "answer" : "answers"} on line ${w.list(out)}. Press ? on the screen to read ${out.length === 1 ? "it" : "them"}.`);
+    if (!low() || +side.dataset.type === 2) break;
+  }
   document.documentElement.classList.remove("a4");
 }
 
@@ -389,7 +393,7 @@ function choose(n, focus) {
   const b = (key, text, on) => `<button data-do="${key}" data-f="hand-${key}"${on === undefined ? "" : ` aria-pressed="${on}"`}>${text}</button>`;
   let buttons = "";
   if (p && state.phase === "signed") buttons = b("comes", "Comes", l.answer === "comes") + b("regrets", "Sent regrets", l.answer === "regrets") + b("quiet", "No answer yet", l.answer === "quiet");
-  else if (p && l.struck) buttons = b("restore", "Take the line away") + b("strike", "Next name");
+  else if (p && l.struck) buttons = b("restore", "Take the line away") + b("strike", "Someone else");
   else if (p && final()) buttons = b("ask", "Ask why") + b("strike", "Not this time");
   else if (p) buttons = b("ask", "Ask why") + b("invite", "Invite", l.mark === "invite") + b("strike", "Not this time") + b("later", "Later", l.mark === "later");
   else if (l.own) buttons = b("erase", "Rub it out");
@@ -421,7 +425,7 @@ function drawStrip() {
   const pending = state.lines.filter((l) => l.id && asked(l.id)?.own.some((o) => !o.a)).map((l) => l.n);
   let text = "", more = "", buttons = "";
   if (state.phase === "blank") { text = "One sheet, two sides."; more = "Whom to invite, why, and who says so."; buttons = b("write", "Go on", true); }
-  if (state.phase === "proof") { text = state.other ? "This prototype knows one event, the one in Boston. I have set that one." : `${cap(count(places))} places, one line for each.`; more = state.other ? "" : "The search takes about three minutes. The first name comes within half a minute."; buttons = b("find", "Find the names", true); }
+  if (state.phase === "proof") { text = state.other ? "This prototype knows one event, the one in Boston. I have set that one." : `${cap(count(places))} places, one line for each.`; more = state.other ? "" : "The first name comes within half a minute."; buttons = b("find", "Find the names", true); }
   if (state.phase === "search") { text = `${doing}.`; more = `${checked} You can close this. I keep going.`; }
   if (state.phase === "stopped") { text = `The search stopped at ${at}.`; more = `The ${count(n)} people you have are safe.`; buttons = b("resume", "Go on from here", true); }
   if (state.phase === "filled") {
@@ -441,7 +445,7 @@ function drawStrip() {
   if (back && !["blank", "proof"].includes(state.phase)) text = `You asked: “${data.event.question}”`;
   const last = state.undo.length && state.last ? `<p class="last">${esc(state.last)} <button class="plain" data-do="undo" data-f="undo">Take back</button></p>` : "";
   hands.remove();
-  strip.innerHTML = `<div class="now"><p>${esc(text)}</p><p>${esc(more)}</p></div>${last}<div class="go">${buttons}</div><div class="hold"></div>`;
+  strip.innerHTML = `<div class="now"><p>${esc(text)}</p><p${waiting || pending.length || empty === state.lines.length ? ' class="must"' : ""}>${esc(more)}</p></div>${last}<div class="go">${buttons}</div><div class="hold"></div>`;
 }
 
 // What the buttons and keys do
@@ -495,6 +499,7 @@ function sign() {
     state.phase = "signed";
   });
   document.getElementById("sign").scrollIntoView({ block: "center" });
+  strip.querySelector(".main").focus({ preventScroll: true });
 }
 
 // The clean copy: what the maker struck goes to side two, and the lines become the proposal.
@@ -523,7 +528,7 @@ const does = {
   ready, sign,
   proof: () => act("Back to proof.", () => { state.phase = "filled"; }),
   print: () => print(),
-  async word() { await (await import("./word.js")).copyForWord({ data, state, person, seat, others: onNote(), sum: document.getElementById("sum").textContent.trim(), approval: approval().replace(/<[^>]+>/g, "") }); say.textContent = "Copied."; state.last = "Copied. Paste it in Word."; drawStrip(); place(); },
+  async word() { await (await import("./word.js")).copyForWord({ data, state, person, seat, others: onNote(), text: document.querySelector(".occasion .text").textContent, sum: document.querySelector(".sum .text").textContent.trim(), approval: approval().replace(/<[^>]+>/g, "") }); say.textContent = "Copied."; state.last = "Copied. Paste it in Word."; drawStrip(); place(); },
   undo: takeBack,
   ask(n) {
     const l = line(n), p = person(l);
@@ -578,6 +583,7 @@ document.addEventListener("click", (e) => {
     return go(all.find((n) => n > current) || all[0]);
   }
   const el = e.target.closest("[data-do]");
+  if (el && e.detail > 1 && el.dataset.do !== "undo") return; // a double click means one click
   if (el) return press(el.dataset.do, +(el.dataset.n || el.closest(".line")?.dataset.n || current), el);
   const li = e.target.closest(".line");
   if (li && !e.target.closest("a, input, button, .card, [contenteditable]")) { choose(+li.dataset.n, true); place(); }
@@ -604,7 +610,7 @@ document.addEventListener("input", (e) => { if (e.target.id === "about") { grow(
 
 document.addEventListener("keydown", (e) => {
   if (e.target.id === "about" && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); return setDown(); }
-  if (e.target.id === "name" && e.key === "Enter") return sign();
+  if (e.target.id === "name" && e.key === "Enter") { e.preventDefault(); return sign(); } // or the same key presses Print
   if (e.target.dataset?.own && e.key === "Enter") return e.target.blur();
   if (e.key === "Escape" && open) return does.close();
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches("input, textarea, [contenteditable]")) return;
@@ -644,7 +650,8 @@ addEventListener("scroll", () => {
 
 narrow.addEventListener("change", () => draw());
 addEventListener("resize", () => place());
-addEventListener("beforeprint", fit);
+addEventListener("beforeprint", () => fit(true));
+addEventListener("afterprint", () => narrow.matches && draw());
 
 // Opening
 

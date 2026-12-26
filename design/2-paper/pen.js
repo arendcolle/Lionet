@@ -7,7 +7,7 @@ export const question = (fresh) =>
 export const tick = (fresh) => draw("0 0 24 24", "M3.4 13.6C6 15.4 7.8 18 9 20.8C11.4 13.6 15.6 7.2 21.6 2.8", "tick", fresh);
 
 export const strike = (fresh) =>
-  `<svg class="pen line${fresh ? " fresh" : ""}" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 11.5C38 8.6 82 12.8 132 9.8S232 8.2 300 11.8"/></svg>`;
+  `<svg class="pen stroke${fresh ? " fresh" : ""}" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 11.5C38 8.6 82 12.8 132 9.8S232 8.2 300 11.8"/></svg>`;
 
 // A brace as tall as the answer, with its point at the line that was asked about.
 export function brace(height, at) {

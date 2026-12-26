@@ -15,10 +15,10 @@ ol { list-style: none; }
 button, input, textarea { font: inherit; color: inherit; border-radius: 0; }
 button { background: none; border: 0; cursor: pointer; text-align: left; }
 a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .16em; text-decoration-color: #8b8b84; }
-a:hover, .plain:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 b { font-weight: 600; }
 .hand { font-family: var(--people); font-weight: 400; color: var(--blue); }
+span.hand { line-height: 0; }
 .said, .source { font-family: var(--source); }
 .doubt { color: var(--red); }
 .lionet { font-family: var(--lionet); }
@@ -54,7 +54,7 @@ h1 { font-size: calc(17.5 * var(--pt)); line-height: calc(22 * var(--pt)); font-
 [data-phase="blank"] .about .label { padding-top: calc(7.4 * var(--pt)); }
 #about { width: 100%; border: 0; background: none; resize: none; outline: none; overflow: hidden; font-size: calc(15 * var(--pt)); line-height: calc(21 * var(--pt)); caret-color: var(--ink); caret-shape: block; }
 .lines { position: relative; min-height: calc(66 * var(--pt)); }
-.lines::before { content: "................................................................................................................................................................\a................................................................................................................................................................\a................................................................................................................................................................"; position: absolute; inset: calc(2 * var(--pt)) 0 auto 0; overflow: hidden; white-space: pre; color: var(--grey); letter-spacing: .16em; line-height: calc(21 * var(--pt)); }
+.lines::before { content: "................................................................................................................................................................\a................................................................................................................................................................\a................................................................................................................................................................"; position: absolute; inset: calc(4.6 * var(--pt)) 0 auto 0; overflow: hidden; white-space: pre; color: var(--grey); letter-spacing: .16em; line-height: calc(21 * var(--pt)); }
 #about { position: relative; }
 [data-phase="blank"] .help { font-size: calc(9 * var(--pt)); line-height: calc(12 * var(--pt)); padding-top: calc(5.4 * var(--pt)); }
 .help p + p { margin-top: calc(6 * var(--pt)); }
@@ -71,7 +71,6 @@ h1 { font-size: calc(17.5 * var(--pt)); line-height: calc(22 * var(--pt)); font-
 .kind { position: absolute; right: calc(7 * var(--pt)); top: calc(14.5 * var(--pt)); width: calc(44 * var(--pt)); text-align: right; font-size: calc(7.7 * var(--pt)); line-height: calc(9.4 * var(--pt)); color: var(--grey); }
 .ask { position: absolute; left: calc(19 * var(--pt)); top: calc(-1.6 * var(--pt)); width: calc(17 * var(--pt)); height: calc(17 * var(--pt)); text-align: center; color: var(--grey); font-size: calc(11 * var(--pt)); }
 .ask.doubt span { color: var(--red); font-weight: 700; }
-.ask:hover span { color: var(--blue); font-weight: 600; }
 .mark .tick { position: absolute; right: calc(17 * var(--pt)); top: calc(1 * var(--pt)); width: calc(12 * var(--pt)); height: calc(12 * var(--pt)); }
 .later { position: absolute; right: calc(18 * var(--pt)); top: 0; font-size: calc(8 * var(--pt)); }
 .src { padding-top: calc(2 * var(--pt)); }
@@ -84,7 +83,6 @@ h1 { font-size: calc(17.5 * var(--pt)); line-height: calc(22 * var(--pt)); font-
 .in .text, .in .src, .in .ask { animation: in .22s; }
 @keyframes in { from { opacity: 0; } }
 .typed[contenteditable] { outline: none; cursor: text; border-radius: 1px; }
-.typed[contenteditable]:hover { box-shadow: 0 1px 0 var(--grey); }
 .typed[contenteditable]:focus { box-shadow: 0 2px 0 var(--ink); }
 .gone .post, .gone .rest, .gone .src, .gone .rest .doubt { color: var(--grey); }
 input.text { border: 0; border-bottom: 2px solid var(--ink); outline: none; height: calc(16 * var(--pt)); width: 100%; background: none; }
@@ -96,8 +94,8 @@ input.text { border: 0; border-bottom: 2px solid var(--ink); outline: none; heig
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .asked { position: absolute; left: calc(1 * var(--pt)); top: calc(-2.4 * var(--pt)); height: calc(20 * var(--pt)); }
 .struck { position: relative; display: inline-block; }
-.struck .line { position: absolute; left: -.25em; top: .1em; width: calc(100% + .5em); height: 1.1em; }
-.struck .line path { vector-effect: non-scaling-stroke; stroke-width: calc(1.25 * var(--pt)); }
+.struck .stroke { position: absolute; left: -.25em; top: .1em; width: calc(100% + .5em); height: 1.1em; }
+.struck .stroke path { vector-effect: non-scaling-stroke; stroke-width: calc(1.25 * var(--pt)); }
 .brace { position: absolute; left: calc(-14px - 3 * var(--pt)); top: 0; }
 .brace path { stroke-width: 2; }
 
@@ -110,8 +108,7 @@ dt { font-style: italic; color: var(--grey); }
 dd { margin-bottom: calc(5 * var(--pt)); }
 dd p + p { margin-top: calc(2 * var(--pt)); }
 .small { display: inline-block; border: 1.5px solid var(--ink); padding: 4px 9px; margin: 6px 6px 0 0; min-height: 30px; line-height: 1.2; font-family: var(--lionet); }
-.small:hover, .small.strong { background: var(--ink); color: #fff; }
-.small.strong:hover { background: #333; }
+.small.strong { background: var(--ink); color: #fff; }
 .reasons .small { margin-right: 6px; }
 form label { display: block; margin-top: 8px; font-style: italic; color: var(--grey); }
 form { display: flex; align-items: flex-end; gap: 8px; }
@@ -177,23 +174,30 @@ form .small { margin: 0; flex: none; }
 .second .who { display: block; font-size: 15px; line-height: 20px; margin: 0 9px 5px 6px; }
 .buttons { display: grid; gap: 5px; padding: 0 9px 0 6px; }
 .buttons button { padding: 6px 9px; font-size: 16px; line-height: 22px; min-height: 34px; white-space: nowrap; background: var(--sheet); }
-.buttons button:hover { background: var(--ink); color: #fff; }
 .buttons [aria-pressed="true"] { background: var(--ink); color: #fff; }
 
 /* The line at the foot of the window */
 #strip { position: fixed; z-index: 5; inset: auto 0 0 0; min-height: var(--foot); background: var(--desk); border-top: 1px solid var(--ink); padding: 14px 24px 14px 142px; display: flex; align-items: center; gap: 28px; }
 .now { flex: 1; min-width: 0; }
+.now p { text-wrap: balance; }
 .now p:first-child { font-weight: 600; }
 .last { flex: 0 1 auto; max-width: 340px; }
 .go { display: flex; align-items: center; gap: 22px; }
 .main { background: var(--ink); color: #fff; padding: 12px 20px; font-weight: 600; font-size: 18px; white-space: nowrap; }
-.main:hover { background: #333; }
 .go .plain { white-space: nowrap; }
+
+@media (hover: hover) {
+  a:hover, .plain:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+  .ask:hover span { color: var(--blue); font-weight: 600; }
+  .typed[contenteditable]:hover { box-shadow: 0 1px 0 var(--grey); }
+  .small:hover, .buttons button:hover { background: var(--ink); color: #fff; }
+  .main:hover, .small.strong:hover { background: #3a3a3a; }
+}
 
 @media screen and (max-width: 1119px) {
   html:not(.a4) {
     & { --pt: 1.846px; }
-    & body { padding-bottom: 190px; }
+    & body { padding-bottom: 170px; }
     & #top { position: static; width: auto; max-width: 660px; margin: 0 auto; padding: 14px 20px 12px; display: flex; justify-content: space-between; align-items: baseline; }
     & #top p { margin: 0; }
     & #sheet { width: 100%; max-width: 660px; margin: 0 auto; background: var(--sheet); display: flex; flex-direction: column; padding: 24px 18px 28px 12px; }
@@ -245,6 +249,9 @@ form .small { margin: 0; flex: none; }
     & .back h2, & .many .under h2 { margin: 0 0 8px 44px; font-size: 20px; line-height: 26px; }
     & .block { margin-top: 34px; }
     & .block .left .n { top: 0; }
+    & .sign .label { grid-column: 1 / -1; text-align: left; padding: 0 0 0 44px; }
+    & .sign .dots { grid-column: 2; }
+    & .empty .n { top: 0; }
     & .sign .name { height: 48px; font-size: 28px; line-height: 48px; }
     & .sign .beside { margin-top: 8px; font-size: 16px; line-height: 22px; }
     & .desk { padding: 18px 0 0 44px; }
@@ -254,17 +261,22 @@ form .small { margin: 0; flex: none; }
     & .help { font-size: 17px; line-height: 24px; }
     & .help .small { min-height: 44px; }
     & #strip { flex-wrap: wrap; gap: 8px 14px; padding: 10px 16px 12px; min-height: 0; }
-    & .now { flex: 1 1 180px; font-size: 15px; line-height: 20px; }
+    & .now { flex: 1 1 150px; font-size: 15px; line-height: 20px; }
+    & .now p + p:not(.must), & [data-phase="ready"] .now { display: none; }
+    &:has([data-phase="blank"], [data-phase="proof"], [data-phase="search"], [data-phase="stopped"]) .now p + p { display: block; }
+    & [data-phase="ready"] .go { flex: 1; justify-content: space-between; }
+    & [data-phase="signed"] .now { flex: 1 1 100%; }
+    & [data-phase="signed"] .go { flex: 1; justify-content: space-between; }
     & .last { position: absolute; right: 16px; bottom: 66px; font-size: 0; }
     & .last button { font-size: 16px; }
     & .go [data-do="print"].plain { display: none; }
     & .hold { order: 4; flex: 1 1 100%; }
     & .hold:empty { display: none; }
     & .go { gap: 14px; }
-    & .main { padding: 10px 14px; font-size: 17px; min-height: 44px; }
+    & .main { padding: 8px 14px; font-size: 17px; min-height: 44px; }
     & .go .plain { min-height: 44px; }
     & .hands { position: static; width: auto; }
-    & .hands::after { display: none; }
+    & .hands::after, & .hands.bare { display: none; }
     & .second .who, & .who { margin: 0 0 6px; }
     & .who { display: block; padding-right: 90px; font-size: 16px; font-weight: 600; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     & .buttons { display: flex; padding: 0; gap: 6px; }
