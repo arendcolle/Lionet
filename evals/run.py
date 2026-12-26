@@ -75,11 +75,11 @@ def costs(store: Store, search_id: str) -> dict[str, float]:
 
 
 def ask(question: Question, settings: Settings, folder: Path) -> dict:
-    """Run one question to its end, lookups included, and write the result next to its database."""
+    """Run one question to its end, lookups included, and write the result and every model answer next to its database."""
     settings = settings.model_copy(update={"var_dir": own_copy(folder)})
     store = Store(settings.db_path)
     store.migrate()
-    worker = Worker(store, settings, llm.ClaudeCli(settings), net.Client(settings))
+    worker = Worker(store, settings, llm.from_settings(settings), net.Client(settings))
     try:
         found = worker.execute(worker.create_search(question.text).id)
         result = {"id": question.id, "question": question.text, "method": settings.method, "models": settings.models,
