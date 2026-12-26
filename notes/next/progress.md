@@ -49,6 +49,25 @@ Tried and dropped: Haiku for the web check (16 of 30 good people instead of 23),
 
 In 21 of 88 lists the first ten held three or more people of one employer, such as five of one newspaper. The third and later one now stands behind the others of the same group, unless the question names an institution. Lists with a crowd go from 21 to 7, and the share of good people stays 90%.
 
+## Half the cost and half the time for the same first ten
+
+32 tuning questions, first forty people of the new run labelled. `swift-3` is the method `swift` with the researcher at low effort, the cheaper readers and at most six web checks a round.
+
+| | `research` | `swift-3` |
+|---|---|---|
+| Good people in the first ten | 85% | 85% (80% before the new order) |
+| Good people on the whole list | 12.6 of 17.8 | 20.5 of 31.7 |
+| Guests who were really invited | 31 of 102 | 27 of 102 |
+| First useful people | about 200 s | about 20 s for a search on its own |
+| Done | 195 s | 108 s |
+| Cost | $1.24 | $0.65 |
+
+- `research` kept 20 people a question and only its first ten are labelled, so its whole list is somewhat better than the table says.
+- The new order puts the researcher's people first among the confirmed ones. It gave 80% to 85% good in the first ten and 11 to 16 invited guests there.
+- The researcher found 24 of the 27 invited guests, the people search 1. The people search gives breadth and speed, the researcher gives the names an organizer knows.
+- Scores taken while the judge still runs are too low: it has a second pass over every "wrong place". Two judges at once also lost each other's labels, which is fixed.
+- One in ten names from the people search had letters or remarks behind it ("AIA, LEED AP"). They are cut now, so the same person found twice is one card.
+
 ## A review of the new flow
 
 A fresh reviewer found no blocker and five real gaps, all fixed with a test: a list that folded away when the people search found nobody, web checks spent on the office's own people, a doubtful person called a part fit past the limit, ties missed in words such as "Vlamingen", and a failed parse that threw the researcher's people away.
