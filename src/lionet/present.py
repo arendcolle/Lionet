@@ -396,8 +396,24 @@ def day_words(at: datetime) -> str:
 
 def added_on(store: Store, person_id: str) -> str | None:
     """The day of the person's latest add event, such as '3 November 2026', or None when there is none."""
-    at = next((e.at for e in store.events_of(person_id) if e.kind == "add"), None)
+    at = next((e.at for e in store.events_of(person_id) if e.kind == "add" and not invited_again(e)), None)
     return day_words(at) if at else None
+
+
+def invited_again(event: Event) -> bool:
+    """Whether an add event only invited someone who was in the network already."""
+    return bool(event.detail.get("occasion")) and event.detail["prior_status"] == "in_list"
+
+
+def done_words(event: Event) -> str:
+    """What an add, skip, merge or not_same event did, with the event it was for and the reason when it has them."""
+    occasion = event.detail.get("occasion")
+    if not occasion:
+        return DONE[event.kind]
+    if event.kind == "add":
+        return f"Invited for {occasion}"
+    member = "in_list" in event.detail["prior_status"].values()
+    return f"Skipped for {occasion}: {event.detail.get('reason') or 'No reason'}" + (", still in your network" if member else "")
 
 
 @dataclass(eq=False)
@@ -853,7 +869,7 @@ def added_card(store: Store, candidate: Candidate, base: dict, event: Event | No
         match, note = person_views(store, [added.detail["not_same"][:1]], today)[0], "· as a new person"
     elif added and added.kind == "add" and (apart := len(added.detail.get("left_apart", []))):
         note, href = plural(apart, "possible match", "possible matches"), f"/people/{view.person_id}#matches"
-    undo = (LastView(event_id=added.id, kind=added.kind, words=DONE["add"])
+    undo = (LastView(event_id=added.id, kind=added.kind, words=done_words(added) if added.kind == "add" else DONE["add"])
             if added and event and event.id == added.id else None)
     return CardView(**base, state="added", match=match, undo_event=undo, note=note, note_href=href)
 
@@ -937,7 +953,7 @@ def card_view(store: Store, search: Search, candidate: Candidate, view: PersonVi
             "why": next((why for p, why in store.last_fit(search.id).reasons.items() if p in candidate.person_ids), None)}
     event = latest(store, view.person_id)
     if skipped:
-        undo = LastView(event_id=event.id, kind="skip", words=DONE["skip"]) if event and event.kind == "skip" else None
+        undo = LastView(event_id=event.id, kind="skip", words=done_words(event)) if event and event.kind == "skip" else None
         return CardView(**base, state="skipped", undo_event=undo)
     if candidate.section == "network":
         return CardView(**base, state="network")
@@ -1381,7 +1397,7 @@ def last_of(store: Store, person: Person, event: Event | None, removed: ClaimVie
 
     An add made elsewhere, by a search or an import, leaves the head at 'In your network since' with Remove.
     """
-    if event is None or (event.kind == "add" and event.detail.get("via") != "profile"):
+    if event is None or (event.kind == "add" and event.detail.get("via") not in ("profile", "assistant")):
         return None
     separated = event.kind == "not_same" and bool(event.detail.get("separated"))
     if event.kind == "remove":
@@ -1391,7 +1407,7 @@ def last_of(store: Store, person: Person, event: Event | None, removed: ClaimVie
     elif separated:
         words = f"{separated_label(store, event.detail['separated']['id'])} · Separated"
     else:
-        words = DONE[event.kind]
+        words = done_words(event)
     return LastView(event_id=event.id, kind=event.kind, words=words, claim_id=event.claim_id, separated=separated)
 
 
