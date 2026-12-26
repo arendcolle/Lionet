@@ -1,14 +1,14 @@
 # Five answers to "what is Lionet?"
 
-Each folder is one design. They start from the same facts and principles (`principles.md`) and from a different answer to that question, so they differ in what the user works on, in the order of things and in look. Take parts from each.
+Each folder is one design. They start from the same facts and principles (`principles.md`) and split on one question: when in the life of a guest list does the user need it? So they differ in what the user works on, in the order of things and in look. Take parts from each.
 
-| | Lionet is | The user works on | Branch |
+| | When | The question it answers | Branch |
 |---|---|---|---|
-| 1 | a table with empty chairs | the places at the event | `ui/1-table` |
-| 2 | the paper the head of office signs | one page of text | `ui/2-paper` |
-| 3 | the guest list you already have, repaired | the rows of a spreadsheet | `ui/3-list` |
-| 4 | the memory of the office | people the office knows, over the years | `ui/4-memory` |
-| 5 | a colleague who puts one name before you | one decision at a time | `ui/5-one` |
+| 3. The list | before planning, with names in hand | Is what we have still right? | `ui/3-list` |
+| 1. The room | while planning | Who is missing from this room? | `ui/1-table` |
+| 2. The paper | at approval | Can we defend every name? | `ui/2-paper` |
+| 5. One at a time | from the first idea to the day after | What needs me now? | `ui/5-one` |
+| 4. The memory | between events and between colleagues | What happened here before me? | `ui/4-memory` |
 
 ## Look at one
 
@@ -22,7 +22,11 @@ python3 -m http.server 8790 --directory design
 
 Then open `http://127.0.0.1:8790/1-table/`. No build step and no account. All people in `shared/event.json` are invented.
 
-Add `?fast` to the address to skip the waiting, and `?done` to start with a finished search.
+Add to the address:
+
+- `?fast` to shorten the waiting, `?done` to start with a finished search
+- `?data=panel.json` for a panel with 40 places instead of a dinner with 12
+- `?show=empty`, `?show=missing`, `?show=refused` or `?show=error` for those states
 
 ## What is shared
 

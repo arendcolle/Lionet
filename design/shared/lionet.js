@@ -1,12 +1,16 @@
 // Loads the event and plays a search. Every design uses this and holds no data of its own.
 const options = new URLSearchParams(location.search);
 
-export async function load() {
-  // `?data=local.json` shows a real search that was exported on this computer; the file stays out of git.
-  const file = options.get("data") || "event.json";
+async function read(file) {
   const answer = await fetch(new URL(file, import.meta.url));
   if (!answer.ok) throw new Error(`${file} could not be read (${answer.status})`);
-  const data = await answer.json();
+  return answer.json();
+}
+
+export async function load() {
+  // `?data=panel.json` is the same subject with 40 places, `?data=local.json` a real search that stays out of git.
+  let data = await read(options.get("data") || "event.json");
+  if (data.people_from) data = { ...(await read(data.people_from)), ...data };
   data.person = Object.fromEntries(data.people.map((p) => [p.id, p]));
   data.colleague = Object.fromEntries(data.colleagues.map((c) => [c.id, c]));
   return data;

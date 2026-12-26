@@ -1,0 +1,73 @@
+{
+ "people_from": "event.json",
+ "event": {
+  "title": "Panel on ports for offshore wind",
+  "question": "Who should we invite to a public panel in Boston on ports for offshore wind? We want 4 people on stage and 36 in the front rows. A link with Flanders is welcome.",
+  "city": "Boston",
+  "date": "2027-03-11",
+  "time": "17:30",
+  "host_title": "Head of the delegation",
+  "places": 40,
+  "understood": [
+   {
+    "label": "Occasion",
+    "value": "A public panel, 4 people on stage and 36 invited guests"
+   },
+   {
+    "label": "Place and date",
+    "value": "Boston, Thursday 11 March 2027, 17:30"
+   },
+   {
+    "label": "Subject",
+    "value": "Ports that build and serve offshore wind"
+   },
+   {
+    "label": "Who",
+    "value": "People who decide, study, report on or portray these ports"
+   },
+   {
+    "label": "Flanders",
+    "value": "A link is welcome but not required"
+   }
+  ],
+  "on_stage": 4
+ },
+ "seats": [
+  {
+   "kind": "port_leader",
+   "label": "Port leaders",
+   "count": 9,
+   "why": "They decide what a port can take and when."
+  },
+  {
+   "kind": "wind_developer",
+   "label": "Wind developers",
+   "count": 9,
+   "why": "They choose the ports and pay for their use."
+  },
+  {
+   "kind": "researcher",
+   "label": "Researchers",
+   "count": 7,
+   "why": "They test claims about quays, seabed and cost."
+  },
+  {
+   "kind": "public_official",
+   "label": "Public officials",
+   "count": 8,
+   "why": "They fund and permit the port works."
+  },
+  {
+   "kind": "press",
+   "label": "Press",
+   "count": 4,
+   "why": "One informed reporter, on agreed terms."
+  },
+  {
+   "kind": "artist_writer",
+   "label": "Artist or writer",
+   "count": 3,
+   "why": "Someone who shows what the harbour is like."
+  }
+ ]
+}
