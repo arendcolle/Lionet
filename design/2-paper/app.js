@@ -238,7 +238,7 @@ function restHtml() {
   const rows = (items) => items.map(({ n = "", who = "", text, source = "" }) => `<li class="row" data-who="${esc(who)}"><span class="left"><span class="n">${n}</span></span><div class="text">${text}</div><div class="src">${source}</div></li>`).join("");
   const block = (name, title, items) => (items.length ? `<section class="block ${name}"><h2>${title}</h2><ol>${rows(items)}</ol></section>` : "");
   const notes = state.lines.flatMap((l) => [...l.was.map((x) => data.person[x.id]), person(l)].filter((p) => p && asked(p.id))
-    .map((p) => ({ n: l.n, ...margin.note({ p, line: l, seat: seat(l), others: onNote(), second: second(p), asked: asked(p.id), data }) })));
+    .map((p) => ({ n: l.n, ...margin.note({ p, line: l, seat: seat(l), others: onNote(), second: p.id === l.id && second(p), asked: asked(p.id), data }) })));
   const gone = state.lines.flatMap((l) => [...l.was, ...(l.struck ? [{ id: l.id, why: l.why }] : [])].map((x) => ({
     n: l.n, text: `<p><b>${esc(w.full(data.person[x.id]))}</b>, ${esc(w.post(data.person[x.id]))}. ${x.regrets ? "Sent regrets." : x.why ? `<span class="hand">${esc(x.why)}.</span>` : "No reason given."}</p>`,
   })));
@@ -262,7 +262,7 @@ function draw() {
   const crowd = state.lines.filter((l) => l.side === 2).length > 34;
   document.body.dataset.phase = state.phase;
   document.body.classList.toggle("reader", reader);
-  const y = scrollY, answered = Boolean(sheet.querySelector(".card"));
+  const y = scrollY, answered = Boolean(sheet.querySelector(".card")), asking = open && fresh.size;
   byHand = false;
   sheet.style.minHeight = `${sheet.offsetHeight}px`; // keeps the page from jumping while it is set again
   sheet.innerHTML = `<section class="side front" aria-label="Side one">${topHtml()}
@@ -275,7 +275,7 @@ function draw() {
   after(focus, value);
   sheet.style.minHeight = "";
   if (scrollY !== y) scrollTo(0, y);
-  if (narrow.matches && answered && !open) row(current)?.scrollIntoView({ block: "start" });
+  if (narrow.matches && (asking || (answered && !open))) row(current)?.scrollIntoView({ block: "start" });
 }
 
 const tally = () => (state.ended && state.phase !== "stopped" ? `I looked at ${data.people.length} people, ${data.people.filter((p) => p.verdict === "yes").length} fit. Search finished ${w.day(state.ended)}, ${w.hour(state.ended)}.` : "");
@@ -293,7 +293,6 @@ function after(focus, value) {
   if (state.lines.length) choose(current);
   fit();
   place();
-  if (open && narrow.matches && fresh.size) row(open.n).scrollIntoView({ block: "start" });
   fresh.clear();
   if (focus && document.activeElement?.dataset?.f !== focus) {
     const el = document.querySelector(`[data-f="${focus}"]`) || row(current);
@@ -378,6 +377,7 @@ function place() {
   const floor = strip.getBoundingClientRect().top - box.top - 12;
   const top = Math.max(16, Math.min(at.offsetTop, side.offsetHeight - card.offsetHeight - 24, Math.max(floor - card.offsetHeight, 16 - box.top)));
   card.style.top = `${top}px`;
+  card.querySelector(".brace")?.remove();
   card.insertAdjacentHTML("afterbegin", pen.brace(card.offsetHeight, at.offsetTop + 14 - top));
   if (!fresh.size) card.querySelector(".brace").classList.remove("fresh");
   const edge = card.getBoundingClientRect();
@@ -520,8 +520,8 @@ function handOver() {
 
 function ready() {
   open = null;
-  act("Ready for the head.", handOver);
   current = 1;
+  act("Ready for the head.", handOver);
   scrollTo(0, 0);
   document.getElementById("sum").focus({ preventScroll: true });
 }

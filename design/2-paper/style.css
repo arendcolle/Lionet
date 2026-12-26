@@ -222,7 +222,7 @@ form .small { margin: 0; flex: none; }
     & .under { order: 9; }
     & .key { order: 10; position: static; margin-top: 34px; }
     & .running, & .keys { display: none; }
-    & .label { padding-right: 5px; font-size: 14.5px; letter-spacing: -.01em; }
+    & .label { margin-left: -5px; padding-right: 6px; font-size: 14.5px; letter-spacing: -.01em; }
     & .proof { line-height: 1.4; }
     & h1 { font-size: 28px; line-height: 32px; }
     & .front .line { height: auto; margin-top: 22px; }
@@ -244,7 +244,7 @@ form .small { margin: 0; flex: none; }
     & .brace { display: none; }
     & .opened > .src { display: none; }
     & .src:empty { display: none; }
-        & .line.current .left::before { content: ""; position: absolute; left: -12px; top: -4px; bottom: 0; width: 4px; background: var(--ink); }
+        & .line.current:not(.empty) .left::before { content: ""; position: absolute; left: -12px; top: -4px; bottom: 0; width: 4px; background: var(--ink); }
     & .many .lead h2 { margin: 26px 0 0 44px; font-size: 18px; line-height: 24px; }
     & .many .lead p { margin: 0 0 4px 44px; font-size: 16px; line-height: 22px; }
     & .many .names .row { grid-template-columns: 44px minmax(0, 1fr); margin: 14px 0 0; }
@@ -271,7 +271,8 @@ form .small { margin: 0; flex: none; }
     & .now { flex: 1 1 150px; min-width: 0; font-size: 15px; line-height: 20px; }
     & .now p + p:not(.must), & [data-phase="ready"] .now { display: none; }
     &:has([data-phase="blank"], [data-phase="proof"], [data-phase="search"], [data-phase="stopped"]) .now p + p { display: block; }
-    & [data-phase="ready"] .go { flex: 1; justify-content: space-between; }
+    & [data-phase="ready"] .go { flex: 1; }
+    & [data-phase="ready"] .main { margin-left: auto; }
     & [data-phase="signed"] .now { flex: 1 1 100%; }
     & [data-phase="signed"] .go { flex: 1; justify-content: space-between; }
     & .last { position: absolute; right: 16px; bottom: 66px; font-size: 0; }
