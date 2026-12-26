@@ -854,6 +854,8 @@ class LaneIn(Model):
     depth: Depth = "quick"
     first_heading: int | None = None
     question: str = ""
+    # The names an earlier round of the lane left on the list, for a round that looks for others.
+    found: list[str] | None = None
 
 
 class ScoutLead(Model):
@@ -929,6 +931,8 @@ class FitOut(Model):
     # Whether a verdict covers the whole question: the job, the place, the tie and the institution.
     whole: bool = False
     unsure: list[str] = []
+    # Whom a web check answered for.
+    looked_up: list[str] = []
     note: str = ""
 
 

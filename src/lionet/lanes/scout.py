@@ -77,8 +77,8 @@ def run(ctx: StepContext, inp: LaneIn) -> LaneOut:
         return LaneOut(lane=name, query="", total_seen=0, considered=[web.note(reason)])
     if ctx.http is None or ctx.llm is None:
         raise RuntimeError("the scout lane needs an HTTP client and an LLM")
-    researcher = method.of(ctx.settings).researcher
-    leads, considered = scout.find(ctx, inp.question, inp.chips, researcher)
+    researcher = method.of(ctx.settings).researcher if inp.found is None else scout.AGAIN
+    leads, considered = scout.find(ctx, inp.question, inp.chips, researcher, inp.found)
     query = "; ".join(researcher.angles(inp.question, inp.chips))
     wanted, rows = to_read(leads)
     considered += rows

@@ -115,16 +115,20 @@ def run(ctx: StepContext, inp: FitIn) -> FitOut:
     read = read_facts(ctx, given, {n: blocks[n] for n in new})
     found = {n: CheckAnswer(fit=r.fit, reason=r.reason) for n, r in read.items() if settled(people[n], r)}
     errors: list[Exception] = []
+    looked_up: list[str] = []
     if not inp.ahead:
         # The staff's own network comes last, because it stands on the page whatever the answer.
         doubtful = sorted((n for n in new if n not in found), key=lambda n: (n not in read, people[n].section == "network", n))
-        web = [*doubtful[:MAX_WEB], *only_profiled(people, kept | {n: a.fit for n, a in found.items()})]
+        near_top = only_profiled(people, kept | {n: a.fit for n, a in found.items()})
+        web = [*doubtful[:MAX_WEB], *(n for n in near_top if people[n].person_id not in before.looked_up)]
         # Past the web limit an own contact keeps the answer from the facts and anyone else gets "partly" at best.
         for n in doubtful[MAX_WEB:]:
             if n in read and read[n].fit != "unsure":
                 found[n] = CheckAnswer(fit=read[n].fit if people[n].section == "network" else "partly", reason=read[n].reason)
         asked = fan_out(lambda n: ctx.llm.structured(TASK, {**given, "person": blocks[n]}, CheckAnswer).value, web, ctx.settings.llm_workers)
-        found |= {n: a for n, a in zip(web, asked, strict=True) if not isinstance(a, Exception)}
+        answered = {n: a for n, a in zip(web, asked, strict=True) if not isinstance(a, Exception)}
+        found |= answered
+        looked_up = [people[n].person_id for n in answered]
         errors = [a for a in asked if isinstance(a, Exception)]
     if not found and not before.verdicts and errors:
         if not all(isinstance(e, FixtureMissing) for e in errors):
@@ -133,5 +137,5 @@ def run(ctx: StepContext, inp: FitIn) -> FitOut:
     ids = {n: people[n].person_id for n in found}
     return FitOut(whole=True, verdicts=before.verdicts | {ids[n]: a.fit for n, a in found.items()},
                   reasons=before.reasons | {ids[n]: a.reason for n, a in found.items()},
-                  unsure=[people[n].person_id for n in new if n not in found],
+                  unsure=[people[n].person_id for n in new if n not in found], looked_up=[*before.looked_up, *looked_up],
                   note="; ".join(f"{type(e).__name__}: {e}" for e in errors))

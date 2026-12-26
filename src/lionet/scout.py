@@ -85,6 +85,7 @@ def starts(question: str, chips: Chips) -> dict[str, str]:
 
 HAIKU = Researcher("scout", lambda _, chips: {k: ANGLES[k] for k in angles(chips)})
 STRONG = Researcher("research", starts)
+AGAIN = Researcher("research_again", lambda *_: {"again": "Start where the others did not look."})
 
 
 def page_key(url: str) -> str:
@@ -130,15 +131,17 @@ def merge(answers: list[ScoutLeads]) -> tuple[list[ScoutLead], list[Considered]]
     return leads, considered
 
 
-def find(ctx: StepContext, question: str, chips: Chips, researcher: Researcher = HAIKU) -> tuple[list[ScoutLead], list[Considered]]:
-    """The researcher's people for the question, one call per angle at once, merged by cleaned name.
+def find(ctx: StepContext, question: str, chips: Chips, researcher: Researcher = HAIKU,
+         found: list[str] | None = None) -> tuple[list[ScoutLead], list[Considered]]:
+    """The researcher's people for the question, one call per angle at once, merged by cleaned name. found names the people
+    an earlier round found, for a researcher that looks for others.
 
     A failed angle gives a row. When every angle failed, the first error is raised, except when every error is a
     missing recording: then there are no leads and a note, so a replay of an older search ends ok.
     """
     texts = researcher.angles(question, chips)
     keys = list(texts)
-    given = {"question": question, "country": ctx.settings.country}
+    given = {"question": question, "country": ctx.settings.country} | ({"found": "\n".join(found)} if found is not None else {})
     answers = fan_out(lambda k: ctx.llm.structured(researcher.task, {**given, "angle": texts[k]}, ScoutLeads).value,
                       keys, min(len(keys), ctx.settings.llm_workers))
     considered, good = [], []

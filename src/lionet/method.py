@@ -8,7 +8,7 @@ from lionet.config import Settings
 
 class Method(NamedTuple):
     """researcher is what the scout lane runs; fit is the module whose run(ctx, FitIn) gives the FitOut; lanes names the
-    lanes that run; lookups says whether the deepen passes run; early names the lanes that need only the
+    lanes that run; lookups says whether the deepen passes run; again says whether a thin list sends the researcher out once more; early names the lanes that need only the
     question, so they start before it is parsed and their people are checked while another lane still runs."""
 
     researcher: scout.Researcher
@@ -16,6 +16,7 @@ class Method(NamedTuple):
     lanes: frozenset[str]
     lookups: bool = True
     early: frozenset[str] = frozenset()
+    again: bool = False
 
     @property
     def whole(self) -> bool:
@@ -27,7 +28,8 @@ METHODS = {
     "classic": Method(scout.HAIKU, fitcheck, frozenset({"seeds", "openalex", "web", "web_topic", "scout", "linkedin"})),
     # The check looks up what each person does today, so no lookup pass follows it.
     "research": Method(scout.STRONG, check, frozenset({"seeds", "scout"}), lookups=False),
-    "swift": Method(scout.STRONG, check, frozenset({"seeds", "scout", "profiles"}), lookups=False, early=frozenset({"scout", "profiles"})),
+    "swift": Method(scout.STRONG, check, frozenset({"seeds", "scout", "profiles"}), lookups=False, early=frozenset({"scout", "profiles"}),
+                    again=True),
 }
 
 

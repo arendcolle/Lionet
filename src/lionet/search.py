@@ -33,7 +33,7 @@ from lionet.contracts import (
     SaveOut,
     Search,
 )
-from lionet.lanes import LANES, Lane
+from lionet.lanes import LANES, Lane, scout
 from lionet.llm import StructuredLLM, from_settings
 from lionet.net import HttpError
 from lionet.steps import StepContext, run_step, skip_step
@@ -44,6 +44,8 @@ FIRST = "seeds"
 WAITS = "web_topic"
 # The place of the check that runs ahead among the pending lanes.
 AHEAD = -1
+# With fewer confirmed people the researcher goes out once more: from 15 on, the first ten places hold up without it.
+THIN = 15
 # The most employer names the link step asks ROR about during one search.
 LINK_MOST = 40
 
@@ -140,25 +142,48 @@ def check_ahead(ctx: StepContext, chips: Chips) -> FitOut:
         ctx.store.close()
 
 
-def finish(ctx: StepContext, outs: list[LaneOut], chips: Chips, first: DeepenOut) -> Callable[[], None]:
-    """Run the steps after the lanes in order: link the employers of the hit people, resolve the lane outputs, rank the
-    entries, save the candidates, ask the model which stored people fit the question, and rank and save again with
-    its verdicts. Returns the second lookup pass, for the caller to run once the search is done.
+def settle(ctx: StepContext, outs: list[LaneOut], chips: Chips) -> tuple[ResolveOut, FitOut, list[str] | None]:
+    """Link the employers of the hit people, resolve the lane outputs, rank the entries, save the candidates, ask the
+    model which of them fit the question, and rank and save again with its verdicts.
 
-    The first lookup pass ran after the seeds publish. The link step runs with version 2 chips and an HTTP client. A
-    fit step that raises leaves the ranking before it saved.
+    The link step runs with version 2 chips and an HTTP client; then the linked people are returned too. A fit step that
+    raises leaves the ranking before it saved.
     """
-    linking = ctx.http is not None and chips.version >= 2
-    by_rank = sorted((h for out in outs for h in out.hits), key=lambda h: h.rank)
-    hit = list(dict.fromkeys(h.person_id for h in by_rank))
-    if linking:
-        link(ctx, hit)
+    linked = None
+    if ctx.http is not None and chips.version >= 2:
+        by_rank = sorted((h for out in outs for h in out.hits), key=lambda h: h.rank)
+        linked = list(dict.fromkeys(h.person_id for h in by_rank))
+        link(ctx, linked)
     resolved = run_step(ctx, "resolve", resolve.run, ResolveIn(outs=outs))
     rank_and_save(ctx, resolved, chips, so_far(ctx))
     fit = check_fit(ctx, chips)
     if fit.verdicts:
         rank_and_save(ctx, resolved, chips, fit)
-    return partial(second_pass, ctx, resolved, chips, first, hit if linking else None)
+    return resolved, fit, linked
+
+
+def search_again(ctx: StepContext, chips: Chips, fit: FitOut) -> LaneOut:
+    """The researcher's second round, told who is on the list; one that raises keeps its error row and gives nobody."""
+    search = ctx.store.get_search(ctx.search_id)
+    listed = [p for p, verdict in fit.verdicts.items() if verdict != "no"]
+    names = [person.display_name for person in ctx.store.get_persons(listed).values()]
+    try:
+        return run_step(ctx, f"lane:{scout.name}", scout.run, LaneIn(search_id=search.id, chips=chips, depth=search.depth,
+                                                                     question=search.question, found=names))
+    except Exception:  # noqa: BLE001 the error is kept on the step row and the list before it stands
+        return LaneOut(lane=scout.name, query="", total_seen=0)
+
+
+def finish(ctx: StepContext, outs: list[LaneOut], chips: Chips, first: DeepenOut) -> Callable[[], None]:
+    """Settle the list from the lane outputs, and once more after a second round of the researcher when the method has
+    one and fewer than THIN people were confirmed. Returns the second lookup pass, for the caller to run once the
+    search is done; the first ran after the seeds publish."""
+    resolved, fit, linked = settle(ctx, outs, chips)
+    if method.of(ctx.settings).again and fit.verdicts and sum(v == "yes" for v in fit.verdicts.values()) < THIN:
+        more = search_again(ctx, chips, fit)
+        if more.hits:
+            resolved, fit, linked = settle(ctx, [*outs, more], chips)
+    return partial(second_pass, ctx, resolved, chips, first, linked)
 
 
 def second_pass(ctx: StepContext, resolved: ResolveOut, chips: Chips, first: DeepenOut, linked: list[str] | None) -> None:
