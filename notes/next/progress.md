@@ -71,6 +71,20 @@ In 21 of 88 lists the first ten held three or more people of one employer, such 
 - Scores taken while the judge still runs are too low: it has a second pass over every "wrong place". Two judges at once also lost each other's labels, which is fixed.
 - One in ten names from the people search had letters or remarks behind it ("AIA, LEED AP"). They are cut now, so the same person found twice is one card.
 
+## One in five people the researcher found was thrown away
+
+In `swift-3` the researcher named 652 people and 499 reached the list. For 80 of the others no page could be opened (robots.txt, a block, a dead link), and 50 were not on the page it cited. 124 of them were not on the list by another way either. Labelled apart: 101 good, 14 partly, 9 wrong. So the search paid for about three good people a question and dropped them.
+
+- Reading those pages by another way would go around a site's refusal, so that is out.
+- The people search knows most of them by name: 55 of 63, in 1.6 s and for $0.005 a person. A small model then reads role, employer and fit from the profile itself, as for every other profile. It keeps 26 of the 63: 23 good, 1 partly, 2 wrong. That should give about 1.4 more good people a question for $0.02.
+- Taking the employer from the researcher and the title from the profile was dropped as an idea: one person had moved, and the two together would have made a job that does not exist.
+- A web check of each would find more, for about seven times the price.
+- Only methods with the `profiles` lane do this, so `research` stays as it was measured.
+
+## Four starting points for the researcher
+
+Hypothesis: following the people beside the best ones finds more invited guests than the workplace and the public stage. On 32 questions it found 31 of 102, against 13 and 25. Without guests read from the event's own site it finds 11, and `work` and `stage` together stay the best pair (18). A third start, "who is known for this", would add three guests and about four good people for $0.14 more. Not added: the search has to stay cheap.
+
 ## A review of the new flow
 
 A fresh reviewer found no blocker and five real gaps, all fixed with a test: a list that folded away when the people search found nobody, web checks spent on the office's own people, a doubtful person called a part fit past the limit, ties missed in words such as "Vlamingen", and a failed parse that threw the researcher's people away.
