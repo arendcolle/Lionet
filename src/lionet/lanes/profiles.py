@@ -13,6 +13,7 @@ PER_SEARCH = 20
 # People per reading call: four calls side by side answer in about 10 s, one call for all takes about 25 s.
 PER_CALL = 25
 CHARS = 700
+HIDDEN = re.compile(r"\s\w\.?$")
 NONE_FOUND = "the people search returned nobody"
 
 
@@ -22,16 +23,6 @@ def search(ctx: StepContext, text: str) -> list[dict]:
     return ctx.http.post(URL, body, cost=lambda _: USD).json().get("entities") or []
 
 
-def merge(lists: list[list[dict]]) -> list[dict]:
-    """The LinkedIn profiles of all lists by address, the first of every list before the second of any."""
-    found: dict[str, dict] = {}
-    for at in range(max(map(len, lists), default=0)):
-        for rows in lists:
-            if at < len(rows) and (url := linkedin.profile_address(rows[at].get("url") or "")):
-                found.setdefault(url, rows[at] | {"url": url})
-    return list(found.values())
-
-
 def flat(text: str) -> str:
     return " ".join(text.split())
 
@@ -39,6 +30,19 @@ def flat(text: str) -> str:
 def who(row: dict) -> str:
     """The person's name: the title of the profile page up to its first dash or bar."""
     return clean_name(re.split(r"\s[-–|]\s", row["name"])[0])
+
+
+def merge(lists: list[list[dict]]) -> list[dict]:
+    """The LinkedIn profiles of all lists by address, the first of every list before the second of any.
+
+    A profile that hides the surname ("Ann E.") is left out, because nobody can address an invitation to it.
+    """
+    found: dict[str, dict] = {}
+    for at in range(max(map(len, lists), default=0)):
+        for rows in lists:
+            if at < len(rows) and (url := linkedin.profile_address(rows[at].get("url") or "")) and not HIDDEN.search(who(rows[at])):
+                found.setdefault(url, rows[at] | {"url": url})
+    return list(found.values())
 
 
 def profile(row: dict, picked: PickedProfile, day: str) -> dict:
