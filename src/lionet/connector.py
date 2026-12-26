@@ -382,7 +382,9 @@ class Connector:
         made = {p: self.decisions(p) for p in people}
         views = {v.person_id: v for v in present.person_views(self.store, [[p] for p in people], self.today())}
         claims: dict[str, list[Claim]] = {}
-        for claim in self.store.claims_of(people):
+        stored = self.store.claims_of(people)
+        orgs = self.store.get_orgs(list({c.org_id for c in stored if c.org_id}))
+        for claim in stored:
             if claim.kind not in CONTACT:
                 claims.setdefault(claim.person_id, []).append(claim)
 
@@ -392,7 +394,8 @@ class Connector:
 
         scored = []
         for p in people:
-            best = max(claims.get(p, []), key=lambda c: (hits(c.value), c.claim_date or ""), default=None)
+            # A place is left out as a reason: the job line names today's, and an older one would contradict it.
+            best = max((c for c in claims.get(p, []) if c.kind != "location"), key=lambda c: (hits(c.value), c.claim_date or ""), default=None)
             checks = sorted(yes.get(p, []), key=lambda c: hits(f"{c.question} {c.reason}"), reverse=True)
             texts = [c.value for c in claims.get(p, [])] + [f"{c.question} {c.reason}" for c in checks] + made[p]
             scored.append((hits(" ".join(texts)), p, best if best and hits(best.value) else None, checks[:1]))
@@ -404,12 +407,12 @@ class Connector:
         for _, p, best, checks in matched[:MATCHES]:
             job = ", ".join(x for x in (views[p].role, views[p].employer, views[p].place) if x)
             told = [f"Latest known job and place: {job}"] if job else []
-            told += [f"Why: {best.value}. {self.cite(best)}"] if best else []
+            told += [f"Why: {present.what_of(best, orgs.get(best.org_id or ''))}. {self.cite(best)}"] if best else []
             told += [self.check_line(c) for c in checks]
             lines.append("\n".join([self.line_of(p), *(f"  - {d}" for d in made[p]), *([quoted(told)] if told else [])]))
         if rest:
-            named = [", ".join(x for x in (views[p].name, views[p].role, views[p].employer, views[p].place) if x) + f" (person_id {p})"
-                     for p in rest[:OTHERS]]
+            named = [". ".join([", ".join(x for x in (views[p].name, views[p].role, views[p].employer, views[p].place) if x)
+                                + f" (person_id {p})", *made[p][:1]]) for p in rest[:OTHERS]]
             lines.append(f"{len(rest)} other people are in the network without a word of the subject in their facts. Judge from their job "
                          "if one fits, and say that this is your own guess:\n" + quoted(named))
         if not people:

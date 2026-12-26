@@ -143,6 +143,20 @@ class KnownPeopleTest(ConnectorTest):
         self.assertNotIn(stranger, matched + rest)
         self.assertIn(gone, self.call("find_known_people", subject="Harbour dinner"))
 
+    def test_a_person_without_a_match_still_shows_the_last_decision_and_no_old_place_is_a_reason(self):
+        """The assistant may suggest anyone listed, so a skip shows on each of them, with a match or without.
+
+        A place the person left is never the reason for a match.
+        """
+        law = self.person("Lea Law", ("topic", "tax law", "2026-01-01"), member=True)
+        network.skip(self.store, [law], now=now(), occasion="Harbour dinner", reason="Always the same faces")
+        text = self.call("find_known_people", subject="offshore wind")
+        self.assertIn("Always the same faces", text)
+        moved = self.person("Mia Moved", ("location", "Boston", "2024-01-01"), ("location", "Chicago", "2026-01-01"), member=True)
+        text = self.call("find_known_people", subject="Boston")
+        self.assertIn(moved, text)
+        self.assertNotIn("Why: ", text)
+
     def test_a_yes_of_an_earlier_search_comes_with_its_question_and_reason(self):
         """People a search checked with yes are found outside the network; those with a no are not."""
         good, bad = self.person("Gus Good"), self.person("Bea Bad")
