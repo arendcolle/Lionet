@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from evals import scorecard
+from evals import collect, scorecard
 from evals.questions import Question, folder
 
 ASK = Question(id="climate-01", text="Who could speak about the ocean?", domain="climate", role="speak", organizer="company",
@@ -27,6 +27,13 @@ class ScorecardTest(unittest.TestCase):
         other = ASK.model_copy(update={"id": "france-01", "country": "france"})
         rows = {"climate-01": {"good": 1}, "france-01": {"good": 2}}
         self.assertEqual(scorecard.groups([ASK, other], rows), [("not_set", [{"good": 1}]), ("france", [{"good": 2}])])
+
+
+class CollectTest(unittest.TestCase):
+    def test_a_cell_with_a_country_asks_for_people_who_work_there(self):
+        """A cell without a country keeps its old request, so the first set can be collected again."""
+        self.assertEqual(collect.request_of("france-health-culture", 2)["works_in"], "France")
+        self.assertNotIn("works_in", collect.request_of("health-other", 2))
 
 
 class DataFolderTest(unittest.TestCase):
