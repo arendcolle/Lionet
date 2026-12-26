@@ -71,7 +71,7 @@ export function strike(el, { ms = 0, reach = 14 } = {}) {
 // The contact sheet in small, for the button: one strip per kind and one frame per place.
 export function smallSheet(strips) {
   const w = Math.max(...strips.map((x) => x.length)) > 6 ? 17 : 25;
-  return `${frames(strips, w, 16, 3, "strips")}${frames(rowsOf(strips.flat()), 15, 11, 3, "grid")}`;
+  return `${frames(strips, w, 16, 3, "strips")}${strips.flat().length > 16 ? frames(rowsOf(strips.flat()), 9, 9, 2, "grid") : frames(rowsOf(strips.flat()), 15, 11, 3, "grid")}`;
 }
 
 function rowsOf(places) {

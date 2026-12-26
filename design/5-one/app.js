@@ -134,11 +134,14 @@ function quote(fact) {
 function colleague(p) {
   const row = data.old_list_check.find((r) => r.state !== "duplicate" && data.old_list.find((o) => o.row === r.row && (o.name === p.name || r.now === p.name)));
   const remark = data.old_list.find((o) => o.row === row?.row)?.remark;
-  const said = [];
-  if (p.known) said.push([`${data.colleague[p.known.by].name}, who has known this guest since ${p.known.since}`, p.known.note]);
-  if (remark && !p.known) said.push(["In your office's guest list", remark]);
-  return said.map(([who, note]) => `<figure class="colleague"><p>${safe(note)}</p>${mark("line", p.id)}<figcaption>${safe(who)}</figcaption></figure>`).join("");
+  const notes = [];
+  if (p.known) notes.push([`${data.colleague[p.known.by].name}, who has known this guest since ${p.known.since}`, p.known.note]);
+  if (remark && !p.known) notes.push(["In your office's guest list", remark]);
+  return notes.map(([who, note]) => said(note, who)).join("");
 }
+
+// What people wrote: red pencil over a line drawn by hand.
+const said = (words, who) => `<figure class="colleague"><p>${safe(words)}</p>${mark("line", words)}<figcaption>${safe(who)}</figcaption></figure>`;
 
 const OUTCOME = { came: "Came to", spoke: "Spoke at", declined: "Sent regrets for", "no answer": "Did not answer for" };
 const past = (h) => `${OUTCOME[h.outcome]} the ${h.event.charAt(0).toLowerCase()}${h.event.slice(1)}, ${month(h.date)}`;
@@ -172,7 +175,7 @@ const views = {
       return {
         body: `<h1><label for="occasion">What is the occasion?</label></h1>
           <p class="why">I find the people to invite, I check them, and I bring you one thing at a time.</p>
-          <textarea id="occasion" rows="2">${safe(b.occasion)}</textarea>
+          <div class="written"><textarea id="occasion" rows="2">${safe(b.occasion)}</textarea>${mark("line", "occasion")}</div>
           <p class="example">For example<button type="button" data-do="example">${safe(example)}</button></p>`,
         acts: [{ label: "Next", main: true, run: () => (b.occasion.trim() ? go(1)() : $("#occasion").focus()) }],
         ready() {
@@ -185,7 +188,7 @@ const views = {
     if (step === 1) {
       return {
         body: `<h1><label for="places">How many places do you fill by name?</label></h1>
-          <div class="stepper"><button type="button" data-by="-1" aria-label="One fewer">&minus;</button><input id="places" type="number" inputmode="numeric" min="1" max="60" value="${b.places}"><button type="button" data-by="1" aria-label="One more">+</button></div>
+          <div class="stepper"><button type="button" data-by="-1" aria-label="One fewer">&minus;</button><span class="written"><input id="places" type="number" inputmode="numeric" min="1" max="60" value="${b.places}">${mark("line", "places")}</span><button type="button" data-by="1" aria-label="One more">+</button></div>
           <p class="why">Leave out yourself and your colleagues.</p>`,
         acts: [{ label: "Next", main: true, run: go(2) }, { label: "Back", quiet: true, run: go(0) }],
         ready() {
@@ -205,7 +208,7 @@ const views = {
       };
       return {
         body: `<h1>When is it?</h1>
-          <div class="when"><label>Day<input id="date" type="date" min="${addDays(TODAY, 1)}" value="${b.date}"></label><label>Time<input id="time" type="time" value="${b.time}"></label></div>
+          <div class="when"><label class="written">Day<input id="date" type="date" min="${addDays(TODAY, 1)}" value="${b.date}">${mark("line", "day")}</label><label class="written">Time<input id="time" type="time" value="${b.time}">${mark("line", "time")}</label></div>
           <p class="why" id="says" aria-live="polite">${says()}</p>`,
         acts: [{ label: "Next", main: true, run: () => (b.date > TODAY ? go(3)() : $("#date").focus()) }, { label: "Back", quiet: true, run: go(1) }],
         ready() {
@@ -226,6 +229,7 @@ const views = {
       body: `<h1 tabindex="-1">Is this right?</h1>
         <dl class="lines">${lines.map(([k, v]) => `<div><dt>${safe(k)}</dt><dd>${safe(v)}</dd></div>`).join("")}</dl>
         ${other ? `<p class="small">Prototype: I can only search for the ${noun} on ports, so that is what you see here.</p>` : ""}`,
+      aside: said(b.occasion.trim(), "Your words"),
       acts: [
         { label: "Yes, look for people", main: true, run: () => { mem.step = 4; save(); if (!mem.finishedAt) search(); draw(); } },
         { label: "Change it", run: go(0) },
@@ -332,7 +336,8 @@ const views = {
     const early = day > s.today;
     return {
       body: `<h1 tabindex="-1" class="said">${blank ? `${capital(all(n))}, ${plural(blank, "place", "places")} empty.` : `${capital(plural(places(s), "place", "places"))}, ${all(n)}.`} You can stop choosing.</h1>
-        <p class="why">${early ? `The letters should go out by ${weekday(day)}, eight weeks before the ${noun}.` : "The letters should go out now."}</p>`,
+        <p class="why">${early ? `The letters should go out by ${weekday(day)}, eight weeks before the ${noun}.` : "The letters should go out now."}</p>
+        ${places(s) > LARGE ? "" : `<ul class="names">${s.seats.flatMap((seat) => invited(s, seat.kind)).map((id) => `<li>${safe(data.person[id].name)}</li>`).join("")}</ul>`}`,
       acts: [
         { label: "Write the letters", main: true, run: () => act({ t: "write" }) },
         { label: `Print the list for the ${event.host_title.split(" ")[0].toLowerCase()}`, run: () => print("list") },
@@ -363,7 +368,7 @@ const views = {
     const already = mem.log.filter((a) => a.t === "sent" && !a.reminder).length;
     const slot = t.instead ? `For the place of <span class="gone">${safe(data.person[t.instead].name)}</span>`
       : reminder ? `No answer since ${weekday(s.people[p.id].sent)}`
-      : t.waiting + already > 1 ? `Letter ${already + 1} of ${already + t.waiting}${t.early ? ". A colleague noted to ask early, so this one goes first" : ""}` : "The letter";
+      : t.waiting + already > 1 ? `Letter ${already + 1} of ${already + t.waiting}${t.early ? ", ahead of the rest because your office noted to ask early" : ""}` : "The letter";
     const head = people.length > 1 ? `${reminder ? "One reminder" : "One letter"} for ${number(people.length)} guests` : `${reminder ? "A reminder" : t.type === "stage" ? "To the stage: the letter" : "The letter"} to ${safe(polite(p))}`;
     const to = people.map(address).filter((a) => a.use).map((a) => a.mail).join(",");
     const mail = () => `mailto:${people.length > 1 ? "" : to}?${people.length > 1 && to ? `bcc=${to}&` : ""}subject=${encodeURIComponent(l.subject)}&body=${encodeURIComponent(plain(l, mem.filled))}`;
@@ -411,19 +416,21 @@ const views = {
     const last = t.until > mem.brief.date;
     const then = last ? `${capital(all(n))} ${n === 1 ? "comes" : "come"}. The day after the ${noun} I ask who was there.`
       : t.until === lettersDay(mem.brief) && !s.writing ? "I bring you the letters then."
-      : out ? `${capital(plural(out, "letter waits", "letters wait"))} for an answer. I ask you about them then.`
+      : out ? `${capital(plural(out, "letter waits", "letters wait"))} for an answer. If one comes sooner, tap the name under Everyone.`
       : later ? `You put off ${all(later)}. I bring ${later === 1 ? "that name" : "them"} back then.` : "";
     return { bare: true, body: `<h1 tabindex="-1" class="said">Nothing needs you until ${weekday(t.until)}.</h1>${then ? `<p class="small">${then}</p>` : ""}` };
   },
 
   after(t, s) {
-    absent ??= new Set();
     const ids = invited(s).filter((id) => s.people[id].sent);
+    if (!ids.length) return { slot: `The day after the ${noun}`, body: `<h1 tabindex="-1" class="said">No letter went out.</h1><p class="why">So there is nobody to mark.</p>`, acts: [{ label: "The next occasion", main: true, run: () => restart() }] };
+    const silent = ids.filter((id) => s.people[id].answer !== "comes");
+    absent ??= new Set(silent);
     const n = ids.length - absent.size;
     return {
       list: true, slot: `The day after the ${noun}`,
-      body: `<h1 tabindex="-1" class="said">Everyone came. Tap who did not.</h1>${rows(ids, (id) => !absent.has(id), "Came", "Did not come", s, (id) => (s.people[id].answer === "comes" ? "" : "Never answered"))}`,
-      acts: [{ label: absent.size ? `${Number_(n)} came` : "Everyone came", main: true, run: () => { const gone = [...absent]; absent = null; act({ t: "came", ids, absent: gone }); } }],
+      body: `<h1 tabindex="-1" class="said">${silent.length ? "Who came?" : "Everyone came. Tap who did not."}</h1>${silent.length ? `<p class="why">${silent.length < ids.length ? `I marked the ${number(ids.length - silent.length)} who said yes. ` : ""}${Number_(silent.length)} never answered. Tap a name to change it.</p>` : ""}${rows(ids, (id) => !absent.has(id), "Came", "Did not come", s, (id) => (s.people[id].answer === "comes" ? "" : "Never answered"))}`,
+      acts: [{ label: n === 0 ? "Nobody came" : absent.size ? `${Number_(n)} came` : "Everyone came", main: true, run: () => { const gone = [...absent]; absent = null; act({ t: "came", ids, absent: gone }); } }],
       ready: () => onRows((id) => (absent.has(id) ? absent.delete(id) : absent.add(id))),
     };
   },
@@ -432,7 +439,7 @@ const views = {
     const went = Object.values(s.people).filter((p) => p.came).length;
     const not = Object.values(s.people).filter((p) => p.came === false).length;
     return {
-      body: `<h1 tabindex="-1" class="said">${Number_(went)} came.${not ? ` ${capital(number(not))} did not.` : ""}</h1><p class="why">I keep that with the list, for the next time someone here asks. Nothing else needs you.</p>`,
+      body: `<h1 tabindex="-1" class="said">${went ? Number_(went) : "Nobody"} came.${not && went ? ` ${capital(number(not))} did not.` : ""}</h1><p class="why">I keep that with the list, for the next time someone here asks. Nothing else needs you.</p>`,
       acts: [{ label: "Print the guest list", main: true, run: () => print("list") }, { label: "The next occasion", run: () => restart() }],
     };
   },
@@ -484,10 +491,10 @@ const waitingFor = (s) => s.seats.filter((seat) => open(s, seat) > 0).reduce((n,
 
 function rows(ids, on, yes, no, s, note = () => "") {
   const kinds = s.seats.filter((seat) => ids.some((id) => s.kindOf(id) === seat.kind));
-  return kinds.map((seat) => `<h2>${safe(seat.label)}</h2><ul class="rows">${ids.filter((id) => s.kindOf(id) === seat.kind).map((id) => {
+  return `<div class="groups">${kinds.map((seat) => `<section><h2>${safe(seat.label)}</h2><ul class="rows">${ids.filter((id) => s.kindOf(id) === seat.kind).map((id) => {
     const p = data.person[id];
-    return `<li><button type="button" data-row="${id}" aria-pressed="${on(id)}"><span class="who">${safe(p.name)}<small>${safe(p.role)}${note(id) ? `. ${note(id)}` : ""}</small></span><span class="word">${on(id) ? yes : no}</span></button></li>`;
-  }).join("")}</ul>`).join("");
+    return `<li><button type="button" data-row="${id}" aria-pressed="${on(id)}"><span class="who">${safe(p.name)}<small>${note(id) || safe(p.role)}</small></span><span class="word">${on(id) ? yes : no}</span></button></li>`;
+  }).join("")}</ul></section>`).join("")}</div>`;
 }
 
 function onRows(toggle) {
@@ -532,7 +539,7 @@ function beside(t, s, people, already) {
     if (twin) notes.push(`<p>${safe(twin.name)} is on the list too. Check that each gets the right letter.</p>`);
     const o = own(p);
     if (t.type !== "group" && o) {
-      notes.push(`<h2>What the letter rests on</h2><ul>${o.rests.map((i) => `<li>${safe(p.facts[i].says)} ${sure(p.facts[i].state)}<br><span class="small">${source(p.facts[i].source)}</span></li>`).join("")}</ul>`);
+      notes.push(`<h2>What the letter rests on</h2><ul>${o.rests.map((i) => `<li>${safe(p.facts[i].says)} ${sure(p.facts[i].state)}<br><span class="small">${source(p.facts[i].source)}</span></li>`).join("")}${o.record ? p.history.map((h) => `<li>${safe(past(h))}.<br><span class="small">Your own record</span></li>`).join("") : ""}</ul>`);
       if (o.left) notes.push(`<h2>What I left out</h2><p>${safe(o.left)}</p>`);
     }
     if (t.type !== "group" && !o) notes.push("<p>I have no sentence about this guest that I would sign. Add one of your own.</p>");
@@ -580,7 +587,7 @@ function count(s) {
   const n = invited(s).length;
   const sent = invited(s).filter((id) => s.people[id].sent);
   const gone = s.gaps.filter((g) => !g.by).length;
-  if (s.closed) return `${Number_(Object.values(s.people).filter((p) => p.came).length)} came.`;
+  if (s.closed) return `${capital(number(Object.values(s.people).filter((p) => p.came).length)).replace("Zero", "Nobody")} came.`;
   if (sent.length) {
     const yes = sent.filter((id) => s.people[id].answer === "comes").length;
     const silent = sent.length - yes;
@@ -712,7 +719,7 @@ function fillSheet(s) {
       </div>
     </div>
     ${kinds.map(({ seat, n, left, people }) => `<section class="strip"><h3>${safe(seat.label)}<span>${n} of ${seat.count - left}${left ? `, ${number(left)} left empty` : ""}</span></h3>
-      <ul>${people.map((p) => `<li><a href="#p=${p.id}" data-id="${p.id}" class="${s.people[p.id]?.mark ?? "open"}">${frameHtml(p, s, word(p, s))}</a></li>`).join("")}${people.length ? "" : `<li class="blank">${mem.finishedAt ? "Nobody found." : "Nobody checked yet."}</li>`}</ul></section>`).join("")}
+      <ul>${people.map((p) => `<li><a href="#p=${p.id}" data-id="${p.id}" class="${s.people[p.id]?.mark ?? (word(p, s) === "Not seen yet" ? "open" : "current")}">${frameHtml(p, s, word(p, s))}</a></li>`).join("")}${people.length ? "" : `<li class="blank">${mem.finishedAt ? "Nobody found." : "Nobody checked yet."}</li>`}</ul></section>`).join("")}
     ${not.length ? `<section class="strip not"><h3>Looked at, not proposed</h3><ul>${not.map((p) => `<li><a href="#p=${p.id}" data-id="${p.id}"><span class="edge"><span>${frame[p.id]}</span></span><span class="shot"><span class="who">${safe(p.name)}</span><span class="job">${safe(p.reason)}</span></span></a></li>`).join("")}</ul></section>` : ""}`;
   sheet.scrollTop = top;
   sheet.onclick = (e) => {
@@ -749,12 +756,12 @@ function current(s) {
 function label(t, s, view) {
   const el = document.createElement("div");
   el.className = `label ${t.is}${view.letter ? " letter" : ""}${view.list ? " list" : ""}${view.bare ? " bare" : ""}`;
-  el.innerHTML = `<div class="hang">${view.slot ? `<p class="slot">${view.slot}</p>` : ""}${view.body}${view.more ? elseButton("wide") : ""}</div>${view.more ? `<div class="beside-label">${colleague(view.more)}${elseButton("narrow")}${more(view.more)}</div>` : ""}`;
+  el.innerHTML = `<div class="hang">${view.slot ? `<p class="slot">${view.slot}</p>` : ""}${view.body}${view.more ? elseButton("wide") : ""}</div>${view.more ? `<div class="beside-label">${colleague(view.more)}${elseButton("narrow")}${more(view.more)}</div>` : view.aside ? `<div class="beside-label">${view.aside}</div>` : ""}`;
   el.querySelectorAll(".else").forEach((button) => (button.onclick = () => {
     const panel = el.querySelector(".more");
     panel.hidden = !panel.hidden;
     el.querySelectorAll(".else").forEach((x) => x.setAttribute("aria-expanded", !panel.hidden));
-    if (!panel.hidden && innerWidth < 900) button.scrollIntoView({ behavior: still.matches ? "auto" : "smooth", block: "start" });
+    if (!panel.hidden && innerWidth < 1080) button.scrollIntoView({ behavior: still.matches ? "auto" : "smooth", block: "start" });
   }));
   return el;
 }
@@ -808,11 +815,11 @@ async function draw({ leave = false, quiet = false } = {}) {
   }
   header(s);
   footer(s);
-  const said = done(s);
-  $("#back").innerHTML = said && !location.hash ? `<span>${safe(said)}</span> <button type="button" aria-keyshortcuts="z">Take back</button>` : "";
+  const last = done(s);
+  $("#back").innerHTML = last && !location.hash ? `<span>${safe(last)}</span> <button type="button" aria-keyshortcuts="z">Take back</button>` : "";
   const back = $("#back button");
   if (back) back.onclick = undo;
-  document.title = `${next.querySelector("h1").textContent.trim()} Lionet`;
+  document.title = `Lionet: ${next.querySelector("h1").textContent.trim()}`;
   view.ready?.();
   if (sheet.open) fillSheet(s);
   if (!quiet) (next.querySelector("textarea, #places") ?? next.querySelector("h1"))?.focus({ preventScroll: true });
@@ -840,7 +847,8 @@ function buttons(view) {
     el.onclick = () => a.run(el);
     return el;
   }));
-  acts.className = view.many ? "many" : (view.acts ?? []).length > 3 ? "extra" : "";
+  const short = view.acts?.length === 3 && view.acts.every((a) => a.label.length < 14);
+  acts.className = view.many ? "many" : short ? "trio" : "";
 }
 
 function print(what) {

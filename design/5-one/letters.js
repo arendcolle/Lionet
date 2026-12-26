@@ -1,73 +1,74 @@
-import { addDays, clock, longDate, polite, safe, weekday } from "./words.js";
+import { addDays, clock, longDate, number, polite, safe, weekday, workday } from "./words.js";
 
 // Two sentences per guest. `rests` are the numbers of the facts they rest on, `left` is what stays out and why.
 const OWN = {
   "thibodeaux-arruda": {
-    text: "Your authority is reinforcing its north quay to carry tower sections and nacelles from the 2028 season. You went with three of your board members to see how Ostend serves offshore wind, and I would be glad if the other guests could hear what you brought home from there.",
+    text: "Your authority is reinforcing its north quay to carry tower sections and nacelles from the 2028 season. You also went with three of your board members to see how Ostend serves offshore wind, and I would like to hear what stayed with you from that visit.",
     rests: [1, 2],
   },
   amankwah: {
-    text: "Your five-year capital plan reserves two berths at the eastern pier for crew transfer vessels. I would like the other guests to hear from a port that prepares to serve the turbines once they stand.",
+    text: "Your five-year capital plan keeps two berths at the eastern pier for crew transfer vessels. Turbines need a port long after they are built, and you are preparing one.",
     rests: [0, 1],
   },
   "vasquez-lindqvist": {
-    text: "You said in August that your yard is fully booked until late 2028, and you have written that most quays built before 1980 cannot carry a modern tower section without costly work. Both decide what can be built from here, and I would be glad if the other guests could hear it from you.",
+    text: "You said in August that your yard is fully booked until late 2028, and you have written that most quays built before 1980 cannot carry a modern tower section without costly work. Anyone who wants to build from here has to reckon with both, and I would like my guests to hear it from you.",
     rests: [0, 1],
   },
   "verstraeten-okafor": {
-    text: "The first export cable reels reached your terminal in May. You learned the trade on the night shift in Zeebrugge, and it would please me to have a guest who knows the quays on both sides of the ocean.",
+    text: "The first four export cable reels reached your terminal in May. You learned the trade on the night shift in Zeebrugge, so you know the quays on both sides of the ocean, and it would please me to have you with us.",
     rests: [1, 2],
   },
   "pimentel-declan": {
-    text: "You oversaw the lift of the first transition piece at your terminal last summer. You have also said that the quay space can be found, while a crane of that size is booked two years ahead, and I would like the other guests to hear more of what the work asks in practice.",
+    text: "Last summer you oversaw the lift of the first transition piece at your terminal. You also spoke at the Northeast Ports Forum about cranes that are booked two years ahead, and I would like to hear more of what such work asks in practice.",
     rests: [0, 1],
   },
   brathwaite: {
-    text: "You know the finances of the Narrows Bay Port Corporation from six years in its budget office and now as deputy director. I would like to have someone with us who can say how a port pays for a quay.",
+    text: "You spent six years in the budget office of the Narrows Bay Port Corporation before you became its deputy director of finance. I would like to have someone with us who can say how a port pays for a quay.",
     rests: [0],
     left: "The grant application for a pier. I could not confirm it.",
   },
   "de-clercq": {
-    text: "You ran terminals for eight years, and your firm now helps small ports work out whether wind cargo will pay for a new quay. I would be glad if the other guests could put that question to you.",
+    text: "You ran terminals for eight years, and your firm now helps small ports work out whether wind cargo will pay for a new quay. That question will come up, and I would be glad if you were there to answer it.",
     rests: [0, 1],
     left: "That he was born in Bruges and worked in Flemish ports. No page I found says it, so ask him at the event.",
   },
   "oyelaran-shaw": {
-    text: "Since March you have led ports and logistics at Greyseal Wind. You spent three earlier years with a marine contractor in Antwerp, and I would like to hear how the ports here look to someone who has worked in ours.",
+    text: "Since March you have led ports and logistics at Greyseal Wind, and earlier you spent three years with a marine contractor in Antwerp. I would like to hear how the ports here look to someone who has worked in ours.",
     rests: [0, 1],
   },
   nakashima: {
-    text: "You confirmed in November that both Northquay projects are on schedule, and your company is still in talks about a port for the second. I am also asking people who run and plan ports in this region, and I believe the conversation would serve you and them.",
+    text: "You confirmed in November that both Northquay projects are on schedule, and your company has said that it is in talks about a port for the second. I am also asking people who run and plan ports in this region, so I believe that the conversation would serve you as well as them.",
     rests: [0, 1],
   },
   vandersmissen: {
-    text: "Scheldemond will install sixty-two foundations over two summers, starting in 2027, and you lead that work from Boston. I would like the other guests to hear what it asks of a port.",
+    text: "Scheldemond will install sixty-two foundations over two summers, starting in 2027, and you lead that work from Boston. You see from close by what a port needs to take it on, and I would like to hear your view.",
     rests: [0, 1],
   },
   "mbeki-sorensen": {
-    text: "You signed the port agreement for Tern Ridge last April. You have said that such an agreement fails if the neighbours first read about it in the newspaper, and I would like that point to be heard by those who build and those who permit.",
+    text: "You signed the port agreement for Tern Ridge last April. You have also said that such an agreement fails if the neighbours first read about it in the newspaper, and I would like to hear you on that subject among people who build and people who permit.",
     rests: [0, 1],
   },
   raghunathan: {
-    text: "You have written that floating turbines need far more depth at the quay than fixed foundations ever will. I would like the people who plan the ports to hear that from the engineer who designs for it.",
+    text: "You have written that floating turbines need far more depth at the quay than fixed foundations ever will. The people who plan ports should hear that early, and I would like them to hear it from the engineer who designs for it.",
     rests: [0, 1],
   },
   "desrosiers-nwosu": {
     text: "You speak for Greyseal Wind, and you were our guest at the autumn dinner on clean energy in 2024. It would please me to go on with that conversation, this time about ports.",
     rests: [0],
+    record: true,
   },
   "ostrowski-bell": {
-    text: "You said in September that your fund will stay mostly in solar. An investor who looks at ports from some distance will ask what the rest of us no longer ask, and I would value your questions.",
+    text: "You said in September that your fund will stay mostly in solar. An investor who looks at ports from some distance asks what the rest of us no longer ask, and I would value your questions.",
     rests: [0],
     left: "The stake in a cable yard. I could not confirm that the fund still holds it.",
   },
   "delacroix-hale": {
-    text: "You hold the chair in ocean engineering at the Cranmere Institute, and you supervise a joint doctorate on quay loading with a laboratory in Ghent. I would be glad if the other guests could hear from you how a quay takes the weight of these parts.",
+    text: "You hold the chair in ocean engineering at the Cranmere Institute, and you supervise a joint doctorate on quay loading with a laboratory in Ghent. I would like my guests to hear from you how a quay takes the weight of a turbine.",
     rests: [0, 1],
     left: "Her review for the harbour authority in New Bedford. It rests on one source, and it is for them to mention.",
   },
   "van-hauwermeiren": {
-    text: "Your measurements show the seabed moving faster around the foundations than the design assumed. I would like the people who plan these projects to hear that from you.",
+    text: "Your measurements show the seabed moving faster around the foundations than the design assumed. That matters to everyone who builds there, and I would like them to hear it from you.",
     rests: [0, 1],
     left: "His doctorate from Ghent. No page I found says it.",
   },
@@ -82,6 +83,7 @@ const OWN = {
   "oduya-price": {
     text: "You have studied the New England fishing grounds for more than twenty years, and you have warned that fishing boats and wind vessels will compete for the same berths. I would like fishing to have a voice in this conversation, and I hope that it can be yours.",
     rests: [0, 1],
+    left: "That he retires in June. It is his to announce.",
   },
   "pimentel-lucinda": {
     greeting: "Undersecretary Pimentel",
@@ -97,7 +99,7 @@ const OWN = {
     rests: [0, 1],
   },
   "lindgren-okonjo": {
-    text: "In June you opened the public meeting on vessel routes, and your office will review the proposed ones between the lease areas and the ports. The other guests work at either end of those routes, and I would be glad to have you among them.",
+    text: "In June you opened the public meeting on vessel routes, and your office will review the routes proposed between the lease areas and the ports. My other guests work at either end of those routes, and I would be glad to have you among them.",
     rests: [0, 1],
   },
   bellweather: {
@@ -105,20 +107,20 @@ const OWN = {
     rests: [0, 1],
   },
   "arsenault-koh": {
-    text: "You cover ports and offshore wind for the Ledger, and you reported from Ostend, where the turbines leave from a harbour that once mostly landed fish. The guests should be able to speak freely, so I would like to agree with you beforehand what may be quoted.",
+    text: "You cover ports and offshore wind for the Ledger, and from Ostend you reported on turbines that leave from a harbour that once mostly landed fish. I want my guests to speak freely, so may we agree beforehand what can be quoted?",
     rests: [0, 1],
   },
   "ferreira-whitcomb": {
-    text: "You write and edit The Quayside Letter, and I would like to have a journalist with us who knows this subject. The guests should be able to speak freely, so may we agree beforehand what may be quoted?",
+    text: "You write and edit The Quayside Letter, and I would like to have a journalist with us who knows this subject. I want my guests to speak freely, so may we agree beforehand what can be quoted?",
     rests: [0],
     left: "The four thousand readers. Only the newsletter itself says so.",
   },
   "nyambura-holt": {
-    text: "You once wrote of a port lease that it is a bet that the turbines arrive before the money runs out. I would like that doubt to be heard, and to agree with you beforehand what may be quoted.",
+    text: "You once wrote of a port lease that it is a bet that the turbines arrive before the money runs out. I would like that doubt to have a place in the conversation, and I would like to agree with you beforehand what can be quoted.",
     rests: [0, 1],
   },
   "adebayo-claes": {
-    text: "You have spent two years photographing the crews in New Bedford who now handle turbine parts. Most of my guests know these docks from plans and figures, and I would like them to meet someone who has stood there.",
+    text: "You have spent two years photographing the crews in New Bedford who now handle turbine parts. Most of my guests know such docks from plans and figures, and I would like them to meet someone who has stood there.",
     rests: [0],
     left: "That she was born in Ghent. It rests on one source, and she can tell it herself.",
   },
@@ -141,7 +143,8 @@ export const own = (p) => OWN[p.id] ?? null;
 // The date by which guests are asked to answer: three weeks before, or two days when the letter goes late.
 export const answerBy = (brief, today) => {
   const usual = addDays(brief.date, -21);
-  return usual > addDays(today, 6) ? usual : addDays(brief.date, -2);
+  const last = usual > addDays(today, 6) ? usual : addDays(brief.date, -2);
+  return [workday(last, true), addDays(today, 1)].sort().at(-1);
 };
 
 // Returns the letter as paragraphs. `gap` marks what the user fills in once for all letters.
@@ -154,7 +157,9 @@ export function letter({ data, brief, today, type, to, sentOn }) {
   const one = to.length === 1 ? to[0] : null;
   const greeting = `Dear ${one ? own(one)?.greeting ?? polite(one) : "[name of the guest]"},`;
   const answer = `by ${date_(answerBy(brief, today))}`;
-  const place = { gap: "address", before: `The ${noun} is at `, after: "." };
+  const kind = event.understood[0].value.match(/^An? ([^,]+),/)?.[1] ?? noun;
+  const table = type === "invite" ? [`It is a ${kind} for ${number(brief.places)} guests`, ", at "] : [`The ${noun} is`, " at "];
+  const place = { gap: "address", before: table.join(""), without: type === "invite" ? `${table[0]}. ` : "", after: "." };
   const sign = [{ gap: "signer" }, event.host_title];
   const subject = `${event.title}, ${event.city}, ${longDate(brief.date)}`;
 
@@ -175,7 +180,7 @@ export function letter({ data, brief, today, type, to, sentOn }) {
       subject,
       greeting,
       body: [
-        `May I invite you to speak at a ${about}, in ${event.city} ${when}? You would be one of ${data.event.on_stage === 4 ? "four" : data.event.on_stage} people on stage, before invited guests and the public.`,
+        `May I invite you to speak at a ${about}, in ${event.city} ${when}? You would be one of ${number(event.on_stage)} people on stage, before invited guests and the public.`,
         own(one)?.text,
         `May I ask for your answer ${answer}?`,
       ].filter(Boolean),
@@ -213,7 +218,7 @@ export function letter({ data, brief, today, type, to, sentOn }) {
 
 // The same letter as plain text, for the user's own mail. What was not filled in is left out.
 export function plain(l, filled) {
-  const place = l.place && filled.address ? `${l.place.before}${filled.address}${l.place.after} ` : "";
+  const place = l.place && filled.address ? `${l.place.before}${filled.address}${l.place.after} ` : l.place?.without ?? "";
   const body = l.body.map((text, i) => (i === l.body.length - 1 ? place + text : text));
   const sign = [filled.signer, l.sign[1]].filter(Boolean).join("\n");
   return `${l.greeting}\n\n${body.join("\n\n")}\n\nYours sincerely,\n\n${sign}\n`;
@@ -221,7 +226,7 @@ export function plain(l, filled) {
 
 export function html(l, filled) {
   const field = (name, label) => `<input class="gap" data-fill="${name}" aria-label="${label}" placeholder="${label}" value="${safe(filled[name])}" size="${Math.max(filled[name]?.length ?? 0, label.length)}">`;
-  const place = l.place ? `${l.place.before}${field("address", "address, once for all")}${l.place.after} ` : "";
+  const place = l.place ? `${l.place.before}${field("address", "address, for all letters")}${l.place.after} ` : "";
   const body = l.body.map((text, i) => `<p>${i === l.body.length - 1 ? place : ""}${safe(text)}</p>`).join("");
-  return `<p>${safe(l.greeting)}</p>${body}<p>Yours sincerely,</p><p>${field("signer", "your name, once for all")}<br>${safe(l.sign[1])}</p>`;
+  return `<p>${safe(l.greeting)}</p>${body}<p>Yours sincerely,</p><p>${field("signer", "your name, for all letters")}<br>${safe(l.sign[1])}</p>`;
 }

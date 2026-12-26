@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 globalThis.location = { search: "" };
 const { replay, now, invited } = await import("./state.js");
-const { own } = await import("./letters.js");
+const { own, answerBy } = await import("./letters.js");
 
 const data = JSON.parse(await readFile(new URL("../shared/event.json", import.meta.url), "utf8"));
 data.person = Object.fromEntries(data.people.map((p) => [p.id, p]));
@@ -47,6 +47,9 @@ assert.equal(invited(panel.state).length, 30);
 
 const later = walk(12, (t) => (t.is === "person" ? { t: "later", id: t.id } : t.is === "nothing" ? null : yes(t)));
 assert.equal(later.task.until, "2026-12-28");
+
+assert.equal(answerBy({ date: "2027-03-11" }, "2027-01-14"), "2027-02-18");
+assert.equal(answerBy({ date: "2027-01-05" }, "2026-12-26"), "2027-01-01");
 
 for (const p of data.people.filter((x) => x.verdict !== "no")) {
   assert(own(p), p.id);

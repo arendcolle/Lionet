@@ -23,11 +23,12 @@ export function fillPaper(paper, what, { data, brief, s, strips, frameHtml }) {
   const blank = places(s) - ids.length;
   paper.innerHTML = `${head}
     <p class="to">For the ${safe(event.host_title.toLowerCase())}. ${capital(plural(ids.length, "guest", "guests"))}${blank > 0 ? `, ${plural(blank, "place", "places")} ${empty(s) === blank ? "left empty" : "open"}` : ""}. ${longDate(s.today)}.</p>
-    ${s.seats.filter((seat) => invited(s, seat.kind).length).map((seat) => `<section><h2>${safe(seat.label)}</h2>${invited(s, seat.kind).map((id) => data.person[id]).sort((a, b) => surname(a).localeCompare(surname(b))).map((p) => {
+    <div class="guests">${s.seats.flatMap((seat) => invited(s, seat.kind).map((id) => data.person[id]).sort((a, b) => surname(a).localeCompare(surname(b))).map((p) => {
       const [f] = p.facts;
-      return `<article><div><h3>${safe(formal(p))}</h3><p>${safe(p.role)}<br>${safe(p.org === "Independent" ? "Works independently" : p.org)}, ${safe(p.city)}</p>${answer(p.id) ? `<p class="answer">${answer(p.id)}</p>` : ""}</div>
-        <div><p class="reason">${safe(p.reason)}${p.link ? ` ${safe(p.link)}` : ""}</p><p class="small">${capital(f.state)}${f.source ? `: ${safe(f.source.name)}, ${longDate(f.source.date)}` : ": I could not find a page that says this"}. ${known(p)}${s.stage?.includes(p.id) ? ". On stage" : ""}.${p.flags.length ? ` ${p.flags.map(capital).map(safe).join(". ")}.` : ""}</p></div></article>`;
-    }).join("")}</section>`).join("")}
+      return `<article><div><h3>${safe(formal(p))}</h3><p>${safe(p.role)}<br>${safe(p.org === "Independent" ? "Works independently" : p.org)}, ${safe(p.city)}</p></div>
+        <div><p class="reason">${safe(p.reason)}${p.link ? ` ${safe(p.link)}` : ""}</p><p class="small">${capital(f.state)}${f.source ? `: ${safe(f.source.name)}, ${longDate(f.source.date)}` : ": I could not find a page that says this"}. ${known(p)}.${p.flags.length ? ` ${p.flags.map(capital).map(safe).join(". ")}.` : ""}</p></div>
+        <div class="place"><p>${safe(seat.label)}</p>${s.stage?.includes(p.id) ? "<p>On stage</p>" : ""}${answer(p.id) ? `<p class="answer">${answer(p.id)}</p>` : ""}</div></article>`;
+    })).join("")}</div>
     ${regrets.length ? `<p class="also"><b>Sent regrets:</b> ${regrets.map((id) => safe(formal(data.person[id]))).join(", ")}.</p>` : ""}
     ${passed.length ? `<p class="also"><b>Not this time:</b> ${passed.map((id) => `${safe(data.person[id].name)} (${REASONS[s.people[id].why].toLowerCase()})`).join(", ")}.</p>` : ""}`;
 }

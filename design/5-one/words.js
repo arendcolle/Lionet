@@ -10,9 +10,10 @@ export const addDays = (iso, n) => new Date(at(iso).getTime() + n * 864e5).toISO
 
 export const daysBetween = (from, to) => Math.round((at(to) - at(from)) / 864e5);
 
-export function workday(iso) {
+export function workday(iso, back = false) {
   const day = at(iso).getUTCDay();
-  return day === 6 ? addDays(iso, 2) : day === 0 ? addDays(iso, 1) : iso;
+  if (day === 6) return addDays(iso, back ? -1 : 2);
+  return day === 0 ? addDays(iso, back ? -2 : 1) : iso;
 }
 
 export const date = (iso) => `${at(iso).getUTCDate()} ${MONTHS[at(iso).getUTCMonth()]}`;
