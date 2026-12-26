@@ -9,6 +9,7 @@ const reader = options.has("reader");
 const show = options.get("show");
 const store = memory(["2-paper", options.get("data")].filter(Boolean).join("-"));
 const narrow = matchMedia("screen and (max-width: 1119px)");
+let byHand = false;
 const pace = ((options.has("fast") ? 4 : 40) * 1000) / 165; // the same speed as play(), to catch up after a reload
 const FRONT = 12;
 
@@ -261,7 +262,8 @@ function draw() {
   const crowd = state.lines.filter((l) => l.side === 2).length > 34;
   document.body.dataset.phase = state.phase;
   document.body.classList.toggle("reader", reader);
-  const y = scrollY;
+  const y = scrollY, answered = Boolean(sheet.querySelector(".card"));
+  byHand = false;
   sheet.style.minHeight = `${sheet.offsetHeight}px`; // keeps the page from jumping while it is set again
   sheet.innerHTML = `<section class="side front" aria-label="Side one">${topHtml()}
     ${started ? `<ol class="names" id="front">${state.lines.filter((l) => l.side === 1).map(lineHtml).join("")}</ol><div class="row sign" id="sign">${signHtml()}</div>` : ""}</section>
@@ -273,6 +275,7 @@ function draw() {
   after(focus, value);
   sheet.style.minHeight = "";
   if (scrollY !== y) scrollTo(0, y);
+  if (narrow.matches && answered && !open) row(current)?.scrollIntoView({ block: "start" });
 }
 
 const tally = () => (state.ended && state.phase !== "stopped" ? `I looked at ${data.people.length} people, ${data.people.filter((p) => p.verdict === "yes").length} fit. Search finished ${w.day(state.ended)}, ${w.hour(state.ended)}.` : "");
@@ -412,6 +415,7 @@ function choose(n, focus) {
 function go(n, focus = true) {
   const to = Math.max(1, Math.min(state.lines.length, n));
   if (open && open.n !== to) { open = null; draw(); }
+  byHand = false;
   choose(to, focus);
   place();
   const li = row(to), r = li.getBoundingClientRect(), floor = strip.getBoundingClientRect().top;
@@ -643,9 +647,11 @@ sheet.addEventListener("pointermove", (e) => {
   if (li && +li.dataset.n !== current) rest = setTimeout(() => { if (!open && li.isConnected) { choose(+li.dataset.n); place(); } }, 140);
 });
 
+// On the phone the name you scroll to by hand is the current one. The page moving by itself never changes who a button acts on.
 let seen;
+for (const kind of ["wheel", "touchmove"]) addEventListener(kind, () => { byHand = true; }, { passive: true });
 addEventListener("scroll", () => {
-  if (!narrow.matches || open || !state.lines.length) return;
+  if (!narrow.matches || !byHand || open || !state.lines.length) return;
   cancelAnimationFrame(seen);
   seen = requestAnimationFrame(() => {
     const li = [...sheet.querySelectorAll(".line")].find((el) => el.getBoundingClientRect().bottom > innerHeight * 0.3);

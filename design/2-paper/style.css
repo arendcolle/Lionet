@@ -65,7 +65,8 @@ h1 { font-size: calc(17.5 * var(--pt)); line-height: calc(22 * var(--pt)); font-
 .front .line { height: calc(50 * var(--pt)); }
 .line { cursor: default; }
 .line:focus-visible { outline: none; }
-.line:focus-visible .name, .line.empty:focus-visible .open { outline: 3px solid var(--ink); outline-offset: 3px; }
+.line:focus-visible .name { text-decoration: underline 3px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+.line.empty:focus-visible .open { outline: 3px solid var(--ink); outline-offset: 3px; }
 .left { position: relative; }
 .n { position: absolute; right: calc(7 * var(--pt)); top: 0; color: var(--grey); }
 .kind { position: absolute; right: calc(7 * var(--pt)); top: calc(14.5 * var(--pt)); width: calc(44 * var(--pt)); text-align: right; font-size: calc(7.7 * var(--pt)); line-height: calc(9.4 * var(--pt)); color: var(--grey); }
@@ -175,7 +176,7 @@ form .small { margin: 0; flex: none; }
 /* What can be done with the name */
 .hands { position: absolute; left: calc(-1 * var(--rail) - 8px); width: var(--rail); }
 .hands::after { content: ""; position: absolute; left: calc(var(--rail) + 8px + var(--from, 0px)); top: 0; width: 3px; height: var(--tall); background: var(--ink); }
-.hands.bare::after { opacity: .35; }
+.hands.bare::after { display: none; }
 .who { display: none; }
 .second .who { display: block; font-size: 15px; line-height: 20px; margin: 0 9px 5px 6px; }
 .buttons { display: grid; gap: 5px; padding: 0 9px 0 6px; }
@@ -184,7 +185,7 @@ form .small { margin: 0; flex: none; }
 
 /* The line at the foot of the window */
 #strip { position: fixed; z-index: 5; inset: auto 0 0 0; min-height: var(--foot); background: var(--desk); border-top: 1px solid var(--ink); padding: 14px 24px 14px 142px; display: flex; align-items: center; gap: 28px; }
-.now { flex: 1; min-width: 0; }
+.now { flex: 1; min-width: 350px; }
 .now p { text-wrap: balance; }
 .now p:first-child { font-weight: 600; }
 .last { flex: 0 1 auto; max-width: 340px; }
@@ -221,7 +222,7 @@ form .small { margin: 0; flex: none; }
     & .under { order: 9; }
     & .key { order: 10; position: static; margin-top: 34px; }
     & .running, & .keys { display: none; }
-    & .label { padding-right: 6px; font-size: 13.5px; letter-spacing: -.01em; }
+    & .label { padding-right: 5px; font-size: 14.5px; letter-spacing: -.01em; }
     & .proof { line-height: 1.4; }
     & h1 { font-size: 28px; line-height: 32px; }
     & .front .line { height: auto; margin-top: 22px; }
@@ -267,7 +268,7 @@ form .small { margin: 0; flex: none; }
     & .help { font-size: 17px; line-height: 24px; }
     & .help .small { min-height: 44px; }
     & #strip { flex-wrap: wrap; gap: 8px 14px; padding: 10px 16px 12px; min-height: 0; }
-    & .now { flex: 1 1 150px; font-size: 15px; line-height: 20px; }
+    & .now { flex: 1 1 150px; min-width: 0; font-size: 15px; line-height: 20px; }
     & .now p + p:not(.must), & [data-phase="ready"] .now { display: none; }
     &:has([data-phase="blank"], [data-phase="proof"], [data-phase="search"], [data-phase="stopped"]) .now p + p { display: block; }
     & [data-phase="ready"] .go { flex: 1; justify-content: space-between; }

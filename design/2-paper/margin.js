@@ -60,13 +60,11 @@ const reasons = ["Too far away", "Always the same faces", "Too close to someone 
 
 // After our no or theirs: the reason, and the next person for the same line.
 export function after({ line, second, regrets, looked }) {
-  const reason = line.why
-    ? `<p class="hand">${esc(line.why)}</p>`
-    : `${reasons.map((r) => `<button class="small" data-do="why" data-why="${r}" data-f="why-${r}">${r}</button>`).join("")}${field("why", "In your own words", "Write it in")}`;
+  const reason = `${reasons.map((r) => `<button class="small" data-do="why" data-why="${r}" data-f="why-${r}">${r}</button>`).join("")}${field("why", "In your own words", "Write it in")}`;
   const nobody = looked
     ? "<p>I looked further and found nobody I would put here.</p>"
     : `<p>I have nobody else I would put on this line.</p><button class="small" data-do="further" data-f="further">Look further</button>`;
-  return `<dl>${regrets ? "" : `<dt>Why?</dt><dd class="reasons">${reason}</dd>`}
+  return `<dl>${regrets || line.why ? "" : `<dt>Why?</dt><dd class="reasons">${reason}</dd>`}
     <dt>Next for this line</dt><dd>${second
       ? `<p><b>${esc(full(second))}</b>, ${esc(post(second))}. ${esc(second.reason)}</p><p class="source">${second.facts[0].source ? quote(second.facts[0]) : nothing}</p><button class="small strong" data-do="put" data-id="${second.id}" data-f="put">Put on the line</button>`
       : nobody}</dd></dl>
