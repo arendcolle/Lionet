@@ -313,14 +313,12 @@ class Store:
         return ids
 
     def failed_lanes(self, search_id: str) -> list[str]:
-        """The names of the search's lanes that only ended in error, in step order; a lane whose other round ended ok counts
-        as read."""
+        """The names of the search's lanes whose first round ended in error, in step order: a second round only adds people."""
         rows = self.conn.execute(
-            "SELECT step FROM step_runs WHERE search_id = ? AND step LIKE 'lane:%' GROUP BY step "
-            "HAVING sum(status = 'error') = count(*) ORDER BY min(seq)",
+            "SELECT step, status, min(seq) FROM step_runs WHERE search_id = ? AND step LIKE 'lane:%' GROUP BY step ORDER BY 3",
             (search_id,),
         )
-        return [r[0] for r in rows]
+        return [step for step, status, _ in rows if status == "error"]
 
     def search_progress(self, search_id: str) -> SearchProgress | None:
         """The search's status, its saved people with no cut reason, and how many publish or save steps ended ok."""

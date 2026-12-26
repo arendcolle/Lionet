@@ -292,7 +292,8 @@ def run(ctx: StepContext, search: Search) -> Callable[[], None]:
                         looks = False
                         found = list(dict.fromkeys(h.person_id for out in outs if out and out.lane in PICKED_LANES for h in out.hits))
                         if len(found) < FEW:
-                            names = [person.display_name for person in ctx.store.get_persons(found).values()]
+                            people = ctx.store.get_persons(found)
+                            names = [people[p].display_name for p in found]
                             lanes.append(next(lane for lane in lanes if lane.name == how.again))
                             outs.append(None)
                             pending[submit(len(lanes) - 1, lane_in.model_copy(update={"found": names}))] = len(lanes) - 1

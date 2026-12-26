@@ -291,7 +291,7 @@ class AgainTest(unittest.TestCase):
             with mock.patch("lionet.search.LANES", [SimpleNamespace(name="scout", run=run)]):
                 found = worker.execute(worker.create_search(TEXT).id)
             self.assertEqual((found.status, len(given)), ("done", rounds))
-            self.assertEqual(set(given[-1] or names), set(names))
+            self.assertEqual(given[1:], [names] * (rounds - 1))
             self.assertEqual(len(store.last_fit(found.id).verdicts), checked)
             self.assertEqual(store.failed_lanes(found.id), [], "the page would say that the list may be incomplete")
 
