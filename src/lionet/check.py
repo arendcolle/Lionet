@@ -95,23 +95,22 @@ def run(ctx: StepContext, inp: FitIn) -> FitOut:
     given = {"question": inp.question, "today": today}
     read = read_facts(ctx, given, blocks)
     clear = {n: CheckAnswer(fit=r.fit, reason=r.reason) for n, r in read.items() if settled(people[n], r)}
-    doubtful = [n for n in sorted(read) if n not in clear]
-    # Past the web limit a person keeps the answer from the facts, as "partly" at best.
-    clear |= {n: CheckAnswer(fit="partly", reason=read[n].reason) for n in doubtful[MAX_WEB:]}
-    open_ = [n for n in range(len(people)) if n not in clear]
-    asked = fan_out(lambda n: ctx.llm.structured(TASK, {**given, "person": blocks[n]}, CheckAnswer).value, open_,
-                    ctx.settings.llm_workers)
-    found = clear | dict(zip(open_, asked, strict=True))
-    answers = [found[n] for n in range(len(people))]
-    errors = [a for a in answers if isinstance(a, Exception)]
-    if len(errors) == len(answers) and not before.verdicts:
+    # The staff's own network comes last: an answer does not move them on the page.
+    doubtful = sorted((n for n in range(len(people)) if n not in clear), key=lambda n: (n not in read, people[n].section == "network", n))
+    web = doubtful[:MAX_WEB]
+    asked = dict(zip(web, fan_out(lambda n: ctx.llm.structured(TASK, {**given, "person": blocks[n]}, CheckAnswer).value, web,
+                                  ctx.settings.llm_workers), strict=True))
+    # Past the web limit a person keeps the answer from the facts, as "partly" at best, and one the facts left open stays open.
+    clear |= {n: CheckAnswer(fit="partly", reason=read[n].reason) for n in doubtful[MAX_WEB:] if n in read and read[n].fit != "unsure"}
+    found = clear | {n: a for n, a in asked.items() if not isinstance(a, Exception)}
+    errors = [a for a in asked.values() if isinstance(a, Exception)]
+    if not found and not before.verdicts:
         if not all(isinstance(e, FixtureMissing) for e in errors):
             raise errors[0]
         return FitOut(note="no recorded check for this question")
     verdicts: dict[str, FitVerdict] = dict(before.verdicts)
     reasons: dict[str, str] = dict(before.reasons)
-    for person, answer in zip(people, answers, strict=True):
-        if not isinstance(answer, Exception):
-            verdicts[person.person_id], reasons[person.person_id] = answer.fit, answer.reason
+    for n, answer in found.items():
+        verdicts[people[n].person_id], reasons[people[n].person_id] = answer.fit, answer.reason
     return FitOut(whole=True, verdicts=verdicts, reasons=reasons, unsure=[c.person_id for c in people if c.person_id not in verdicts],
                   note="; ".join(f"{type(e).__name__}: {e}" for e in errors))

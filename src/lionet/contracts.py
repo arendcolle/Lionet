@@ -147,6 +147,10 @@ class Chips(Model):
     queries: list[WebQuery] = []
 
 
+# What a lane gets that starts before the question is parsed.
+UNPARSED = Chips(version=2)
+
+
 class Search(Model):
     id: str
     kind: SearchKind = "search"

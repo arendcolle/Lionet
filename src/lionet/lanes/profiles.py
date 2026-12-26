@@ -3,18 +3,16 @@ import re
 
 from lionet.contracts import Considered, LaneHit, LaneIn, LaneName, LaneOut, PickedProfile, PickedProfiles, SearchDescriptions, clean_name
 from lionet.lanes import linkedin, web
-from lionet.net import HttpError
 from lionet.steps import StepContext, as_of, fan_out
 
 name: LaneName = "profiles"
 URL = "https://api.parallel.ai/v1beta/findall/entity-search"
 USD = 0.005
 PER_SEARCH = 20
-# People per reading call: four calls side by side answer in about 10 s, one call for all takes about 25 s.
-PER_CALL = 25
+# People per reading call: small groups side by side answer in about 9 s, one call for all takes over 40 s.
+PER_CALL = 10
 CHARS = 700
 HIDDEN = re.compile(r"\s\w\.?$")
-NONE_FOUND = "the people search returned nobody"
 
 
 def search(ctx: StepContext, text: str) -> list[dict]:
@@ -70,7 +68,7 @@ def run(ctx: StepContext, inp: LaneIn) -> LaneOut:
     texts = ctx.llm.structured("describe", {"question": inp.question}, SearchDescriptions).value.descriptions
     lists = fan_out(lambda t: search(ctx, t), texts, len(texts))
     if all(isinstance(found, Exception) for found in lists):
-        raise next((e for e in lists), HttpError(NONE_FOUND))
+        raise lists[0]
     considered = [web.note(f"{t}: {f if isinstance(f, Exception) else f'{len(f)} profiles'}") for t, f in zip(texts, lists)]
     rows = merge([found for found in lists if not isinstance(found, Exception)])
     day = as_of(ctx).date().isoformat()

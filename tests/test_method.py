@@ -1,17 +1,20 @@
 import ast
 import logging
+import threading
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
-from lionet import check, evidence, method, present, rank, search
+from lionet import check, evidence, method, present, rank, scout, search
 from lionet.config import Settings
-from lionet.contracts import (Candidate, CheckAnswer, Chip, Chips, Entry, FactsAnswer, FactsCheck, FitIn, FitOut, Identifier,
-                              Question, Search, StepRun)
+from lionet.contracts import (UNPARSED, Candidate, CheckAnswer, Chip, Chips, Entry, FactsAnswer, FactsCheck, FitIn, FitOut,
+                              Identifier, LaneHit, LaneOut, Question, Search, Span, StepRun)
 from lionet.lanes import scout as scout_lane
 from lionet.llm import FixtureMissing
 from lionet.steps import StepContext
-from lionet.worker import new_id, now
+from lionet.worker import Worker, new_id, now
 from tests.helpers import make_db, make_settings
 
 SRC = Path(search.__file__).parent
@@ -24,7 +27,7 @@ class MethodTest(unittest.TestCase):
         """A method that names a lane Lionet does not have would silently search less."""
         known = {lane.name for lane in search.LANES}
         for name, how in method.METHODS.items():
-            self.assertLessEqual(how.lanes or set(), known, name)
+            self.assertLessEqual(how.lanes, known, name)
         with self.assertRaises(ValueError):
             method.of(Settings(method="other"))
 
@@ -140,6 +143,22 @@ class CheckTest(unittest.TestCase):
         out = self.run_check([ann, bob], answer)
         self.assertEqual((out.verdicts, looked_up), ({ann.person_id: "no", bob.person_id: "yes"}, ["facts", "Bob Later"]))
 
+    def test_the_web_checks_go_to_new_people_first_and_past_the_limit_no_answer_gets_better(self):
+        """The office's own people do not use up the checks, and whom the facts leave open is never called a part fit."""
+        known = [self.candidate(f"Known {n}", n, section="network") for n in range(3)]
+        named = [self.candidate(f"Named {n}", n, "scout") for n in range(check.MAX_WEB + 1)]
+        looked_up = []
+
+        def answer(data):
+            if "people" in data:
+                return FactsAnswer(people=[FactsCheck(number=n, fit="unsure") for n in range(1, len(known + named) + 1)])
+            looked_up.append(data["person"].split("\n")[0])
+            return CheckAnswer(fit="yes")
+
+        out = self.run_check([*known, *named], answer)
+        self.assertEqual(sorted(looked_up), [f"Named {n}" for n in range(check.MAX_WEB)])
+        self.assertEqual(out.unsure, [c.person_id for c in [*known, named[-1]]])
+
     def test_missing_recordings_give_a_note_and_every_call_failing_raises(self):
         """A replay without recordings ends well, a broken check is reported."""
         def failing(error):
@@ -153,7 +172,75 @@ class CheckTest(unittest.TestCase):
             self.run_check(people, failing(ValueError("broken")))
 
 
+class SwiftFlowTest(unittest.TestCase):
+    def setUp(self):
+        self.settings = make_settings(self).model_copy(update={"method": "swift"})
+        self.store = make_db(self, self.settings)
+
+    def lane(self, name: str, person: str, waits: threading.Event | None = None):
+        found = self.store.resolve_person([Identifier(scheme="seed", value=person)], person)
+
+        def run(ctx, inp):
+            self.assertTrue(waits is None or waits.wait(10))
+            return LaneOut(lane=name, query="", total_seen=1, hits=[LaneHit(
+                person_id=found.id, name_key=found.name_key, lane=name, rank=1, score=1.0, matched_on="")])
+
+        return SimpleNamespace(name=name, run=run)
+
+    def search(self, parsed, checked: threading.Event) -> tuple[str, list[list[str]]]:
+        """Run a search whose researcher ends once the first people are checked; gives the people of each facts call."""
+        asked = []
+
+        def structured(_, task, data, schema):
+            if task == "parse":
+                return SimpleNamespace(value=parsed())
+            asked.append([line.split(". ", 1)[1] for line in data["people"].split("\n") if ". " in line])
+            checked.set()
+            return SimpleNamespace(value=FactsAnswer(people=[FactsCheck(number=n, fit="yes") for n in range(1, len(asked[-1]) + 1)]))
+
+        worker = Worker(self.store, self.settings, llm=type("Llm", (), {"structured": structured})(), http=None)
+        self.addCleanup(worker.shutdown)
+        lanes = [self.lane("profiles", "Ann First"), self.lane("scout", "Bob Later", checked)]
+        with mock.patch("lionet.search.LANES", lanes):
+            return worker.execute(worker.create_search(TEXT).id).id, asked
+
+    def test_the_first_people_are_checked_while_the_researcher_works_and_only_new_ones_after(self):
+        """The researcher here waits for the first check, so a search that checks at the end would never finish."""
+        start = TEXT.index("wind energy")
+        parsed = Chips(topics=[Chip(text="wind energy", origin="parsed", span=Span(start=start, end=start + 11))], version=2)
+        search_id, asked = self.search(lambda: parsed, threading.Event())
+        self.assertEqual(self.store.get_search(search_id).chips, parsed)
+        self.assertEqual(asked, [["Ann First"], ["Bob Later"]])
+        self.assertEqual(self.store.get_search(search_id).status, "done")
+        self.assertEqual(set(self.store.last_fit(search_id).verdicts.values()), {"yes"})
+        self.assertEqual(len(self.store.last_fit(search_id).verdicts), 2)
+
+    def test_a_question_that_cannot_be_parsed_still_gives_its_people(self):
+        """The people search, the researcher and the check read the question itself, so a failed parse loses nobody."""
+        def broken():
+            raise ValueError("no answer")
+
+        search_id, _ = self.search(broken, threading.Event())
+        self.assertEqual((self.store.get_search(search_id).status, len(self.store.list_candidates(search_id, kept_only=True))), ("done", 2))
+
+
+class TieWordsTest(unittest.TestCase):
+    def test_a_question_about_flemish_people_asks_for_a_tie_and_a_flemish_delegation_does_not(self):
+        """The researcher starts before the question is parsed, so its words decide on the search for a tie."""
+        for text, tied in (("Vlamingen in New York", True), ("KU Leuven alumni in Boston", True), ("Antwerp-born designers", True),
+                           ("Who could host a visit for a Flemish delegation on plant science?", False), ("gentle robots", False)):
+            self.assertEqual("tie" in scout.starts(text, UNPARSED), tied, text)
+        self.assertNotIn("tie", scout.starts("Flemish poets", ASK.chips))
+
+
 class WholeRankTest(unittest.TestCase):
+    def test_without_an_answer_or_a_picked_person_the_word_matches_give_the_order(self):
+        """A people search that finds nobody or a failed check leaves the list it had, and does not fold it away."""
+        matching = evidence.Evidence(topic=evidence.Topic(words=("wind energy",), match=True), job="known")
+        entries = [Entry(name_key="a", person_ids=["a"], hit_person_ids=["a"], lane_ranks={"seeds": 1})]
+        out = [rank.fuse("s", entries, {}, {}, {"a": matching}, ASK, whole=whole)[0].tier for whole in (False, True)]
+        self.assertEqual(out[0], out[1])
+
     def test_a_yes_on_the_whole_question_beats_word_matches_and_a_no_sets_aside(self):
         """With the check on the whole question, only its answer puts someone on top, also in the staff's own network."""
         matching = evidence.Evidence(topic=evidence.Topic(words=("wind energy",), match=True),

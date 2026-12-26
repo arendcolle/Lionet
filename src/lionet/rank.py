@@ -437,6 +437,8 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
     Kept people set aside stand after the open ones, by ASIDES; headings 3 and 4 keep HEADING_CAP people each.
     """
     belgian, found, verdicts, unsure = belgian or {}, found or {}, verdicts or {}, unsure or []
+    # Without an answer or a person a model picked, the word matches are all there is to order by.
+    whole = whole and (bool(verdicts) or any(not PICKED_LANES.isdisjoint(e.lane_ranks) for e in entries))
     extra = evidence_lists(found)
     rows = []
     for e in entries:

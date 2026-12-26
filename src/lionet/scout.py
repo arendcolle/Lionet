@@ -5,7 +5,7 @@ from typing import NamedTuple
 from urllib.parse import urldefrag, urlsplit
 
 from lionet import parse
-from lionet.contracts import Chips, Considered, ScoutLead, ScoutLeads, clean_name, name_key
+from lionet.contracts import UNPARSED, Chips, Considered, ScoutLead, ScoutLeads, clean_name, name_key
 from lionet.llm import FixtureMissing
 from lionet.steps import StepContext, fan_out
 
@@ -52,8 +52,9 @@ def angles(chips: Chips) -> list[str]:
     return ["place", "speakers", "boards", "lists"]
 
 
-# Belgium and Flanders in English, Dutch and French.
-TIE_WORDS = re.compile(r"\b(belg|flem|fland|vlaam|vlaan|flam)", re.IGNORECASE)
+# Belgium and Flanders in English, Dutch and French, but not the organizer's own delegation.
+TIE_WORDS = re.compile(r"\b(belg|flem|fland|vlaam|vlaan|vlam|flam|antwerp|anvers|ghent|gent\b|leuven|louvain|brussel|bruxelles|bruges|brugge)"
+                       r"\w*(?!\w|\s+(delegation|office|mission|visit))", re.IGNORECASE)
 # The starting points of the strong researcher: the tie, the workplace and the public stage.
 STARTS = {
     "tie": "Start from the tie. Belgian and Flemish networks in and around the asked place: chambers of commerce and their "
@@ -76,9 +77,10 @@ class Researcher(NamedTuple):
     angles: Callable[[str, Chips], dict[str, str]]
 
 
-def starts(question: str, _: Chips) -> dict[str, str]:
-    """The starting points for the question; the tie only when its words ask for one, so the search need not be parsed."""
-    return STARTS if TIE_WORDS.search(question) else {k: v for k, v in STARTS.items() if k != "tie"}
+def starts(question: str, chips: Chips) -> dict[str, str]:
+    """The starting points for the question; the tie only when it asks for one, read from its words before it is parsed."""
+    asked = TIE_WORDS.search(question) if chips == UNPARSED else chips.tie
+    return STARTS if asked else {k: v for k, v in STARTS.items() if k != "tie"}
 
 
 HAIKU = Researcher("scout", lambda _, chips: {k: ANGLES[k] for k in angles(chips)})
