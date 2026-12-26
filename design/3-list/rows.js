@@ -7,6 +7,7 @@ export const ROLES = {
 };
 export const SENT = ["name", "first", "last", "title", "job", "organisation", "city"];
 export const EXTRA = ["What changed", "Source", "Checked on"];
+export const ANSWERS = { invite: "Invited", no: "Not this time", later: "Later", comes: "Comes", regrets: "Sent regrets" };
 
 const HEADERS = {
   first: /^(first ?name|given name|voornaam|prenom)/,
@@ -137,7 +138,8 @@ function lookUp(row, data) {
 export const needsYou = (row) => row.kind === "guest" && !!row.check && !["right", "not checked"].includes(row.check.state);
 
 // The list as it goes back: one entry per row, plus the rows a decision added. The screen, the print and Excel all use this.
-export function finish(list, decided, invited = []) {
+// `places` holds the answer of each guest who has a place at the event, by the key of the row.
+export function finish(list, decided, invited = [], places = new Map()) {
   const out = [];
   const merged = [];
   const { roles } = list;
@@ -176,7 +178,7 @@ export function finish(list, decided, invited = []) {
       line.off = true;
       line.note = c.because;
       if (act === "else") add(c.other.person, row.n, `New. ${c.other.person.role}, ${c.other.person.org}.`);
-    } else if (c.state === "right") line.note = `Nothing. ${c.because}`;
+    } else if (c.state === "right") line.note = `No change. ${c.because}`;
     else if (c.state === "not checked") line.note = "Not checked.";
     else if (c.state === "not found") line.note = `${act === "keep" ? "Kept. " : ""}Not found. ${c.because}`;
     else line.note = `${act === "keep" ? "Kept as it was" : "Not decided yet"}. ${c.because}`;
@@ -188,6 +190,7 @@ export function finish(list, decided, invited = []) {
     twin.note += ` Row ${row.n} was the same person.`;
   }
   for (const { person, kind } of invited) add(person, null, `New (${kind.toLowerCase()}). ${person.reason}`);
+  for (const line of out) line.place = places.get(line.key) || null;
   return out;
 }
 
@@ -197,7 +200,7 @@ export function forExcel(list, finished, today) {
   const own = list.roles.map((r, i) => (r === "ours" ? -1 : i)).filter((i) => i > -1);
   return finished.filter((l) => !l.off).map((l) => {
     const extra = l.kind === "header" ? EXTRA
-      : l.kind === "guest" && l.state ? [l.note, l.source ? `${l.source.name}, ${day(l.source.date)}, ${l.source.url}` : "", l.state === "not checked" ? "" : today]
+      : l.kind === "guest" && l.state ? [`${l.place ? `${ANSWERS[l.place]}. ` : ""}${l.note}`, l.source ? `${l.source.name}, ${day(l.source.date)}, ${l.source.url}` : "", l.state === "not checked" ? "" : today]
         : ["", "", ""];
     return [...own.map((i) => l.cells[i]), ...extra];
   });

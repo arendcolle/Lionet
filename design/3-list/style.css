@@ -87,7 +87,7 @@ thead i { font-style: normal; font-weight: 400; color: var(--grey); margin-right
 .wait th, .empty th, .header th, .above th { font-weight: 400; }
 .new ins { display: block; font-weight: 600; }
 .new del { display: block; font-size: 14px; }
-.off td, .off th { color: var(--grey); }
+.off td, .off th, .sorry td, .sorry th { color: var(--grey); }
 tbody[data-row] .top { cursor: pointer; }
 @media (hover: hover) { tbody[data-row]:not(.open) .top:hover > * { background: var(--source); } }
 .open .top > * { border-bottom-color: transparent; }
@@ -226,6 +226,9 @@ textarea::placeholder { color: var(--navy); opacity: 1; }
   .do { grid-column: 1 / -1; padding: 12px 0 0; height: auto; }
   .do:not(:has(.b)) { display: none; }
   .strip, .brand, .kinds { display: none; }
+  .last { position: fixed; inset: auto 0 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: #fff; border-top: 2px solid var(--navy); }
+  .last .b { flex: none; min-height: 44px; margin: 0; }
+  body:has(.last) { padding-bottom: 62px; }
   .foot { position: static; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px; }
   .tools { flex-wrap: wrap; }
   .only-wide { display: none; }
@@ -242,7 +245,7 @@ textarea::placeholder { color: var(--navy); opacity: 1; }
   .short strong { display: block; font-size: 20px; font-weight: 600; }
   .short span { font: 400 17px/1.3 Overpass, sans-serif; }
   .short .arrow { width: 14px; height: 14px; vertical-align: -1px; }
-  .open:not(.person):not(.plain) .short span { display: none; }
+  .open:not(.person) .short span { display: none; }
   .right, .wait, .header, .above, .blank { display: none !important; }
   .person:not(.off) .short span { display: none; }
   .at-check .person:not(.off) .top { border: 0; }
@@ -316,12 +319,12 @@ textarea::placeholder { color: var(--navy); opacity: 1; }
 }
 
 @media print {
-  @page { size: A4 landscape; margin: 12mm; }
+  @page { size: A4 landscape; margin: 9mm 12mm; }
   body { padding: 0; min-height: 0; }
   .sign, main, .foot { display: none !important; }
   .paper { display: block; color: #000; font: 400 10pt/1.3 Overpass, sans-serif; }
   .paper h1 { font-size: 20pt; font-weight: 800; color: var(--navy); }
-  .paper p { margin: 2mm 0 4mm; font-size: 11pt; }
+  .paper p { margin: 1.5mm 0 3mm; font-size: 11pt; }
   .paper table { table-layout: fixed; }
   .paper col.p-no { width: 11mm; }
   .paper col.p-state { width: 24mm; }
@@ -330,7 +333,7 @@ textarea::placeholder { color: var(--navy); opacity: 1; }
   .paper thead th { position: static; height: auto; font-size: 9.5pt; padding: 1mm 2mm; border-bottom: 1.5pt solid var(--navy); }
   .paper tbody { display: table-row-group; }
   .paper tr { break-inside: avoid; }
-  .paper td, .paper tbody th { height: auto; padding: 1.4mm 2mm 1.2mm !important; font-size: 10pt; border: 0; border-bottom: .5pt solid #999; vertical-align: top; }
+  .paper td, .paper tbody th { height: auto; padding: 1mm 2mm .8mm !important; font-size: 10pt; border: 0; border-bottom: .5pt solid #999; vertical-align: top; }
   .paper td { font-family: Barlow, sans-serif; overflow-wrap: anywhere; }
   .paper .off td, .paper .off th { color: #333; }
   .paper tbody th { font-size: 13pt; font-weight: 700; color: #000; }

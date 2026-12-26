@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parse, toHtml, toText } from "./clipboard.js";
 import { check, EXTRA, finish, forExcel, needsYou, read } from "./rows.js";
+import { sheet } from "./view.js";
 
 const data = JSON.parse(readFileSync(new URL("../shared/event.json", import.meta.url), "utf8"));
 data.person = Object.fromEntries(data.people.map((p) => [p.id, p]));
@@ -58,4 +59,15 @@ const again = read(toText(lines));
 check(again, data);
 assert.equal(again.rows.find((r) => r.cells[0] === "Ingrid Oyelaran-Shaw").check.state, "right");
 assert.equal(forExcel(again, finish(again, new Map()), "2026-12-26")[0].length, 9);
-console.log("OK: paste, columns, decisions and the way back");
+
+// Enter never takes a row off or merges it.
+const row = new Map(list.rows.filter((r) => r.check).map((r) => [`r${r.n}`, r]));
+const m = { S: { stage: "check" }, list, shown: [0], row, reached: new Set(row.keys()), later: new Set(), lines: finish(list, new Map()) };
+const enter = (open, offer) => String(sheet({ ...m, open, offer }).bodies.find((b) => b.key === open).html).match(/data-do="(\w+)"[^>]*data-main/)[1];
+assert.deepEqual([...row].filter(([, r]) => needsYou(r)).map(([key]) => enter(key)), ["take", "take", "take", "take", "take", "later", "person", "later", "later", "later", "later"]);
+assert.equal(enter("r19", true), "later");
+
+// A guest with a place at the event is marked in Excel, and nobody else is.
+const marked = forExcel(list, finish(list, decided, [], new Map([["r2", "invite"], ["r4", "regrets"]])), "2026-12-26").map((l) => l[6].split(".")[0]);
+assert.deepEqual([marked[1], marked[3], marked.filter((w) => ["Invited", "Comes", "Sent regrets"].includes(w)).length], ["Invited", "Sent regrets", 2]);
+console.log("OK: paste, columns, decisions, Enter and the way back");

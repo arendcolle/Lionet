@@ -1,5 +1,5 @@
 // Every word and every row on the screen, made from the model that app.js hands over.
-import { day, EXTRA, get, nameOf, needsYou, ROLES, SENT, write } from "./rows.js";
+import { ANSWERS, day, get, nameOf, needsYou, ROLES, SENT, write } from "./rows.js";
 
 class Safe extends String {}
 const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -18,7 +18,6 @@ const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 const STATES = { right: "Right", fixed: "Fixed", changed: "Changed", left: "Left", died: "Died", duplicate: "Twice", "not found": "Not found", found: "Found", "not checked": "Not checked", new: "New" };
 const ACTS = { take: "taken", keep: "yours kept", off: "taken off", person: "the person", job: "the job", both: "both", else: "taken off", later: "later", added: "added" };
-const ANSWERS = { invite: "Invited", no: "Not this time", later: "Later", comes: "Comes", regrets: "Sent regrets" };
 const SURE = { confirmed: "Confirmed", "one source": "One source", "not confirmed": "Not confirmed" };
 
 const arrow = (way = "") => html`<svg class="arrow ${way}" viewBox="0 0 64 64" aria-hidden="true"><path d="M4 32H54M31 8L55 32L31 56"/></svg>`;
@@ -42,7 +41,7 @@ export function sign(m) {
     if (m.said === "forgot") return make(arrow("down"), "Nothing of your list is left here.", "Paste another one when you have it.");
     if (m.said === "nothing") return make(arrow("down"), "There was no list in that.", "Select the rows in Excel, copy them, and paste here again.");
     if (m.said === "workbook") return make(arrow("down"), "That is an Excel file. I read copied rows.", "Open it, select the rows, copy them, and paste them here.");
-    return make(arrow("down"), "Paste your guest list here.", "Gaps and mess are fine.");
+    return make(arrow("down"), "Paste your guest list here.", "Select the rows in Excel and copy them first. Gaps and mess are fine.");
   }
   if (S.stage === "jobs") {
     return make(arrow("down"), "Type jobs or companies, one per line.", "I look up who holds the job today, or whom to ask at the company.",
@@ -88,7 +87,7 @@ export function sign(m) {
   const at = m.needs.findIndex((r) => `r${r.n}` === m.open);
   if (at < 0) return make(count(m.needs.length - left.length, m.needs.length), `${big(some(left.length, "row"))} ${left.length === 1 ? "waits" : "wait"} for you.`, "The others are done.", [button("open", `Go to row ${left[0].n}`, { look: "white", value: `r${left[0].n}` }), button("copy", "Copy for Excel", { look: "line" })], strip);
   const right = m.guests.filter((r) => r.check.state === "right").length;
-  return make(count(at + 1, m.needs.length), `${big(some(m.needs.length, "row"))} ${m.needs.length === 1 ? "needs" : "need"} you.`, right ? `${big(some(right, "row"))} ${right === 1 ? "is" : "are"} right.` : "Take what I found, or leave the row as it is.", m.fixes > 1 && button("all", `Take all ${m.fixes} fixes`, { press: "A", look: "line" }), strip);
+  return make(count(at + 1, m.needs.length), `${big(some(m.needs.length, "row"))} ${m.needs.length === 1 ? "needs" : "need"} you.`, html`${right ? `${big(some(right, "row"))} ${right === 1 ? "is" : "are"} right.` : "Take what I found, or leave the row as it is."}<span class="only-wide"> Enter never takes anybody off.</span>`, m.fixes > 1 && button("all", `Take all ${m.fixes} fixes`, { press: "A", look: "line" }), strip);
 }
 
 const finals = (m) => [button("copy", "Copy for Excel", { look: "white", main: true }), !m.list.asked && !m.S.gaps && button("gaps", "Find people for the gaps", { look: "line" })];
@@ -100,7 +99,7 @@ function gapSign(m, make, count) {
   const plate = count(m.filled, m.places);
   const kinds = html`<p class="kinds">${m.kinds.filter((k) => k.need > 0).map((k) => html`<span>${k.label} <b>${Math.min(k.count, k.have.length) + k.invited} of ${k.count}</b></span>`)}</p>`;
   if (m.running) return make(plate, `${big(some(empty, "place"))} ${empty === 1 ? "is" : "are"} empty.`, null, null, kinds);
-  if (!empty) return make(plate, `${big(num(m.places))} places, ${num(m.places)} names.`, `${big(some(m.goes, "row"))} go back to Excel, ${num(m.lines.filter((l) => l.added && !l.after).length)} of them new.`, finals(m));
+  if (!empty) return make(plate, `${big(num(m.places))} places, ${num(m.places)} names.`, `Print has these ${num(m.places)}. Excel gets all ${num(m.goes)} rows, with the ${num(m.places)} marked.`, finals(m));
   if (m.waiting) return make(plate, `${big(some(empty, "place"))} ${empty === 1 ? "is" : "are"} empty.`, `${big(some(m.waiting, "name"))} ${m.waiting === 1 ? "waits" : "wait"} for you.`, null, kinds);
   return make(plate, `${big(some(empty, "place"))} ${empty === 1 ? "stays" : "stay"} empty.`, "I found nobody else I would put there.", finals(m), kinds);
 }
@@ -178,9 +177,9 @@ function checkSheet(m) {
   const head = m.list.rows.find((r) => r.kind === "header");
   const span = m.shown.length + 2;
   const bodies = m.lines.filter((l) => !l.key.startsWith("new-") || l.after).map((l) => ({ key: l.key, html: listRow(m, l, span) }));
-  const right = m.lines.filter((l) => l.kind === "guest" && l.state === "right" && m.reached.has(l.key));
+  const right = m.lines.filter((l) => l.kind === "guest" && l.state === "right" && !l.place && m.reached.has(l.key));
   if (m.lines[0].n === 2) bodies.unshift({ key: "r1", html: html`<tbody class="header" data-key="r1"><tr><th scope="row">1</th><td class="state"><span>Heading</span></td><td colspan="${span - 2}">You did not copy this row.</td></tr></tbody>` });
-  if (right.length) bodies.push({ key: "rights", html: html`<tbody class="rights" data-key="rights"><tr><td colspan="${span}"><button type="button" data-do="rights" aria-expanded="${m.rights}">${big(some(right.length, "row"))} ${right.length === 1 ? "is" : "are"} right.<span>${m.rights ? "Hide" : "Show"} ${right.length === 1 ? "it" : "them"}</span></button></td></tr></tbody>` });
+  if (right.length) bodies.push({ key: "rights", html: html`<tbody class="rights" data-key="rights"><tr><td colspan="${span}"><button type="button" data-do="rights" aria-expanded="${m.rights}">${big(some(right.length, m.S.gaps?.asked ? "other row" : "row"))} ${right.length === 1 ? "is" : "are"} right.<span>${m.rights ? "Hide" : "Show"} ${right.length === 1 ? "it" : "them"}</span></button></td></tr></tbody>` });
   if (m.S.gaps) bodies.push(...gapRows(m, span));
   return {
     head: html`${cols(m.shown.map((i) => (m.list.asked && roles[i] === "other" ? 250 : WIDTHS[roles[i]])))}<thead class="names"><tr><th></th><th></th>${m.shown.map((i) => html`<th><i>${letter(i)}</i> ${roles[i] === "other" ? head?.cells[i] : ROLES[roles[i]]}</th>`)}</tr></thead>`,
@@ -195,9 +194,9 @@ function listRow(m, l, span) {
   const open = m.open === l.key;
   const later = !l.act && m.later.has(l.key);
   const needs = reached && !l.added && needsYou(row) && !l.act;
-  const word = reached ? STATES[l.state] : l.key === m.reading ? "Reading" : m.stopped ? "Not checked" : "";
-  const small = l.act === "take" && l.state === "duplicate" ? `now in row ${row.check.twin}` : l.act ? ACTS[l.act] : later ? "later" : "";
-  const look = [needs ? "needs" : reached && l.state === "right" ? "right" : l.act ? "done" : "wait", l.off && "off", l.added && "added", open && "open", open && needs && l.state === "died" && "quiet", open && !needs && "plain"].filter(Boolean).join(" ");
+  const word = l.place ? ANSWERS[l.place] : reached ? STATES[l.state] : l.key === m.reading ? "Reading" : m.stopped ? "Not checked" : "";
+  const small = l.place ? l.place === "invite" && "no answer yet" : l.act === "take" && l.state === "duplicate" ? `now in row ${row.check.twin}` : l.act ? ACTS[l.act] : later ? "later" : "";
+  const look = [needs ? "needs" : l.place ? (l.place === "regrets" ? "sorry" : "done") : reached && l.state === "right" ? "right" : l.act ? (m.S.gaps?.asked ? "sorry" : "done") : "wait", l.off && "off", l.added && "added", open && "open", open && needs && l.state === "died" && "quiet", open && !needs && "plain"].filter(Boolean).join(" ");
   return html`<tbody class="${look}" data-key="${l.key}"${reached && html` data-row`}>
     <tr class="top"><th scope="row">${l.n}</th>
     <td class="state">${reached ? html`<button type="button" data-do="open" data-key="${l.key}" aria-expanded="${open}"><b>${word}</b>${small && html`<small>${small}</small>`}</button>` : html`<span>${word}</span>`}</td>
@@ -228,10 +227,12 @@ function ask(m, row) {
     fixed: [["take", "Take it"], ["keep", "Keep mine", "K"]],
     changed: [["take", "Take it"], ["keep", "Keep mine", "K"]],
     found: [["take", "Take it"], ["keep", "Leave it open", "K"]],
-    duplicate: [["take", `Keep only row ${c.twin}`], ["keep", "Keep both rows", "K"]],
+    duplicate: [["take", `Take off row ${row.n}`, "T"], ["keep", "Keep both rows", "K"]],
     left: [["off", "Take off the list", "T"], ["keep", "Keep as it is", "K"]],
     "not found": [["keep", "Keep as it is", "K"], ["off", "Take off the list", "T"]],
   }[c.state];
+  // Enter takes what was found. Where that would take somebody off, or nothing was found, it leaves the row for later.
+  const takes = !say[0][2];
   const found = c.state !== "not found" && c.before !== c.now;
   const old = c.state !== "found" && (c.before ? html`<del>${c.before}</del>` : html`<span class="gap">empty</span>`);
   return html`<div class="ask">
@@ -245,7 +246,7 @@ function ask(m, row) {
       ${c.state === "left" && c.other && html`<p class="reason small">For this place I would ask ${c.other.person.name}, ${c.other.person.role}, ${c.other.person.org}. ${c.other.row ? html`<b>Already in row ${c.other.row}.</b>` : ""}</p>`}
       ${mail && c.state !== "left" && html`<p class="reason small">The mail address may be an old one. I never see addresses, so check it.</p>`}
     </div>
-    <div class="buttons">${say.map(([act, label, press], i) => button(act, label, { press, main: !i, look: i ? "" : "solid" }))}${button("later", "Later", { press: "L" })}</div>
+    <div class="buttons">${say.map(([act, label, press], i) => button(act, label, { press, main: takes && !i, look: takes && !i ? "solid" : "" }))}${button("later", "Later", { press: "L", main: !takes })}</div>
   </div>`;
 }
 
@@ -275,16 +276,21 @@ function death(m, row) {
       ${quoted(c.quote, c.source)}
       ${m.offer && html`<div class="else"><p class="reason"><b>${other.person.name}</b>, ${other.person.role}. <b>${SURE[other.person.facts[0].state]}.</b></p><p class="reason small">${other.person.reason}</p>${quoted(other.person.facts[0].quote, other.person.facts[0].source)}</div>`}
     </div>
-    <div class="buttons">${button("off", "Take off the list", { press: "T", main: !m.offer, look: m.offer ? "" : "solid" })}
-      ${other?.sameFirm && !other.row && (m.offer ? button("else", `Take off, and add ${other.person.name}`, { press: "S", main: true, look: "solid" }) : button("offer", `Someone else at ${firm}`, { press: "S", look: "small" }))}</div>
+    <div class="buttons">${button("off", "Take off the list", { press: "T" })}
+      ${other?.sameFirm && !other.row && (m.offer ? button("else", `Take off, and add ${other.person.name}`, { press: "S" }) : button("offer", `Someone else at ${firm}`, { press: "S" }))}${button("later", "Later", { press: "L", main: true })}</div>
   </div>`;
 }
 
-// A row that was opened to look at, or to take a decision back
+// Every guest with a place gets the same buttons, from the list or new
+const replies = (place, back) => (place === "regrets"
+  ? [button("undoRow", "Take back"), button("close", "Close", { press: "Escape", main: true })]
+  : [place === "invite" && button("comes", "Comes", { press: "C", main: true }), button("regrets", "Sent regrets", { press: "R" }), back && button("undoRow", "Take back"), button("close", "Close", { press: "Escape", main: place === "comes" })]);
+
+// A row that was opened to look at, to answer or to take a decision back
 function told(m, l) {
   const c = l.added ? { quote: l.person.facts[0].quote, sure: l.person.facts[0].state } : m.row.get(l.key).check;
   return html`<div class="ask"><p class="field"></p><div class="why" id="why"><p class="reason">${l.state === "right" ? c.because : l.note} ${c.sure && !l.off && html`<b>${SURE[c.sure]}.</b>`}</p>${quoted(l.act === "job" ? null : c.quote, l.source)}</div>
-    <div class="buttons">${l.act && !l.added && button("undoRow", "Take back", { main: true })}${button("close", "Close", { press: "Escape", main: !l.act || l.added })}</div></div>`;
+    <div class="buttons">${l.place ? replies(l.place, l.place === "comes" || (l.act && !l.added)) : [l.act && !l.added && button("undoRow", "Take back"), button("close", "Close", { press: "Escape", main: true })]}</div></div>`;
 }
 
 // New people for the places the list leaves empty
@@ -301,7 +307,7 @@ function gapRows(m, span) {
     out.push(full(`k-${k.kind}`, "kind", html`<h3>${k.label}</h3><p>${k.why}</p><p class="have">${k.have.length ? `${k.have.length} of ${k.count} on your list: ${rowsNamed(k.have.map((h) => h.n)).toLowerCase()}` : `${k.count} ${k.count === 1 ? "place" : "places"}, nobody on your list`}</p>`));
     let empty = 0;
     for (const slot of k.slots) {
-      slot.chain.forEach((id, i) => out.push({ key: `p-${id}`, html: personRow(m, m.data.person[id], span, m.data.person[slot.chain[i - 1]]) }));
+      slot.chain.forEach((id, i) => out.push({ key: `p-${id}`, html: personRow(m, m.data.person[id], span, m.data.person[slot.chain[i - 1] || slot.of]) }));
       if (!m.current(slot)) empty += 1;
     }
     if (empty) out.push(full(`none-${k.kind}`, "none", html`<span class="plus">+</span><p>${m.running ? `${big(some(empty, "place"))} still empty. I am looking.` : `${big(some(empty, "place"))} ${empty === 1 ? "stays" : "stay"} empty. ${g.further?.includes(k.kind) ? "I looked again and found nobody else." : "I found nobody else I would put there."}`}</p>${!m.running && !g.further?.includes(k.kind) && button("further", "Look further", { look: "small", value: k.kind })}`));
@@ -320,8 +326,8 @@ function personRow(m, p, span, before) {
   const gone = act === "no" || act === "regrets";
   const flags = p.flags.filter((f) => f !== "speaks Dutch");
   const buttons = act === "invite" || act === "comes" || act === "regrets"
-    ? [button("comes", "Comes", { press: "C", main: true }), button("regrets", "Sent regrets", { press: "R" }), button("undoRow", "Take back", {})]
-    : act === "no" ? [button("undoRow", "Take back", { main: true }), button("close", "Close", { press: "Escape" })]
+    ? replies(act, true)
+    : act === "no" ? replies("regrets")
       : [button("invite", "Invite", { press: "I", main: true, look: "solid" }), button("no", "Not this time", { press: "N" }), button("later", "Later", { press: "L" })];
   return html`<tbody class="person ${act ? "done" : "needs"} ${gone ? "off" : ""} ${open ? "open" : ""} ${open && act && act !== "later" ? "plain" : ""}" data-key="${key}" data-row>
     <tr class="top"><th scope="row">+</th><td class="state"><button type="button" data-do="open" data-key="${key}" aria-expanded="${open}"><b>${act ? ANSWERS[act] : "New"}</b>${act === "invite" && html`<small>no answer yet</small>`}</button></td>
@@ -385,13 +391,24 @@ export function paper(m) {
   const { roles } = m.list;
   const shown = m.shown.filter((i) => roles[i] !== "mail" && roles[i] !== "phone");
   const head = m.list.rows.find((r) => r.kind === "header");
+  if (m.S.gaps?.asked) return guestList(m, shown, head);
   const guests = m.lines.filter((l) => l.kind === "guest");
   const off = guests.filter((l) => l.off).length;
-  const wide = { name: 40, title: 19, organisation: 48, city: 25, remark: 30 };
   const row = (l) => html`<tr class="${l.off ? "off" : ""}"><th>${l.n}</th><td class="state"><b>${STATES[l.state] || ""}</b> ${l.added ? "" : l.act === "take" && l.off ? `now in row ${m.row.get(l.key).check.twin}` : ACTS[l.act] || (l.state && needsYou(m.row.get(l.key)) ? "open" : "")}</td>
     ${shown.map((i) => { const was = l.raw?.[i] ?? l.cells[i]; const now = l.cells[i]; return html`<td>${l.off ? html`<del>${was}</del>` : was === now || !was.trim() ? now : now.startsWith(was) ? now : html`<del>${was}</del> ${now}`}</td>`; })}
-    <td class="note">${l.state === "right" ? l.note.replace("Nothing. ", "") : l.off ? first(l.note) : l.note}${l.source && html` <i>${l.source.name}, ${day(l.source.date)}.</i>`}</td></tr>`;
-  return html`<h1>Guest list${m.S.gaps?.asked ? html` for ${m.data.event.title}` : ""}</h1><p>Checked on ${day(m.today)}. ${big(some(guests.length - off, "name"))} on the list${off ? `, ${num(off)} taken off` : ""}.</p>
-    <table><colgroup><col class="p-no"><col class="p-state">${shown.map((i) => html`<col style="width:${wide[roles[i]] || 26}mm">`)}<col class="p-note"></colgroup><thead><tr><th></th><th></th>${shown.map((i) => html`<th>${(head && head.cells[i]) || ROLES[roles[i]]}</th>`)}<th>What changed, and who says so</th></tr></thead><tbody>${guests.map(row)}</tbody></table>
+    <td class="note">${l.state === "right" ? l.note.replace("No change. ", "") : l.off ? first(l.note) : l.note}${l.source && html` <i>${l.source.name}, ${day(l.source.date)}.</i>`}</td></tr>`;
+  return html`<h1>Guest list</h1><p>Checked on ${day(m.today)}. ${big(some(guests.length - off, "name"))} on the list${off ? `, ${num(off)} taken off` : ""}.</p>
+    ${paperTable(m, shown, head, guests.map(row))}`;
+}
+
+const MM = { name: 40, title: 19, organisation: 48, city: 25, remark: 30 };
+const paperTable = ({ list: { roles } }, shown, head, rows) => html`<table><colgroup><col class="p-no"><col class="p-state">${shown.map((i) => html`<col style="width:${MM[roles[i]] || 26}mm">`)}<col class="p-note"></colgroup><thead><tr><th></th><th></th>${shown.map((i) => html`<th>${(head && head.cells[i]) || ROLES[roles[i]]}</th>`)}<th>What changed, and who says so</th></tr></thead><tbody>${rows}</tbody></table>
     <p>Mail addresses are left out on paper.</p>`;
+
+// With an event, paper has only the guests who have a place, counted from 1
+function guestList(m, shown, head) {
+  const guests = m.lines.filter((l) => l.place && l.place !== "regrets");
+  const row = (l, i) => html`<tr><th>${i + 1}</th><td class="state"><b>${ANSWERS[l.place]}</b></td>${shown.map((c) => html`<td>${l.cells[c]}</td>`)}<td class="note">${l.note.replace("No change. ", "")} <i>${l.source.name}, ${day(l.source.date)}.</i></td></tr>`;
+  return html`<h1>Guest list for ${m.data.event.title}</h1><p>${big(some(guests.length, "name"))} for ${some(m.places, "place")}. Checked on ${day(m.today)}.</p>
+    ${paperTable(m, shown, head, guests.map(row))}`;
 }

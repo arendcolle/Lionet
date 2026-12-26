@@ -1,12 +1,12 @@
 # 3. The list
 
-You paste the guest list you already have, and Lionet checks every row and stops at the ones that need you. You settle those with Enter, then the list goes back to Excel with your own columns in your own order and three more: what changed, the source and the day it was checked.
+You paste the guest list you already have, and Lionet checks every row and stops at the ones that need you. You settle those with one key each, then the list goes back to Excel with your own columns in your own order and three more: what changed, the source and the day it was checked.
 
 ## Try this first
 
 1. Copy rows from Excel and paste them on the first screen, or choose "Use the example list". Check the columns and press Enter.
-2. Press Enter through the rows. In row 17 the guest changed jobs, and you choose the person (P), the job (J) or both (B). Z takes back the last step.
-3. Press "Copy for Excel" and paste. Before that, "Find people for the gaps" looks for guests for the places the list leaves empty.
+2. Press Enter through the rows. Enter takes what Lionet found and never takes anybody off, that is T. In row 17 the guest changed jobs, and you choose the person (P), the job (J) or both (B). Z takes back the last step.
+3. Press "Find people for the gaps". The guests who have a place then say "Invited", and only they are printed. Open one, press "Sent regrets", and the next person for that place comes up.
 
 `?fast` checks 20 rows in 3 seconds and `?done` skips the wait. `node design/3-list/check.mjs` tests the paste, the columns, the decisions and the way back.
 
@@ -27,5 +27,5 @@ You paste the guest list you already have, and Lionet checks every row and stops
 ## What I would not keep
 
 - The search for new guests at the bottom of the sheet. It works, but choosing new people needs more room than a row.
-- The letter keys, apart from Enter, K and Z. Few people will learn the rest.
+- The letter keys, apart from Enter, T, K and Z. Few people will learn the rest.
 - One decision per row when a list has 50 changes. "Take all fixes" covers only small corrections, such as a title or a swapped name. Long lists need the same for renamed organisations.

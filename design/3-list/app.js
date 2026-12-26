@@ -9,6 +9,8 @@ const $ = (id) => document.getElementById(id);
 const data = await load();
 const store = memory(["3-list", options.get("data"), shown].filter(Boolean).join("-"));
 if (shown) store.clear();
+// The page decides where it opens: at the open row, or at the top.
+history.scrollRestoration = "manual";
 
 const BLANK = { stage: "paste", list: null, startedAt: 0, stopAt: null, stoppedAt: 0, log: [], open: null, large: false, gaps: null, copied: false };
 const S = { ...BLANK, ...store.read() };
@@ -59,7 +61,8 @@ function model() {
   m.current = current;
   if (S.gaps?.asked) settle(m);
   const invited = (S.gaps?.slots || []).map(current).filter((id) => ["invite", "comes"].includes(said.get(`p-${id}`))).map((id) => ({ person: data.person[id], kind: data.seats.find((s) => s.kind === data.person[id].kind).label }));
-  m.lines = finish(S.list, m.decided, invited);
+  invited.forEach(({ person: { id } }) => m.seats.set(`new-${id}`, said.get(`p-${id}`)));
+  m.lines = finish(S.list, m.decided, invited, m.seats);
   m.goes = m.lines.filter((l) => l.kind === "guest" && !l.off).length;
   if (S.gaps?.asked) {
     m.running = !S.gaps.doneAt;
@@ -90,19 +93,31 @@ const current = (slot) => { const id = slot.chain.at(-1); return id && !["no", "
 function settle(m) {
   const lines = finish(S.list, m.decided).filter((l) => l.kind === "guest" && !l.off);
   const named = new Map(data.people.map((p) => [words(p.name), p]));
-  const have = lines.map((l) => ({ n: l.added ? `under ${l.after}` : l.n, person: named.get(words(l.added ? l.person.name : nameOf(S.list, l))) })).filter((h) => h.person && h.person.verdict !== "no");
+  const fit = lines.map((l) => ({ key: l.key, n: l.added ? `under ${l.after}` : l.n, person: named.get(words(l.added ? l.person.name : nameOf(S.list, l))) })).filter((h) => h.person && h.person.verdict !== "no");
+  // Somebody who is on the list twice fills one place.
+  const have = fit.filter((h, i) => fit.findIndex((o) => o.person === h.person) === i);
+  const said = answers();
+  m.home = new Map(have.map((h) => [`p-${h.person.id}`, h.key]));
+  m.seats = new Map();
   const taken = new Set([...have.map((h) => h.person.id), ...S.gaps.slots.flatMap((s) => s.chain)]);
   const reachable = (p) => m.arrived.has(p.id) && (p.verdict === "yes" || S.gaps.doneAt);
   data.people.forEach((p) => reachable(p) || taken.add(p.id));
   m.kinds = data.seats.map((seat) => {
-    const mine = have.filter((h) => h.person.kind === seat.kind);
+    const same = have.filter((h) => h.person.kind === seat.kind);
+    const sorry = same.filter((h) => said.get(`p-${h.person.id}`) === "regrets");
+    const mine = same.filter((h) => !sorry.includes(h));
+    mine.slice(0, seat.count).forEach((h) => m.seats.set(h.key, said.get(`p-${h.person.id}`) === "comes" ? "comes" : "invite"));
+    sorry.forEach((h) => m.seats.set(h.key, "regrets"));
     const need = seat.count - mine.length;
     const slots = () => S.gaps.slots.filter((s) => s.kind === seat.kind);
-    while (slots().length < need) S.gaps.slots.push({ kind: seat.kind, chain: [] });
+    // A slot can stand in for a guest from the list who sent regrets. It goes when those are taken back.
+    S.gaps.slots = S.gaps.slots.filter((s) => s.kind !== seat.kind || !s.of || sorry.some((h) => h.person.id === s.of));
+    const without = sorry.filter((h) => !slots().some((s) => s.of === h.person.id));
+    while (slots().length < need) S.gaps.slots.push({ kind: seat.kind, of: without.shift()?.person.id, chain: [] });
     while (slots().length > Math.max(0, need) && slots().some((s) => !s.chain.length)) S.gaps.slots.splice(S.gaps.slots.findLastIndex((s) => s.kind === seat.kind && !s.chain.length), 1);
     for (const slot of slots()) {
       if (current(slot)) continue;
-      const before = slot.chain.length ? data.person[slot.chain.at(-1)] : { kind: seat.kind, id: null };
+      const before = slot.chain.length ? data.person[slot.chain.at(-1)] : data.person[slot.of] || { kind: seat.kind, id: null };
       const person = next(data, before, taken);
       if (person) { slot.chain.push(person.id); taken.add(person.id); }
     }
@@ -137,6 +152,7 @@ function draw() {
   put($("paper"), S.stage === "check" || S.stage === "back" ? paper(m) : "");
   drawSheet(sheet(m));
   if (document.activeElement === document.body && held?.act) document.querySelector(`${held.key ? `tbody[data-key="${held.key}"] ` : ""}[data-do="${held.act}"]${held.value ? `[data-value="${held.value}"]` : ""}`)?.focus({ preventScroll: true });
+  if (document.activeElement === document.body && held?.key) document.querySelector(`tbody[data-key="${held.key}"] [data-do="open"]`)?.focus({ preventScroll: true });
   if (document.activeElement === document.body && held?.col) document.querySelectorAll(`[data-col="${held.col}"]`)[held.wide ? 0 : 1]?.focus({ preventScroll: true });
   return m;
 }
@@ -220,7 +236,7 @@ function update({ walk = false, focus = walk } = {}) {
   // Without an open row the sign scrolls along on a phone, and it holds the next button.
   else if (walk && narrow.matches) scrollTo(0, 0);
   // New rows can arrive above the open one. It stays where the user is reading.
-  else if (open && held !== undefined) scrollBy(0, place(open) - held);
+  else if (open && held !== null) scrollBy(0, place(open) - held);
   if (focus) (open?.querySelector("[data-main]") || $("sign").querySelector("[data-main]") || $("sign").querySelector(".b"))?.focus({ preventScroll: true });
   if (walk && !still.matches && !open?.classList.contains("quiet")) {
     const motion = { duration: 140, easing: "cubic-bezier(.2,0,0,1)" };
@@ -261,14 +277,21 @@ function waiting(m) {
   return { order: [...list, ...people], open: (key) => !m.answer.has(key) };
 }
 
-function after(key) {
-  const { order, open } = waiting(model());
+// `again`: the row was put off before, so the walk goes on through the others that were put off.
+function after(key, again = false) {
+  const m = model();
+  const { order, open } = waiting(m);
   const at = order.indexOf(key);
-  return [...order.slice(at + 1), ...order.slice(0, at + 1)].find(open) || null;
+  return [...order.slice(at + 1), ...order.slice(0, at + 1)].find(open) || (again && order.slice(at + 1).find((k) => m.later.has(k))) || null;
 }
+
+// A guest from the pasted list has a row there, and answers under the key of the person.
+const personAt = (row) => [...(model().home || [])].find(([, key]) => key === row)?.[0] || row;
 
 function decide(act, key = S.open) {
   if (!key) return;
+  const reply = ["comes", "regrets"].includes(act);
+  if (reply) key = personAt(key);
   const old = answers().get(key);
   if (old === act && act !== "later") return;
   const slot = S.gaps?.slots.find((s) => `p-${s.chain.at(-1)}` === key);
@@ -276,9 +299,11 @@ function decide(act, key = S.open) {
   now.offer = false;
   model();
   // After a no, the next person for the same place comes first.
-  const stand = slot && ["no", "regrets"].includes(act) && current(slot);
-  S.open = stand ? `p-${stand}` : after(key);
-  update({ walk: true });
+  const place = slot || S.gaps?.slots.find((s) => s.of && `p-${s.of}` === key);
+  const stand = place && ["no", "regrets"].includes(act) && current(place);
+  S.open = stand ? `p-${stand}` : after(key, old === "later");
+  // An answer comes in for one row in the middle of the list, so the page stays there.
+  update({ walk: !!S.open || !reply });
 }
 
 function takeBack(keep) {
@@ -286,10 +311,14 @@ function takeBack(keep) {
   if (!gone.length) return;
   S.log = S.log.filter(keep);
   for (const { key } of gone) {
-    const slot = S.gaps?.slots.find((s) => s.chain.includes(key.slice(2)));
-    if (slot) slot.chain = slot.chain.slice(0, slot.chain.indexOf(key.slice(2)) + 1);
+    const id = key.slice(2);
+    const slot = S.gaps?.slots.find((s) => s.of === id || s.chain.includes(id));
+    if (!slot) continue;
+    // Whoever stood in for this person goes, with the decisions about them.
+    const stood = slot.chain.splice(slot.chain.indexOf(id) + 1);
+    S.log = S.log.filter((e) => !stood.some((s) => e.key === `p-${s}`));
   }
-  S.open = gone[0].key;
+  S.open = model().home?.get(gone[0].key) || gone[0].key;
   now.offer = false;
   update({ walk: true });
 }
@@ -386,7 +415,7 @@ async function copy() {
 const actions = {
   example: () => begin(example()),
   choose: () => $("file").click(),
-  jobs: () => { S.stage = "jobs"; now.typed = 0; update(); $("jobs").focus(); caret(); },
+  jobs: () => { S.stage = "jobs"; now.typed = 0; scrollTo(0, 0); update(); $("jobs").focus({ preventScroll: true }); caret(); },
   jobsExample: () => {
     const of = (kind) => data.people.find((p) => p.kind === kind && p.verdict === "yes");
     const [port, office, wind] = [of("port_leader"), of("public_official"), of("wind_developer")];
@@ -400,7 +429,7 @@ const actions = {
     const head = ["Asked for", "Name", "Title", "Job", "Organisation", "City"];
     start({ asked: true, roles: ["other", "name", "title", "job", "organisation", "city"], rows: [{ n: 1, kind: "header", cells: head }, ...lines.map((l, i) => ({ n: i + 2, kind: "guest", cells: [l, "", "", "", "", ""] }))] });
   },
-  restart: () => { Object.assign(S, structuredClone(BLANK), { large: S.large }); now.said = ""; update(); $("cell").focus(); },
+  restart: () => { Object.assign(S, structuredClone(BLANK), { large: S.large }); now.said = ""; update(); scrollTo(0, 0); $("cell").focus({ preventScroll: true }); },
   header: () => {
     const { rows } = S.list;
     const head = rows.findIndex((r) => r.kind === "header");
@@ -415,8 +444,8 @@ const actions = {
     Object.assign(S, { stopAt: null, stoppedAt: 0 });
     tick();
   },
-  open: (b) => { const key = b.dataset.key || b.dataset.value; S.open = S.open === key && b.closest("tbody") ? null : key; now.offer = false; update({ walk: true }); if (!S.open) tick(); },
-  close: () => { S.open = after(S.open); update({ walk: true }); },
+  open: (b) => { const key = b.dataset.key || b.dataset.value; S.open = S.open === key && b.closest("tbody") ? null : key; now.offer = false; update({ walk: !!S.open }); if (!S.open) tick(); },
+  close: () => { S.open = after(S.open); update({ walk: !!S.open }); },
   offer: () => { now.offer = true; update({ focus: true }); },
   all: () => {
     const m = model();
@@ -426,7 +455,8 @@ const actions = {
     update({ walk: true });
   },
   undo: () => { const step = S.log.at(-1)?.step; takeBack((e) => e.step !== step); },
-  undoRow: () => { const key = S.open; takeBack((e) => e.key !== key); },
+  // The answer first, then what was done to the row.
+  undoRow: () => { const said = answers(); const key = said.has(personAt(S.open)) ? personAt(S.open) : S.open; takeBack((e) => e.key !== key); },
   rights: () => { now.rights = !now.rights; update(); },
   gaps: () => { S.gaps = { asked: "", arrived: [], slots: [], doneAt: 0, further: [] }; S.open = null; update(); $("event").scrollIntoView({ block: "center" }); $("event").focus({ preventScroll: true }); $("event").select(); },
   noGaps: () => { S.gaps = null; update({ focus: true }); },
@@ -436,7 +466,7 @@ const actions = {
   print: () => print(),
   forget: () => { now.sure = true; update(); document.querySelector('[data-do="forgetNo"]').focus(); },
   forgetNo: () => { now.sure = false; update(); },
-  forgetYes: () => { now.stop?.(); clearTimeout(now.timer); Object.assign(S, structuredClone(BLANK), { large: S.large }); Object.assign(now, { sure: false, said: "forgot" }); update(); store.clear(); scrollTo(0, 0); $("cell").focus(); },
+  forgetYes: () => { now.stop?.(); clearTimeout(now.timer); Object.assign(S, structuredClone(BLANK), { large: S.large }); Object.assign(now, { sure: false, said: "forgot" }); update(); store.clear(); scrollTo(0, 0); $("cell").focus({ preventScroll: true }); },
   larger: () => { S.large = !S.large; update({ walk: true, focus: false }); },
 };
 for (const act of ["take", "keep", "later", "off", "person", "job", "both", "else", "invite", "no", "comes", "regrets"]) actions[act] = () => decide(act);
@@ -532,7 +562,7 @@ fit();
 if (S.list && S.stage !== "read") check(S.list, data);
 stage();
 update({ walk: !!S.open, focus: S.stage === "check" });
-if (S.stage === "paste") $("cell").focus();
+if (S.stage === "paste") $("cell").focus({ preventScroll: true });
 if (S.gaps?.asked && !S.gaps.doneAt) search();
 tick();
 document.fonts.ready.then(() => update({ walk: !!S.open, focus: false }));
