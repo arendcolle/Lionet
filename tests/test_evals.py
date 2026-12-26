@@ -22,6 +22,12 @@ class ScorecardTest(unittest.TestCase):
         self.assertEqual(scorecard.ndcg([2, 1, 0], [0, 1, 2]), 1.0)
         self.assertLess(scorecard.ndcg([0, 1, 2], [0, 1, 2]), 1.0)
 
+    def test_a_part_with_one_value_has_no_line(self):
+        """A part splits the total only when the questions differ on it, so the first set prints no country."""
+        other = ASK.model_copy(update={"id": "france-01", "country": "france"})
+        rows = {"climate-01": {"good": 1}, "france-01": {"good": 2}}
+        self.assertEqual(scorecard.groups([ASK, other], rows), [("not_set", [{"good": 1}]), ("france", [{"good": 2}])])
+
 
 class DataFolderTest(unittest.TestCase):
     def test_a_named_folder_replaces_the_shared_one(self):
