@@ -1,9 +1,14 @@
-"""Check the first people on the list one by one against the whole question, with web access."""
-from lionet.contracts import Candidate, CheckAnswer, Claim, FitIn, FitOut, FitVerdict
+"""Check the first people on the list against the whole question: the clear cases from their facts in one call, the others
+one by one with web access."""
+import logging
+
+from lionet.contracts import Candidate, CheckAnswer, Claim, FactsAnswer, FitIn, FitOut, FitVerdict
 from lionet.llm import FixtureMissing
 from lionet.steps import StepContext, as_of, fan_out
 
+log = logging.getLogger("lionet.step")
 TASK = "check"
+FACTS_TASK = "check_facts"
 MAX_PEOPLE = 24
 # A long staff list must not use up the check before the researcher's people.
 MAX_NETWORK = 6
@@ -37,8 +42,24 @@ def facts(name: str, claims: list[Claim], urls: dict[str, str]) -> str:
     return "\n".join([name, *list(lines)[:FACTS]])
 
 
+def settled(ctx: StepContext, given: dict[str, str], people: list[Candidate], blocks: list[str]) -> dict[int, CheckAnswer]:
+    """The clear answers by place in people, from one call on the facts without web access.
+
+    A "no" settles anyone. A "yes" settles only a person the researcher named, whose pages this search read. A failed
+    call settles nobody, so everyone goes to the web check.
+    """
+    listed = "\n\n".join(f"{n}. {block}" for n, block in enumerate(blocks, 1))
+    try:
+        rows = ctx.llm.structured(FACTS_TASK, {**given, "people": listed}, FactsAnswer).value.people
+    except Exception as e:
+        log.warning("the check on facts failed, so everyone goes to the web check: %s: %s", type(e).__name__, e)
+        return {}
+    return {r.number - 1: CheckAnswer(fit=r.fit, reason=r.reason) for r in rows if 1 <= r.number <= len(people)
+            and (r.fit == "no" or (r.fit == "yes" and "scout" in people[r.number - 1].lane_ranks))}
+
+
 def run(ctx: StepContext, inp: FitIn) -> FitOut:
-    """Ask the model about each candidate and return its verdict and its reason; unsure names the people without an answer.
+    """Return a verdict and a reason for each candidate; unsure names the people without an answer.
 
     No call for chips stored before version 2 or without a candidate. When every call failed, the first error is
     raised, except a run of missing recordings, which gives a note and ends ok.
@@ -57,8 +78,13 @@ def run(ctx: StepContext, inp: FitIn) -> FitOut:
     today = as_of(ctx).date().isoformat()
     blocks = [facts(names[c.person_id].display_name, [x for p in records_of(c) for x in claims.get(p, [])], urls)
               for c in people]
-    answers = fan_out(lambda text: ctx.llm.structured(TASK, {"question": inp.question, "today": today, "person": text},
-                                                      CheckAnswer).value, blocks, min(len(people), ctx.settings.llm_workers))
+    given = {"question": inp.question, "today": today}
+    clear = settled(ctx, given, people, blocks)
+    open_ = [n for n in range(len(people)) if n not in clear]
+    asked = fan_out(lambda n: ctx.llm.structured(TASK, {**given, "person": blocks[n]}, CheckAnswer).value, open_,
+                    ctx.settings.llm_workers)
+    found = clear | dict(zip(open_, asked, strict=True))
+    answers = [found[n] for n in range(len(people))]
     errors = [a for a in answers if isinstance(a, Exception)]
     if len(errors) == len(answers):
         if not all(isinstance(e, FixtureMissing) for e in errors):

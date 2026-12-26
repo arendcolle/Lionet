@@ -920,6 +920,16 @@ class CheckAnswer(Model):
     reason: str = ""
 
 
+class FactsCheck(Model):
+    number: int
+    fit: Literal["yes", "partly", "no", "unsure"]
+    reason: str = ""
+
+
+class FactsAnswer(Model):
+    people: list[FactsCheck]
+
+
 class SaveIn(Model):
     candidates: list[Candidate]
     flags: list[MatchFlag] = []

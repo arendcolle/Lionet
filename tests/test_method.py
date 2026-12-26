@@ -6,7 +6,8 @@ from pathlib import Path
 
 from lionet import check, evidence, method, present, rank, search
 from lionet.config import Settings
-from lionet.contracts import Candidate, CheckAnswer, Chip, Chips, Entry, FitIn, FitOut, Identifier, Question, Search, StepRun
+from lionet.contracts import (Candidate, CheckAnswer, Chip, Chips, Entry, FactsAnswer, FactsCheck, FitIn, FitOut, Identifier,
+                              Question, Search, StepRun)
 from lionet.lanes import scout as scout_lane
 from lionet.llm import FixtureMissing
 from lionet.steps import StepContext
@@ -104,6 +105,25 @@ class CheckTest(unittest.TestCase):
         out = self.run_check([good, bad], answer)
         self.assertEqual((out.verdicts, out.reasons, out.unsure, out.whole),
                          ({good.person_id: "yes"}, {good.person_id: "Leads a wind company."}, [bad.person_id], True))
+
+    def test_clear_facts_settle_a_person_and_only_the_doubtful_ones_get_a_web_check(self):
+        """A "no" on the facts settles anyone. A "yes" settles only a person whose pages this search read, because the
+        pages of a stored person can be old."""
+        named, doubt = self.candidate("Ann Lead", 1, "scout"), self.candidate("Bea Doubt", 2, "scout")
+        stored, wrong = self.candidate("Cas Stored", 3), self.candidate("Dee Wrong", 4)
+        first, looked_up = {"Ann Lead": "yes", "Bea Doubt": "unsure", "Cas Stored": "yes", "Dee Wrong": "no"}, []
+
+        def answer(data):
+            if "people" in data:
+                blocks = [b.split(". ", 1) for b in data["people"].split("\n\n")]
+                return FactsAnswer(people=[FactsCheck(number=int(n), fit=first[b.split("\n")[0]]) for n, b in blocks])
+            looked_up.append(data["person"].split("\n")[0])
+            return CheckAnswer(fit="partly")
+
+        out = self.run_check([named, doubt, stored, wrong], answer)
+        self.assertEqual(sorted(looked_up), ["Bea Doubt", "Cas Stored"])
+        self.assertEqual(out.verdicts, {named.person_id: "yes", doubt.person_id: "partly", stored.person_id: "partly",
+                                        wrong.person_id: "no"})
 
     def test_missing_recordings_give_a_note_and_every_call_failing_raises(self):
         """A replay without recordings ends well, a broken check is reported."""
