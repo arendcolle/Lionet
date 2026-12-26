@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from evals import agent
 from evals.questions import DATA, Invited
-from evals.taxonomy import Role, Tie
+from evals.taxonomy import Role, Tie, Who
 
 PICKED = DATA / "events" / "picked.json"
 DRAFTS = DATA / "events" / "drafts"
@@ -29,6 +29,7 @@ class Draft(BaseModel):
     full: str
     role: Role
     tie: Tie
+    who: Who
     place: str = Field(description="the place the question names, empty when none")
     answers: list[Invited]
 
