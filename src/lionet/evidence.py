@@ -28,6 +28,8 @@ GAP_YEARS = 10
 OPENALEX_RECENT = 2
 EMERITUS = re.compile(r"\bemerit(us|a|i|e)\b")
 EMPLOYER = ("works_at", "affiliated_with")
+# What people who work alone write as their employer.
+ALONE = {"self employed", "freelance", "freelancer", "independent"}
 # A job or hosted fellowship at an asked-for institution counts while it may hold: undated, open-ended or this recent.
 CURRENT_YEARS = 2
 HELD_AT = ("works_at", "affiliated_with", "hosted_by")
@@ -144,7 +146,7 @@ def recent_fact(claims: list[Claim], today: date) -> bool:
 
 def employers(claims: list[Claim], today: date) -> frozenset[str]:
     """The folded names of the organizations where a recent claim says the person works."""
-    return frozenset(name_key(c.value) for c in claims if c.relation in EMPLOYER and recent(c.valid_to or c.claim_date, today))
+    return frozenset(name_key(c.value) for c in claims if c.relation in EMPLOYER and recent(c.valid_to or c.claim_date, today)) - ALONE
 
 
 def places(claims: list[Claim], facts: dict[str, Org], today: date, names: geo.Names | None = None) -> list[Place]:

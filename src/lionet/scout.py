@@ -59,7 +59,7 @@ TIE_WORDS = re.compile(r"\b(belg|flem|fland|vlaam|vlaan|vlam|flam|antwerp|anvers
 STARTS = {
     "tie": "Start from the tie. Belgian and Flemish networks in and around the asked place: chambers of commerce and their "
            "boards, clubs, fellowship programmes such as BAEF and Fulbright, alumni chapters and alumni pages of Belgian "
-           "universities and schools, US offices of Belgian companies and institutions, and the Belgian and Flemish press "
+           "universities and schools, offices there of Belgian companies and institutions, and the Belgian and Flemish press "
            "on people who made a career there. From those, keep the people who fit the rest of the question.",
     "work": "Start from the workplace. The organizations in the asked place where such people work: their staff, faculty, "
             "team and board pages, directories and rosters. When the question asks for a tie to Belgium or Flanders, look "

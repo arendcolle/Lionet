@@ -61,7 +61,5 @@ WHO = {
     "expert": "is asked for knowledge of a subject: researcher, professor, lawyer, adviser, journalist, specialist",
     "leader": "heads or manages an organization or a department of one",
 }
-LANGUAGES = {"en": "English", "fr": "French", "nl": "Dutch", "de": "German", "es": "Spanish", "it": "Italian"}
-for _names, _type in ((DOMAINS, Domain), (ROLES, Role), (ORGANIZERS, Organizer), (TIES, Tie), (COUNTRIES, Country), (WHO, Who),
-                      (LANGUAGES, Language)):
+for _names, _type in ((DOMAINS, Domain), (ROLES, Role), (ORGANIZERS, Organizer), (TIES, Tie), (COUNTRIES, Country), (WHO, Who)):
     assert tuple(_names) == get_args(_type)

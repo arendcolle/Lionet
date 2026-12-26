@@ -19,7 +19,8 @@ NAMELESS = re.compile(r"\s\w\.?$|^\S+$|^[A-Z].*\s(at|of|and|the|[a-z]{7,})(\s|$)
 def search(ctx: StepContext, text: str) -> list[dict]:
     """The profiles for one description: name, url and description each."""
     body = {"entity_type": "people", "objective": text, "match_limit": PER_SEARCH}
-    return ctx.http.post(URL, body, cost=lambda _: USD).json().get("entities") or []
+    rows = ctx.http.post(URL, body, cost=lambda _: USD).json().get("entities") or []
+    return [r for r in rows if r.get("name") and r.get("url") and r.get("description")]
 
 
 def flat(text: str) -> str:
