@@ -1,4 +1,6 @@
 """Ask a web researcher for people, one call per search angle, and merge its leads into one list of people with pages."""
+from collections.abc import Callable
+from typing import NamedTuple
 from urllib.parse import urldefrag, urlsplit
 
 from lionet import parse
@@ -6,7 +8,6 @@ from lionet.contracts import Chips, Considered, ScoutLead, ScoutLeads, clean_nam
 from lionet.llm import FixtureMissing
 from lionet.steps import StepContext, fan_out
 
-TASK = "scout"
 BLOCKED = ("linkedin.com", "facebook.com", "x.com", "twitter.com", "instagram.com")
 ANGLES = {
     "press": 'The press. Flemish and Belgian news sites and the question\'s own trade press, for articles and '
@@ -48,6 +49,37 @@ def angles(chips: Chips) -> list[str]:
     if chips.tie is not None:
         return ["press", "lists", "born", "place", "speakers", "boards"]
     return ["place", "speakers", "boards", "lists"]
+
+
+# The starting points of the strong researcher: the tie, the workplace and the public stage.
+STARTS = {
+    "tie": "Start from the tie. Belgian and Flemish networks in and around the asked place: chambers of commerce and their "
+           "boards, clubs, fellowship programmes such as BAEF and Fulbright, alumni chapters and alumni pages of Belgian "
+           "universities and schools, US offices of Belgian companies and institutions, and the Belgian and Flemish press "
+           "on people who made a career there. From those, keep the people who fit the rest of the question.",
+    "work": "Start from the workplace. The organizations in the asked place where such people work: their staff, faculty, "
+            "team and board pages, directories and rosters. When the question asks for a tie to Belgium or Flanders, look "
+            "on the bio pages for one.",
+    "stage": "Start from the public stage. People who speak, show or publish on the subject: programmes and speaker lists of "
+             "events of the last two years, panels, juries, prizes, interviews and profiles in the trade press. Keep the "
+             "people who fit the question today.",
+}
+
+
+class Researcher(NamedTuple):
+    """How a method asks for people: the prompt task and the search angles for a question, one call per angle."""
+
+    task: str
+    angles: Callable[[Chips], dict[str, str]]
+
+
+def starts(chips: Chips) -> dict[str, str]:
+    """The starting points for the question; the tie only when the question has one."""
+    return STARTS if chips.tie is not None else {k: v for k, v in STARTS.items() if k != "tie"}
+
+
+HAIKU = Researcher("scout", lambda chips: {k: ANGLES[k] for k in angles(chips)})
+STRONG = Researcher("research", starts)
 
 
 def page_key(url: str) -> str:
@@ -93,14 +125,15 @@ def merge(answers: list[ScoutLeads]) -> tuple[list[ScoutLead], list[Considered]]
     return leads, considered
 
 
-def find(ctx: StepContext, question: str, chips: Chips) -> tuple[list[ScoutLead], list[Considered]]:
+def find(ctx: StepContext, question: str, chips: Chips, researcher: Researcher = HAIKU) -> tuple[list[ScoutLead], list[Considered]]:
     """The researcher's people for the question, one call per angle at once, merged by cleaned name.
 
     A failed angle gives a row. When every angle failed, the first error is raised, except when every error is a
     missing recording: then there are no leads and a note, so a replay of an older search ends ok.
     """
-    keys = angles(chips)
-    answers = fan_out(lambda k: ctx.llm.structured(TASK, {"question": question, "angle": ANGLES[k]}, ScoutLeads).value,
+    texts = researcher.angles(chips)
+    keys = list(texts)
+    answers = fan_out(lambda k: ctx.llm.structured(researcher.task, {"question": question, "angle": texts[k]}, ScoutLeads).value,
                       keys, min(len(keys), ctx.settings.llm_workers))
     considered, good = [], []
     for key, answer in zip(keys, answers):

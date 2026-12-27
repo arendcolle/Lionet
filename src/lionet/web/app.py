@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from lionet import config, net
+from lionet import config, method, net
 from lionet.config import Settings
 from lionet.contracts import HttpClient
 from lionet.llm import StructuredLLM, from_settings
@@ -126,5 +126,6 @@ def serve() -> None:
     settings = config.from_env(server=True)
     if settings.host not in ("127.0.0.1", "::1"):
         sys.exit(f"lionet-serve binds 127.0.0.1 or ::1 only, not {settings.host!r}")
+    method.of(settings)
     setup_logging(settings)
     uvicorn.run(create_app(settings, from_settings(settings), net.Client(settings)), host=settings.host, port=settings.port, log_config=None)
