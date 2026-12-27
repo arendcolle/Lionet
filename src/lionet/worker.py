@@ -1,4 +1,4 @@
-"""The search lifecycle on one worker thread, and the startup sweep."""
+"""The search lifecycle on one worker thread, a second thread for list checks, and the startup sweep."""
 import logging
 import subprocess
 import traceback
@@ -45,6 +45,7 @@ class Worker:
         self.boot_id = new_id()
         self.code_sha, self.dirty = code_state(settings.root)
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="lionet-worker")
+        self.beside = ThreadPoolExecutor(max_workers=1, thread_name_prefix="lionet-beside")
 
     def create_search(
         self, question: str, chips: Chips | None = None, chips_origin: ChipOrigin | None = None,
@@ -60,10 +61,11 @@ class Worker:
         self.store.create_search(found)
         return found
 
-    def submit(self, search_id: str, workflow: Callable[[StepContext, Search], None] | None = None) -> Future[Search]:
+    def submit(self, search_id: str, workflow: Callable[[StepContext, Search], None] | None = None,
+               beside: bool = False) -> Future[Search]:
         """Queue the search on the worker thread, with workflow when given; an exception that escapes execute is
-        logged redacted."""
-        future = self.pool.submit(self.execute, search_id, workflow)
+        logged redacted. A long job goes beside the searches, on a thread of its own, so none waits for it."""
+        future = (self.beside if beside else self.pool).submit(self.execute, search_id, workflow)
         future.add_done_callback(lambda done: self._log_escape(search_id, done))
         return future
 
@@ -116,6 +118,7 @@ class Worker:
         return self.store.sweep(self.boot_id, now())
 
     def shutdown(self) -> None:
-        """Close the worker thread's connection, then wait for the pool to stop."""
-        self.pool.submit(self.store.close)
-        self.pool.shutdown(wait=True)
+        """Close each worker thread's connection, then wait for the pools to stop."""
+        for pool in (self.pool, self.beside):
+            pool.submit(self.store.close)
+            pool.shutdown(wait=True)

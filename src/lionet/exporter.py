@@ -1,6 +1,7 @@
 """The network as CSV text: the import columns first, so the file imports again, then what Lionet knows beyond them."""
 import csv
 import io
+from collections.abc import Iterable
 
 from lionet import geo
 from lionet.contracts import IMPORT_COLUMNS, PROFILE_COLUMN, Claim, PersonView, name_key
@@ -44,11 +45,16 @@ def orgs_cell(found: list[tuple[str, list[int]]]) -> str:
                      for name, y in found)
 
 
+def sheet(rows: Iterable[Iterable[object]]) -> str:
+    """The rows as CSV text a Belgian Excel opens as a sheet: a byte-order mark, semicolons and no running formulas."""
+    out = io.StringIO()
+    csv.writer(out, delimiter=DELIMITER, lineterminator="\r\n").writerows([cell(value) for value in row] for row in rows)
+    return "\ufeff" + out.getvalue()
+
+
 def csv_text(store: Store, people: list[PersonView], base_url: str = "") -> str:
     """One row per person under COLUMNS, with a byte-order mark; base_url goes before each Person page path."""
-    out = io.StringIO()
-    writer = csv.writer(out, delimiter=DELIMITER, lineterminator="\r\n")
-    writer.writerow(COLUMNS)
+    rows: list[Iterable[object]] = [COLUMNS]
     claims: dict[str, list[Claim]] = {}
     for claim in store.claims_of([v.person_id for v in people]):
         claims.setdefault(claim.person_id, []).append(claim)
@@ -61,5 +67,5 @@ def csv_text(store: Store, people: list[PersonView], base_url: str = "") -> str:
                "role": view.role, **place_parts(view.place), "linkedin_url": held.get("profile_url"),
                "orcid": held.get("orcid"), "belgian_organizations": orgs, "added": view.added,
                PROFILE_COLUMN: f"{base_url}/people/{view.person_id}"}
-        writer.writerow([cell(row[c]) for c in COLUMNS])
-    return "﻿" + out.getvalue()
+        rows.append([row[c] for c in COLUMNS])
+    return sheet(rows)

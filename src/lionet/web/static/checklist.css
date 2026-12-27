@@ -1,0 +1,14 @@
+/* The Check a list page. It loads before lionet.css, so a rule that changes one of its parts names one part more. */
+.lionet-field.lionet-field--wide { max-width: none; }
+textarea.lionet-paste { white-space: pre; overflow-x: auto; min-height: 12em; max-height: 24em; tab-size: 16; }
+.lionet-list__acts { margin: 0 0 var(--space-3); }
+table.lionet-list__table .lionet-table__text { min-width: 14ch; }
+table.lionet-list__table td:nth-last-child(2) { min-width: 30ch; }
+.lionet-list__n { color: var(--muted); }
+.lionet-list del { color: var(--muted); }
+.lionet-list ins { font-weight: 500; text-decoration: none; }
+.lionet-verdict--open, .lionet-verdict--refused, .lionet-verdict--unsure, .lionet-verdict--not_found { color: var(--muted); }
+.lionet-verdict--right { color: var(--accent); }
+.lionet-verdict--changed, .lionet-verdict--twice { color: var(--running); }
+.lionet-verdict--left, .lionet-verdict--died { color: var(--failed); }
+.lionet-verdict__why { margin: 0; color: var(--muted); }

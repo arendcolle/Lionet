@@ -804,6 +804,7 @@ def upload_page(error: str | None = None) -> str:
         h.p("Upload a CSV file with one person per row. Lionet shows you what it will do before anything is imported.",
             class_="lionet-page__lead text-body"),
         upload_form(error), import_columns((*IMPORT_COLUMNS, PROFILE_COLUMN)),
+        h.p("Is your list out of date? ", h.a("Check it on the web first", href="/check-list"), ".", class_="lionet-note text-small"),
         class_="lionet-column"), class_="lionet-page"), current="network")
 
 
