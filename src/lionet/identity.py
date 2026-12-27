@@ -1,5 +1,6 @@
 """Who is one person: the name key two records must share, the level of a pair, and the records a card reads."""
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from typing import TYPE_CHECKING, Literal
 
 from lionet.contracts import Candidate, name_key
@@ -19,6 +20,8 @@ BIG_ORG = 300
 RARE = 3
 # Two rows of one seed list are one row only when their years are at most this far apart.
 SEED_YEARS = 10
+# Two names whose letters are this much alike can be one name spelled in two ways.
+CLOSE = 0.86
 
 
 def parts(name: str) -> tuple[str, list[str], str]:
@@ -40,6 +43,29 @@ def key(name: str) -> str:
     """The key two names must share to be compared: the first given name and the joined surname."""
     first, _, surname = parts(name)
     return f"{first} {surname}".strip()
+
+
+def likeness(asked: str, name: str) -> float:
+    """How well a stored name answers to the name someone typed: 1 for the same first name and surname, 0 for no match.
+
+    In between stand a surname or a first name alone, an initial with the surname, and a spelling at least CLOSE alike.
+    """
+    if key(asked) == key(name):
+        return 1.0
+    mine, theirs = "".join(name_key(asked).split()), "".join(name_key(name).split())
+    if mine == theirs:
+        return 1.0
+    (first, _, surname), (other, _, last) = parts(asked), parts(name)
+    if surname and surname == last and 1 in (len(first), len(other)) and first[0] == other[0]:
+        return 0.95
+    words = name_key(name).split()
+    if len(mine) > 2 and any(mine in ("".join(words[n:]), "".join(words[:n])) for n in range(1, len(words))):
+        return 0.95
+    alike = SequenceMatcher(None, theirs, mine, autojunk=False)
+    if alike.real_quick_ratio() < CLOSE or alike.quick_ratio() < CLOSE:
+        return 0.0
+    ratio = alike.ratio()
+    return min(ratio, 0.94) if ratio >= CLOSE else 0.0
 
 
 def _within(short: list[str], long: list[str]) -> bool:

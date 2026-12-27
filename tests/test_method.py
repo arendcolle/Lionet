@@ -9,8 +9,9 @@ from unittest import mock
 
 from lionet import check, evidence, method, present, rank, scout, search
 from lionet.config import Settings
-from lionet.contracts import (UNPARSED, Candidate, CheckAnswer, Chip, Chips, Entry, FactsAnswer, FactsCheck, FitIn, FitOut,
-                              Identifier, LaneHit, LaneIn, LaneOut, Question, ScoutLeads, Search, Span, StepRun)
+from lionet.contracts import (UNPARSED, Candidate, CheckAnswer, CheckIn, Chip, Chips, ClaimDraft, Entry, FactsAnswer,
+                              FactsCheck, FitIn, FitOut, Identifier, LaneHit, LaneIn, LaneOut, Question, ScoutLeads, Search,
+                              Source, SourcedAnswer, Span, StepRun)
 from lionet.lanes import profiles
 from lionet.lanes import scout as scout_lane
 from lionet.llm import FixtureMissing
@@ -78,6 +79,29 @@ class CheckTest(unittest.TestCase):
         step = self.store.start_step(StepRun(id=new_id(), search_id="s1", seq=0, step="fit", status="running", started_at=now(),
                                              input_model="FitIn"), "{}")
         self.store.finish_step(step.model_copy(update={"status": "ok", "ended_at": now()}), answer.model_dump_json())
+
+    def test_one_person_is_checked_on_stored_facts_and_on_what_the_asker_told(self):
+        """What the asker says about a person goes to the model as not confirmed, apart from the stored facts.
+
+        A person Lionet does not hold is checked on the name and those words alone.
+        """
+        ann = self.candidate("Ann Good", 1).person_id
+        source = Source(id="s", kind="page", url="https://example.org/ann", text="Ann Good builds wind farms", content_hash="h")
+        self.store.upsert_claim(ClaimDraft(person_id=ann, kind="topic", value="wind farms", quote="wind farms", quote_start=16,
+                                           quote_end=26, source=source))
+        asked = []
+        def answer(data):
+            asked.append(data["person"])
+            return SourcedAnswer(fit="yes", reason="Builds wind farms.", page="https://example.org/ann")
+        for person_id, name in ((ann, "Ann Good"), (None, "Bo New")):
+            llm = type("Llm", (), {"structured": lambda _, task, data, schema: type("R", (), {"value": answer(data)})()})()
+            ctx = StepContext(search_id="s1", store=self.store, llm=llm, http=None, now=now, new_id=new_id,
+                              log=logging.getLogger("lionet.step"), settings=self.settings)
+            check.one(ctx, CheckIn(question=TEXT, name=name, person_id=person_id, told="met in Antwerp"))
+        self.assertIn("wind farms", asked[0])
+        self.assertNotIn("wind farms", asked[1])
+        for block in asked:
+            self.assertIn("not confirmed: met in Antwerp", block)
 
     def test_the_card_shows_what_the_last_finished_check_said(self):
         """The reason has one home, the check's stored answer, and the card reads it there."""

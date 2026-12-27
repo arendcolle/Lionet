@@ -60,7 +60,8 @@ RoleFit = Literal["met", "fails", "unknown"]
 JobFit = Literal["known", "employer", "none"]
 FitVerdict = Literal["yes", "partly", "no"]
 PlaceFit = Literal["inside", "outside", "abroad", "unknown", "none"]
-AddedVia = Literal["search", "import", "profile"]
+AddedVia = Literal["search", "import", "profile", "assistant"]
+SkipReason = Literal["Too far away", "Always the same faces", "Too close to someone we have", "No reason"]
 CardState = Literal["network", "new", "name_match", "added", "skipped"]
 LookupKind = Literal["openalex_author", "orcid_employment", "web_person"]
 Verdict = Literal["matched", "ambiguous", "no_match", "error"]
@@ -946,6 +947,19 @@ class FitAnswer(Model):
 class CheckAnswer(Model):
     fit: FitVerdict
     reason: str = ""
+
+
+# A check of one person for one event, outside a search; told is what the person who asks said about them.
+class CheckIn(Model):
+    question: str
+    name: str
+    person_id: str | None = None
+    told: str = ""
+
+
+class SourcedAnswer(CheckAnswer):
+    page: str = ""
+    page_date: str = ""
 
 
 class FactsCheck(Model):

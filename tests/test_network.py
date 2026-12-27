@@ -129,6 +129,26 @@ class AddTest(NetworkTest):
         self.assertEqual(self.merged_into(other), [ann])
 
 
+class OccasionTest(NetworkTest):
+    def test_a_decision_for_an_event_is_kept_for_a_person_already_in_the_network(self):
+        """An invitation or a skip for a named event writes its own event for a network person, who stays in the network.
+
+        Undo of either leaves the person in the network, and an Add without an event still writes nothing.
+        """
+        ann = self.person("Ann Example", ("seed", "ann"))
+        first = network.add(self.store, [ann], via="search", now=at(1))
+        self.assertEqual(network.add(self.store, [ann], via="assistant", now=at(2)).id, first.id)
+        invited = network.add(self.store, [ann], via="assistant", now=at(3), occasion="Port dinner")
+        network.undo(self.store, invited.id, now=at(4))
+        self.assertEqual((invited.detail["occasion"], self.status(ann)), ("Port dinner", "in_list"))
+        skipped = network.skip(self.store, [ann], now=at(5), occasion="Port dinner", reason="Too far away")
+        self.assertEqual((skipped.detail["reason"], self.status(ann)), ("Too far away", "in_list"))
+        network.undo(self.store, skipped.id, now=at(6))
+        self.assertEqual(self.status(ann), "in_list")
+        with self.assertRaises(ValueError):
+            network.skip(self.store, [ann], now=at(7))
+
+
 class MergeTest(NetworkTest):
     def test_merge_then_undo_restores_every_merged_into(self):
         """Merging a person re-points the records already merged into it, so depth stays one.

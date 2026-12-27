@@ -27,6 +27,8 @@ class Settings(BaseModel):
     parallel_api_key: SecretStr | None = None
     apify_token: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
+    # Opens POST /mcp to an assistant elsewhere; without it the route does not exist.
+    mcp_key: SecretStr | None = None
     linkedin_live: bool = False
     linkedin_auto: bool = False
     llm_workers: int = Field(12, ge=1)
@@ -67,7 +69,7 @@ def keychain(name: str) -> str | None:
 def from_env(server: bool = False) -> Settings:
     """Settings from LIONET_* env vars; each key from the env var of its field name in capitals, else the Keychain.
 
-    The Anthropic key comes from its env var only.
+    The Anthropic key and the key for /mcp (LIONET_MCP_KEY) come from their env var only.
     The staff server (server=True) runs the LinkedIn lane on its own unless LIONET_LINKEDIN=0.
     """
     env = os.environ
@@ -88,6 +90,7 @@ def from_env(server: bool = False) -> Settings:
         "apify_token": secret("APIFY_TOKEN"),
         # No Keychain fallback: its key may belong to another project, and local runs stay on the subscription.
         "anthropic_api_key": env.get("ANTHROPIC_API_KEY", "").strip() or None,
+        "mcp_key": env.get("LIONET_MCP_KEY", "").strip() or None,
         "linkedin_live": env.get("LIONET_LINKEDIN") == "1",
         "linkedin_auto": server and env.get("LIONET_LINKEDIN") != "0",
         "llm_workers": env.get("LIONET_LLM_WORKERS"),

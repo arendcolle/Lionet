@@ -260,6 +260,26 @@ class PersonPageTest(unittest.TestCase):
         self.assertIn('<span class="lionet-new text-label">New</span>Topic: Wind energy', self.page(ada))
         self.assertEqual(self.client.get(f"/people/{twin}").status_code, 303)
 
+    def test_a_decision_for_an_event_shows_the_event_and_the_reason_with_undo(self):
+        """The head names the event a decision was for and the reason, and Undo brings the page back as it was.
+
+        A second invitation leaves the day the person joined the network unchanged.
+        """
+        ada = self.person("Ada Example", "ada")
+        before = self.page(ada)
+        for decide, words in (
+            (lambda: network.add(self.store, [ada], via="assistant", now=now(), occasion="Port dinner"), "Invited for Port dinner"),
+            (lambda: network.skip(self.store, [ada], now=now(), occasion="Port dinner", reason="Too far away"),
+             "Skipped for Port dinner: Too far away, still in your network"),
+        ):
+            with self.subTest(words=words):
+                decide()
+                html = self.page(ada)
+                self.assertIn(words, html)
+                self.post(f"/events/{self.undo_id(html)}/undo", next=f"/people/{ada}")
+                since = re.search(r"In your network since [^<]+", self.page(ada)).group(0)
+                self.assertIn(since, before)
+
     def test_card_and_network_row_names_link_to_the_person_page(self):
         """A card's name links to the page with its search; a network row's name links to the page."""
         ada = self.person("Ada Example", "ada")

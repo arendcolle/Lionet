@@ -231,6 +231,13 @@ class Store:
             "WHERE s.search_id = ? AND s.step = 'fit' AND s.status = 'ok' ORDER BY s.seq DESC LIMIT 1", (search_id,)).fetchone()
         return FitOut.model_validate_json(row[0]) if row and row[0] else FitOut()
 
+    def step_outputs(self, step: str) -> list[tuple[datetime, str, str]]:
+        """The end time, input and output of every step of this name that ended ok, oldest first."""
+        rows = self.conn.execute(
+            "SELECT s.ended_at, p.input_json, p.output_json FROM step_runs s JOIN step_payloads p ON p.step_run_id = s.id "
+            "WHERE s.step = ? AND s.status = 'ok' ORDER BY s.ended_at, s.seq", (step,))
+        return [(_at(r[0]), r[1], r[2]) for r in rows]
+
     def add_call(self, call: StepCall) -> None:
         row = call.model_dump()
         self.conn.execute(
@@ -563,6 +570,16 @@ class Store:
             (json.dumps(person_ids),),
         )
         return {r["id"]: Person.model_validate(dict(r)) for r in rows}
+
+    def skipped(self) -> list[str]:
+        """The canonical ids of the people staff skipped, in id order."""
+        rows = self.conn.execute("SELECT id FROM persons WHERE list_status = 'skipped' AND merged_into IS NULL ORDER BY id")
+        return [r[0] for r in rows]
+
+    def record_names(self) -> list[tuple[str, str]]:
+        """The canonical person id and the folded name of every record, in id order."""
+        rows = self.conn.execute("SELECT COALESCE(merged_into, id), name_key FROM persons ORDER BY id")
+        return [(r[0], r[1]) for r in rows]
 
     def person_ids_by_group_key(self, keys: list[str]) -> dict[str, list[tuple[str, str]]]:
         """Every (person id, name key) per identity key, in id order."""

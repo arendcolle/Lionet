@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from lionet import identity
-from lionet.contracts import AddedVia, Event, EventKind, Section
+from lionet.contracts import AddedVia, Event, EventKind, Section, SkipReason
 from lionet.store import Store
 
 LATER = "Someone made a later decision about this person, so this one can no longer be undone."
@@ -46,11 +46,12 @@ def _event(store: Store, kind: EventKind, now: datetime, detail: dict, **fields)
 
 def add(store: Store, hit_person_ids: list[str], *, via: AddedVia, now: datetime, search_id: str | None = None,
         rank: int | None = None, section: Section | None = None, import_id: str | None = None,
-        not_same_as: list[str] = ()) -> Event:
+        not_same_as: list[str] = (), occasion: str = "") -> Event:
     """Merge each later record that identity finds sure or likely the first one's person into it, and add that person.
 
     A record with a veto against one already merging stays apart too. When the person is in the network already
-    and nothing would merge, nothing is written and its latest add event comes back.
+    and nothing would merge, nothing is written and its latest add event comes back, unless occasion names the event
+    the person was invited for.
     """
     with store.tx():
         target, *others = _canonical(store, hit_person_ids)
@@ -63,7 +64,7 @@ def add(store: Store, hit_person_ids: list[str], *, via: AddedVia, now: datetime
                 merging.append(other)
             else:
                 left_apart.append(other)
-        if prior == "in_list" and not merging:
+        if prior == "in_list" and not merging and not occasion:
             latest = next((e for e in store.events_of(target) if e.kind == "add" and e.person_id == target), None)
             if latest:
                 return latest
@@ -79,23 +80,29 @@ def add(store: Store, hit_person_ids: list[str], *, via: AddedVia, now: datetime
         for p in added:
             store.add_not_same(target, p, now)
         detail = {"via": via, "prior_status": prior, "merged": list(prior_merged), "prior_merged": prior_merged,
-                  "left_apart": left_apart, "not_same": added}
+                  "left_apart": left_apart, "not_same": added} | ({"occasion": occasion} if occasion else {})
         return _event(store, "add", now, detail, person_id=target, search_id=search_id, rank=rank, section=section,
                       import_id=import_id)
 
 
 def skip(store: Store, hit_person_ids: list[str], *, now: datetime, search_id: str | None = None,
-         rank: int | None = None, section: Section | None = None) -> Event:
-    """Set the person of every hit to skipped; raises ValueError when one of them is in the network."""
+         rank: int | None = None, section: Section | None = None, occasion: str = "",
+         reason: SkipReason | None = None) -> Event:
+    """Set the person of every hit to skipped; raises ValueError when one of them is in the network.
+
+    With an occasion, the skip is for that event: a network person stays in the network and nothing is raised.
+    """
     with store.tx():
         persons = _canonical(store, hit_person_ids)
         found = store.get_persons(persons)
-        if any(found[p].list_status == "in_list" for p in persons):
+        if not occasion and any(found[p].list_status == "in_list" for p in persons):
             raise ValueError("This person is in your network, so they cannot be skipped.")
         prior = {p: found[p].list_status for p in persons}
         for p in persons:
-            store.set_list_status(p, "skipped")
-        return _event(store, "skip", now, {"prior_status": prior}, person_id=persons[0], search_id=search_id,
+            if prior[p] != "in_list":
+                store.set_list_status(p, "skipped")
+        said = {k: v for k, v in (("occasion", occasion), ("reason", reason)) if v}
+        return _event(store, "skip", now, {"prior_status": prior} | said, person_id=persons[0], search_id=search_id,
                       rank=rank, section=section)
 
 
