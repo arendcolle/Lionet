@@ -1,0 +1,2327 @@
+{
+ "event": {
+  "title": "Dinner on ports for offshore wind",
+  "question": "Who should we invite to a dinner in Boston on ports for offshore wind? A link with Flanders is welcome.",
+  "city": "Boston",
+  "date": "2027-03-11",
+  "time": "19:00",
+  "host_title": "Head of the delegation",
+  "places": 12,
+  "understood": [
+   {
+    "label": "Occasion",
+    "value": "A seated dinner, hosted by the head of the delegation"
+   },
+   {
+    "label": "Place and date",
+    "value": "Boston, Thursday 11 March 2027, 19:00"
+   },
+   {
+    "label": "Subject",
+    "value": "Ports that build and serve offshore wind"
+   },
+   {
+    "label": "Who",
+    "value": "People who decide, study, report on or portray these ports"
+   },
+   {
+    "label": "Flanders",
+    "value": "A link is welcome but not required"
+   }
+  ]
+ },
+ "seats": [
+  {
+   "kind": "port_leader",
+   "label": "Port leaders",
+   "count": 3,
+   "why": "They decide what a port can take and when."
+  },
+  {
+   "kind": "wind_developer",
+   "label": "Wind developers",
+   "count": 3,
+   "why": "They choose the ports and pay for their use."
+  },
+  {
+   "kind": "researcher",
+   "label": "Researchers",
+   "count": 2,
+   "why": "They test claims about quays, seabed and cost."
+  },
+  {
+   "kind": "public_official",
+   "label": "Public officials",
+   "count": 2,
+   "why": "They fund and permit the port works."
+  },
+  {
+   "kind": "press",
+   "label": "Press",
+   "count": 1,
+   "why": "One informed reporter, on agreed terms."
+  },
+  {
+   "kind": "artist_writer",
+   "label": "Artist or writer",
+   "count": 1,
+   "why": "Someone who shows what the harbour is like."
+  }
+ ],
+ "people": [
+  {
+   "id": "thibodeaux-arruda",
+   "name": "Marisela Thibodeaux-Arruda",
+   "title": "Ms",
+   "role": "Executive Director",
+   "org": "Buzzards Reach Harbour Authority",
+   "city": "New Bedford",
+   "region": "Massachusetts",
+   "lat": 41.6362,
+   "lon": -70.9342,
+   "kind": "port_leader",
+   "verdict": "yes",
+   "reason": "Runs the harbour rebuilding a quay for turbine parts. Decides which developers get berth space.",
+   "link": "Led a harbour study visit to Ostend in 2025.",
+   "local": false,
+   "facts": [
+    {
+     "says": "She runs the harbour authority.",
+     "quote": "Marisela Thibodeaux-Arruda has led the Buzzards Reach Harbour Authority as executive director since April 2022.",
+     "source": {
+      "name": "Harbour authority board page",
+      "url": "https://buzzardsreach-harbour.example.org/board",
+      "date": "2026-10-02"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "The authority is strengthening a quay for turbine parts.",
+     "quote": "The north quay will be reinforced to carry tower sections and nacelles from the 2028 season.",
+     "source": {
+      "name": "The Tidewater Ledger",
+      "url": "https://tidewaterledger.example.com/2026/09/north-quay",
+      "date": "2026-09-14"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "She visited Ostend with her board.",
+     "quote": "Three board members and the director spent four days looking at how Ostend serves offshore wind.",
+     "source": {
+      "name": "Harbour authority annual report",
+      "url": "https://buzzardsreach-harbour.example.org/annual-report-2025",
+      "date": "2026-02-20"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": {
+    "by": "maes",
+    "since": 2023,
+    "note": "Direct and well prepared. Likes to be asked early.",
+    "last": "2026-06-18"
+   },
+   "history": [
+    {
+     "event": "Reception for the Flemish trade week",
+     "date": "2025-05-14",
+     "outcome": "came"
+    },
+    {
+     "event": "Lunch on dredging and coastal defence",
+     "date": "2025-10-08",
+     "outcome": "came"
+    }
+   ],
+   "found_at": 11,
+   "found_by": "your network",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "amankwah",
+   "name": "Cornelius Amankwah",
+   "title": "Mr",
+   "role": "Port Director",
+   "org": "Salem Sound Port Commission",
+   "city": "Salem",
+   "region": "Massachusetts",
+   "lat": 42.5195,
+   "lon": -70.8967,
+   "kind": "port_leader",
+   "verdict": "yes",
+   "reason": "Directs a small port preparing a service base for wind crew vessels.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "He directs the port.",
+     "quote": "Port Director Cornelius Amankwah presented the five-year capital plan to the commission on Tuesday.",
+     "source": {
+      "name": "Commission meeting minutes",
+      "url": "https://salemsound-port.example.org/minutes/2026-11",
+      "date": "2026-11-10"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "The port plans berths for crew transfer vessels.",
+     "quote": "Two berths at the eastern pier are reserved in the plan for crew transfer vessels.",
+     "source": {
+      "name": "Salem Sound capital plan",
+      "url": "https://salemsound-port.example.org/capital-plan",
+      "date": "2026-11-10"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [
+    {
+     "event": "Lunch on dredging and coastal defence",
+     "date": "2025-10-08",
+     "outcome": "declined"
+    }
+   ],
+   "found_at": 19,
+   "found_by": "people search",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "vasquez-lindqvist",
+   "name": "Rowan Vasquez-Lindqvist",
+   "title": "Dr",
+   "role": "Director of Port Planning",
+   "org": "Narrows Bay Port Corporation",
+   "city": "Providence",
+   "region": "Rhode Island",
+   "lat": 41.824,
+   "lon": -71.4128,
+   "kind": "port_leader",
+   "verdict": "yes",
+   "reason": "Plans the laydown yards that offshore wind projects rent. Knows the space limits.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "Plans port land for the corporation.",
+     "quote": "Dr Rowan Vasquez-Lindqvist, director of port planning, said the yard is fully booked until late 2028.",
+     "source": {
+      "name": "Bay Business Record",
+      "url": "https://baybusinessrecord.example.com/ports/yard-booked",
+      "date": "2026-08-03"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "Wrote on the weight limits of older quays.",
+     "quote": "Most quays built before 1980 cannot carry a modern tower section without costly work underneath.",
+     "source": {
+      "name": "Journal of Harbour Practice",
+      "url": "https://harbour-practice.example.net/vol12/quays",
+      "date": "2025-06-30"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 27,
+   "found_by": "people search",
+   "flags": [],
+   "replaces": "thibodeaux-arruda"
+  },
+  {
+   "id": "verstraeten-okafor",
+   "name": "Hanne Verstraeten-Okafor",
+   "title": "Ms",
+   "role": "Chief Operating Officer",
+   "org": "Saltmarsh Point Terminal Company",
+   "city": "Quincy",
+   "region": "Massachusetts",
+   "lat": 42.2529,
+   "lon": -71.0023,
+   "kind": "port_leader",
+   "verdict": "yes",
+   "reason": "Runs a private terminal that now stages cable reels for offshore wind.",
+   "link": "Grew up in Zeebrugge and started her career there.",
+   "local": true,
+   "facts": [
+    {
+     "says": "She is chief operating officer of the terminal.",
+     "quote": "Hanne Verstraeten-Okafor joined Saltmarsh Point as chief operating officer in January 2024.",
+     "source": {
+      "name": "Company news",
+      "url": "https://saltmarsh-terminal.example.com/news/coo",
+      "date": "2024-01-22"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "The terminal handles cable reels.",
+     "quote": "The first four export cable reels arrived at Saltmarsh Point over the weekend.",
+     "source": {
+      "name": "The Tidewater Ledger",
+      "url": "https://tidewaterledger.example.com/2026/05/cable-reels",
+      "date": "2026-05-18"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "She started out in Zeebrugge.",
+     "quote": "I learned the trade on the night shift in Zeebrugge, where I also grew up.",
+     "source": {
+      "name": "Women on the Waterfront interview",
+      "url": "https://waterfront-women.example.org/interviews/verstraeten",
+      "date": "2025-03-07"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": {
+    "by": "goossens",
+    "since": 2025,
+    "note": "Offered to show the terminal to visitors.",
+    "last": "2026-09-30"
+   },
+   "history": [
+    {
+     "event": "Lunch on dredging and coastal defence",
+     "date": "2025-10-08",
+     "outcome": "came"
+    }
+   ],
+   "found_at": 34,
+   "found_by": "web research",
+   "flags": [
+    "speaks Dutch"
+   ],
+   "replaces": "amankwah"
+  },
+  {
+   "id": "pimentel-declan",
+   "name": "Declan Pimentel",
+   "title": "Mr",
+   "role": "Head of Terminal Operations",
+   "org": "Cape Ann Marine Terminal",
+   "city": "Gloucester",
+   "region": "Massachusetts",
+   "lat": 42.6159,
+   "lon": -70.662,
+   "kind": "port_leader",
+   "verdict": "yes",
+   "reason": "Moves heavy components at a working quay. Practical voice on what breaks down.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "He heads operations at the terminal.",
+     "quote": "Declan Pimentel, head of terminal operations, oversaw the lift of the first transition piece.",
+     "source": {
+      "name": "Cape Ann Courier",
+      "url": "https://capeanncourier.example.com/first-lift",
+      "date": "2026-07-21"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "He spoke about crane shortages.",
+     "quote": "We can find the quay space, but a crane of that size is booked two years ahead.",
+     "source": {
+      "name": "Northeast Ports Forum programme notes",
+      "url": "https://neports-forum.example.org/2026/notes",
+      "date": "2026-04-16"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 52,
+   "found_by": "web research",
+   "flags": [
+    "same family name as another guest"
+   ],
+   "replaces": null
+  },
+  {
+   "id": "brathwaite",
+   "name": "Yesenia Brathwaite",
+   "title": "Ms",
+   "role": "Deputy Director of Finance",
+   "org": "Narrows Bay Port Corporation",
+   "city": "Providence",
+   "region": "Rhode Island",
+   "lat": 41.824,
+   "lon": -71.4128,
+   "kind": "port_leader",
+   "verdict": "partly",
+   "reason": "Handles port finance. Knows the grants, less the offshore wind operations.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "She is deputy director for finance.",
+     "quote": "Yesenia Brathwaite was named deputy director of finance after six years in the budget office.",
+     "source": {
+      "name": "Corporation press note",
+      "url": "https://narrowsbay-port.example.org/press/brathwaite",
+      "date": "2025-09-01"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "She worked on a grant application for a pier.",
+     "quote": "The pier application was prepared by the finance team under Brathwaite.",
+     "source": {
+      "name": "Bay Business Record",
+      "url": "https://baybusinessrecord.example.com/ports/pier-grant",
+      "date": "2026-01-12"
+     },
+     "state": "not confirmed"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 88,
+   "found_by": "people search",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "de-clercq",
+   "name": "Pieter-Jan De Clercq-Moreau",
+   "title": "Mr",
+   "role": "Independent port adviser",
+   "org": "Keelson Advisory",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "port_leader",
+   "verdict": "partly",
+   "reason": "Advises ports on wind cargo since leaving a terminal job. No longer leads a port.",
+   "link": "Born in Bruges, worked twelve years in Flemish ports.",
+   "local": true,
+   "facts": [
+    {
+     "says": "He now works as an independent adviser.",
+     "quote": "After eight years running terminals, Pieter-Jan De Clercq-Moreau has set up Keelson Advisory in Boston.",
+     "source": {
+      "name": "Maritime Moves newsletter",
+      "url": "https://maritime-moves.example.net/2026/06",
+      "date": "2026-06-04"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "He advises on wind cargo.",
+     "quote": "Keelson helps small ports work out whether wind cargo will pay for a new quay.",
+     "source": {
+      "name": "Keelson Advisory website",
+      "url": "https://keelson-advisory.example.com/about",
+      "date": "2026-06-10"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [
+    {
+     "event": "Reception for the Flemish trade week",
+     "date": "2025-05-14",
+     "outcome": "came"
+    }
+   ],
+   "found_at": 97,
+   "found_by": "your network",
+   "flags": [
+    "speaks Dutch",
+    "moved in 2026"
+   ],
+   "replaces": null
+  },
+  {
+   "id": "kowalczyk",
+   "name": "Thaddeus Kowalczyk",
+   "title": "Mr",
+   "role": "Former Board Chair",
+   "org": "Portland Casco Pier Trust",
+   "city": "Portland",
+   "region": "Maine",
+   "lat": 43.6591,
+   "lon": -70.2568,
+   "kind": "port_leader",
+   "verdict": "no",
+   "reason": "Left the chair in 2025. The trust has since dropped its wind berth plan.",
+   "link": null,
+   "local": false,
+   "facts": [
+    {
+     "says": "His term as chair ended.",
+     "quote": "Thaddeus Kowalczyk stepped down as chair at the end of his second term in December 2025.",
+     "source": {
+      "name": "Trust annual letter",
+      "url": "https://cascopier-trust.example.org/letter-2025",
+      "date": "2025-12-19"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "The trust dropped the wind berth.",
+     "quote": "Trustees voted to set the offshore wind berth aside and expand the fish pier instead.",
+     "source": {
+      "name": "Casco Morning Post",
+      "url": "https://cascomorningpost.example.com/pier-vote",
+      "date": "2026-02-11"
+     },
+     "state": "confirmed"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 121,
+   "found_by": "people search",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "oyelaran-shaw",
+   "name": "Ingrid Oyelaran-Shaw",
+   "title": "Ms",
+   "role": "Vice President, Ports and Logistics",
+   "org": "Greyseal Wind",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "wind_developer",
+   "verdict": "yes",
+   "reason": "Chooses the ports her company builds from. Moved to Greyseal this year.",
+   "link": "Spent three years with a marine contractor in Antwerp.",
+   "local": true,
+   "facts": [
+    {
+     "says": "She leads ports and logistics at Greyseal.",
+     "quote": "Greyseal Wind has appointed Ingrid Oyelaran-Shaw as vice president for ports and logistics.",
+     "source": {
+      "name": "Greyseal Wind news",
+      "url": "https://greysealwind.example.com/news/oyelaran-shaw",
+      "date": "2026-03-02"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "She worked in Antwerp.",
+     "quote": "Her earlier career includes three years with a marine contractor in Antwerp.",
+     "source": {
+      "name": "Greyseal Wind news",
+      "url": "https://greysealwind.example.com/news/oyelaran-shaw",
+      "date": "2026-03-02"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": {
+    "by": "wouters",
+    "since": 2024,
+    "note": "Sharp on detail. Changed employer in March.",
+    "last": "2026-10-05"
+   },
+   "history": [
+    {
+     "event": "Autumn dinner on clean energy",
+     "date": "2024-11-20",
+     "outcome": "came"
+    },
+    {
+     "event": "Lunch on dredging and coastal defence",
+     "date": "2025-10-08",
+     "outcome": "spoke"
+    }
+   ],
+   "found_at": 14,
+   "found_by": "people search",
+   "flags": [
+    "moved in 2026"
+   ],
+   "replaces": null
+  },
+  {
+   "id": "nakashima",
+   "name": "Bartholomew Nakashima",
+   "title": "Mr",
+   "role": "United States Country Head",
+   "org": "Northquay Offshore",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "wind_developer",
+   "verdict": "yes",
+   "reason": "Leads a developer with two projects that need staging ports by 2028.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "He heads the United States business.",
+     "quote": "Bartholomew Nakashima, country head of Northquay Offshore, confirmed both projects remain on schedule.",
+     "source": {
+      "name": "Offshore Wind Daybook",
+      "url": "https://windaybook.example.net/northquay-schedule",
+      "date": "2026-11-24"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "The company still needs a second staging port.",
+     "quote": "We have one port under agreement and are talking to three others for the second project.",
+     "source": {
+      "name": "Northquay investor update",
+      "url": "https://northquay.example.com/investors/2026-q3",
+      "date": "2026-10-29"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 22,
+   "found_by": "people search",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "vandersmissen",
+   "name": "Wout Vandersmissen",
+   "title": "Mr",
+   "role": "Director of Marine Installation",
+   "org": "Scheldemond Marine Works",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "wind_developer",
+   "verdict": "yes",
+   "reason": "Installs foundations for developers here. Sees which ports can handle the work.",
+   "link": "Heads the Boston office of a contractor from Flanders.",
+   "local": true,
+   "facts": [
+    {
+     "says": "He directs installation from Boston.",
+     "quote": "Wout Vandersmissen leads marine installation for Scheldemond in the United States from the Boston office.",
+     "source": {
+      "name": "Scheldemond website",
+      "url": "https://scheldemond.example.com/us/team",
+      "date": "2026-09-09"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "The firm installs foundations off Massachusetts.",
+     "quote": "Scheldemond will install sixty-two foundations over two summers, starting in 2027.",
+     "source": {
+      "name": "Offshore Wind Daybook",
+      "url": "https://windaybook.example.net/scheldemond-award",
+      "date": "2026-06-15"
+     },
+     "state": "confirmed"
+    }
+   ],
+   "known": {
+    "by": "maes",
+    "since": 2021,
+    "note": "Reliable guest. Do not seat beside competitors.",
+    "last": "2026-11-12"
+   },
+   "history": [
+    {
+     "event": "Autumn dinner on clean energy",
+     "date": "2024-11-20",
+     "outcome": "came"
+    },
+    {
+     "event": "Reception for the Flemish trade week",
+     "date": "2025-05-14",
+     "outcome": "came"
+    },
+    {
+     "event": "Lunch on dredging and coastal defence",
+     "date": "2025-10-08",
+     "outcome": "came"
+    }
+   ],
+   "found_at": 17,
+   "found_by": "your network",
+   "flags": [
+    "speaks Dutch"
+   ],
+   "replaces": null
+  },
+  {
+   "id": "mbeki-sorensen",
+   "name": "Jordan Mbeki-Sorensen",
+   "title": "",
+   "role": "Director of Development",
+   "org": "Tern Ridge Energy",
+   "city": "Providence",
+   "region": "Rhode Island",
+   "lat": 41.824,
+   "lon": -71.4128,
+   "kind": "wind_developer",
+   "verdict": "yes",
+   "reason": "Negotiates port leases and community agreements for a project south of Rhode Island.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "Directs development at Tern Ridge.",
+     "quote": "Jordan Mbeki-Sorensen, director of development, signed the port agreement for Tern Ridge.",
+     "source": {
+      "name": "Bay Business Record",
+      "url": "https://baybusinessrecord.example.com/energy/tern-ridge-lease",
+      "date": "2026-04-28"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "Spoke on community agreements.",
+     "quote": "A port agreement fails if the neighbours first read about it in the newspaper.",
+     "source": {
+      "name": "Northeast Ports Forum programme notes",
+      "url": "https://neports-forum.example.org/2026/notes",
+      "date": "2026-04-16"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 41,
+   "found_by": "people search",
+   "flags": [],
+   "replaces": "nakashima"
+  },
+  {
+   "id": "raghunathan",
+   "name": "Priyanka Raghunathan",
+   "title": "Dr",
+   "role": "Chief Engineer",
+   "org": "Longswell Renewables",
+   "city": "Cambridge",
+   "region": "Massachusetts",
+   "lat": 42.3736,
+   "lon": -71.1097,
+   "kind": "wind_developer",
+   "verdict": "yes",
+   "reason": "Designs floating turbines that need deeper berths than most ports have.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "She is chief engineer at Longswell.",
+     "quote": "Longswell Renewables chief engineer Priyanka Raghunathan described the trial platform to students.",
+     "source": {
+      "name": "Cranmere Institute news",
+      "url": "https://cranmere.example.org/news/floating-trial",
+      "date": "2026-10-20"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "Floating turbines need deep water at the quay.",
+     "quote": "Assembly at the quayside needs far more depth than a fixed foundation project ever will.",
+     "source": {
+      "name": "Journal of Harbour Practice",
+      "url": "https://harbour-practice.example.net/vol13/floating",
+      "date": "2026-07-08"
+     },
+     "state": "confirmed"
+    }
+   ],
+   "known": null,
+   "history": [
+    {
+     "event": "Evening on maritime research",
+     "date": "2026-03-19",
+     "outcome": "no answer"
+    }
+   ],
+   "found_at": 63,
+   "found_by": "web research",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "desrosiers-nwosu",
+   "name": "Colette Desrosiers-Nwosu",
+   "title": "Ms",
+   "role": "Head of Communications",
+   "org": "Greyseal Wind",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "wind_developer",
+   "verdict": "partly",
+   "reason": "Speaks for a developer but does not decide on ports. A colleague fits better.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "She heads communications.",
+     "quote": "Colette Desrosiers-Nwosu, head of communications, declined to comment on the lease talks.",
+     "source": {
+      "name": "The Tidewater Ledger",
+      "url": "https://tidewaterledger.example.com/2026/11/lease-talks",
+      "date": "2026-11-05"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "She came to a delegation dinner in 2024.",
+     "quote": "Guests included representatives of two wind developers and the state harbour office.",
+     "source": {
+      "name": "Delegation news item",
+      "url": "https://delegation-news.example.org/2024/clean-energy-dinner",
+      "date": "2024-11-22"
+     },
+     "state": "not confirmed"
+    }
+   ],
+   "known": null,
+   "history": [
+    {
+     "event": "Autumn dinner on clean energy",
+     "date": "2024-11-20",
+     "outcome": "came"
+    }
+   ],
+   "found_at": 104,
+   "found_by": "people search",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "ostrowski-bell",
+   "name": "Graham Ostrowski-Bell",
+   "title": "Mr",
+   "role": "Managing Partner",
+   "org": "Fairlead Energy Partners",
+   "city": "New York",
+   "region": "New York",
+   "lat": 40.7128,
+   "lon": -74.006,
+   "kind": "wind_developer",
+   "verdict": "partly",
+   "reason": "Invests in wind and solar. Only one of nine holdings touches ports.",
+   "link": null,
+   "local": false,
+   "facts": [
+    {
+     "says": "He is managing partner of the fund.",
+     "quote": "Graham Ostrowski-Bell, managing partner, said the fund will stay mostly in solar.",
+     "source": {
+      "name": "Capital and Current",
+      "url": "https://capitalcurrent.example.com/fairlead",
+      "date": "2026-09-30"
+     },
+     "state": "one source"
+    },
+    {
+     "says": "The fund holds a stake in a cable yard.",
+     "quote": "Fairlead took a minority stake in a cable storage yard in Connecticut last spring.",
+     "source": {
+      "name": "Fairlead portfolio page",
+      "url": "https://fairlead.example.com/portfolio",
+      "date": "2025-05-05"
+     },
+     "state": "not confirmed"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 133,
+   "found_by": "people search",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "quennell",
+   "name": "Lars Quennell",
+   "title": "Mr",
+   "role": "Former Project Director",
+   "org": "Halvard Deepwater",
+   "city": "New York",
+   "region": "New York",
+   "lat": 40.7128,
+   "lon": -74.006,
+   "kind": "wind_developer",
+   "verdict": "no",
+   "reason": "His project was cancelled in 2025 and the company has closed its American office.",
+   "link": null,
+   "local": false,
+   "facts": [
+    {
+     "says": "The company cancelled its American project.",
+     "quote": "Halvard Deepwater will not proceed with its lease and will close the New York office.",
+     "source": {
+      "name": "Halvard statement",
+      "url": "https://halvard-deepwater.example.net/statement-us",
+      "date": "2025-08-14"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "He was the project director.",
+     "quote": "Project director Lars Quennell thanked the towns that had worked with the company.",
+     "source": {
+      "name": "Halvard statement",
+      "url": "https://halvard-deepwater.example.net/statement-us",
+      "date": "2025-08-14"
+     },
+     "state": "confirmed"
+    }
+   ],
+   "known": null,
+   "history": [
+    {
+     "event": "Autumn dinner on clean energy",
+     "date": "2024-11-20",
+     "outcome": "declined"
+    }
+   ],
+   "found_at": 148,
+   "found_by": "web research",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "delacroix-hale",
+   "name": "Amara Delacroix-Hale",
+   "title": "Professor",
+   "role": "Professor of Ocean Engineering",
+   "org": "Cranmere Institute of Marine Engineering",
+   "city": "Cambridge",
+   "region": "Massachusetts",
+   "lat": 42.3736,
+   "lon": -71.1097,
+   "kind": "researcher",
+   "verdict": "yes",
+   "reason": "Studies how quays take heavy wind components. Explains it clearly to non-engineers.",
+   "link": "Supervises a joint doctorate with a laboratory in Ghent.",
+   "local": true,
+   "facts": [
+    {
+     "says": "She is professor of ocean engineering.",
+     "quote": "Professor Amara Delacroix-Hale holds the chair in ocean engineering at the Cranmere Institute.",
+     "source": {
+      "name": "Cranmere faculty page",
+      "url": "https://cranmere.example.org/faculty/delacroix-hale",
+      "date": "2026-09-01"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "She supervises a joint doctorate with Ghent.",
+     "quote": "The first joint doctoral student with the Ghent laboratory starts on quay loading this autumn.",
+     "source": {
+      "name": "Cranmere Institute news",
+      "url": "https://cranmere.example.org/news/ghent-doctorate",
+      "date": "2025-09-15"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "She advises the harbour authority in New Bedford.",
+     "quote": "The authority has asked Delacroix-Hale to review the design loads for the north quay.",
+     "source": {
+      "name": "Harbour authority board page",
+      "url": "https://buzzardsreach-harbour.example.org/board",
+      "date": "2026-10-02"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": {
+    "by": "claes-d",
+    "since": 2022,
+    "note": "Good with mixed tables. Prefers Thursdays.",
+    "last": "2026-03-19"
+   },
+   "history": [
+    {
+     "event": "Evening on maritime research",
+     "date": "2026-03-19",
+     "outcome": "spoke"
+    },
+    {
+     "event": "Autumn dinner on clean energy",
+     "date": "2024-11-20",
+     "outcome": "declined"
+    }
+   ],
+   "found_at": 16,
+   "found_by": "people search",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "van-hauwermeiren",
+   "name": "Joris Van Hauwermeiren",
+   "title": "Dr",
+   "role": "Research Scientist",
+   "org": "Woods Neck Oceanographic Laboratory",
+   "city": "Falmouth",
+   "region": "Massachusetts",
+   "lat": 41.5515,
+   "lon": -70.6148,
+   "kind": "researcher",
+   "verdict": "yes",
+   "reason": "Models seabed scour around foundations and port channels.",
+   "link": "Doctorate from Ghent, moved to Massachusetts in 2023.",
+   "local": false,
+   "facts": [
+    {
+     "says": "He is a research scientist at the laboratory.",
+     "quote": "Joris Van Hauwermeiren joined the coastal processes group as a research scientist in 2023.",
+     "source": {
+      "name": "Laboratory staff page",
+      "url": "https://woodsneck-lab.example.org/staff/van-hauwermeiren",
+      "date": "2026-05-30"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "His work covers scour near foundations.",
+     "quote": "Our measurements show the seabed moving faster around the foundations than the design assumed.",
+     "source": {
+      "name": "Laboratory news",
+      "url": "https://woodsneck-lab.example.org/news/scour",
+      "date": "2026-08-11"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": {
+    "by": "claes-d",
+    "since": 2023,
+    "note": "Came as a student contact. Modest, very good.",
+    "last": "2026-03-19"
+   },
+   "history": [
+    {
+     "event": "Evening on maritime research",
+     "date": "2026-03-19",
+     "outcome": "came"
+    }
+   ],
+   "found_at": 45,
+   "found_by": "your network",
+   "flags": [
+    "speaks Dutch"
+   ],
+   "replaces": null
+  },
+  {
+   "id": "iwuchukwu-brandt",
+   "name": "Sasha Iwuchukwu-Brandt",
+   "title": "Dr",
+   "role": "Associate Professor of Port Economics",
+   "org": "Pellingham University",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "researcher",
+   "verdict": "yes",
+   "reason": "Calculates whether wind cargo repays port investment. Will say when it does not.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "Teaches port economics at Pellingham.",
+     "quote": "Sasha Iwuchukwu-Brandt is associate professor of port economics and directs the harbour data group.",
+     "source": {
+      "name": "Pellingham faculty page",
+      "url": "https://pellingham.example.org/people/iwuchukwu-brandt",
+      "date": "2026-08-28"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "Published a study on returns from wind berths.",
+     "quote": "Four of the seven berths we studied will not repay their cost from wind cargo alone.",
+     "source": {
+      "name": "Harbour Data Group report",
+      "url": "https://pellingham.example.org/harbour-data/berths-2026",
+      "date": "2026-05-02"
+     },
+     "state": "confirmed"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 29,
+   "found_by": "people search",
+   "flags": [
+    "outspoken critic of the host's project"
+   ],
+   "replaces": null
+  },
+  {
+   "id": "el-amin-castellanos",
+   "name": "Noor El-Amin Castellanos",
+   "title": "Dr",
+   "role": "Senior Lecturer in Geotechnics",
+   "org": "Pellingham University",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "researcher",
+   "verdict": "yes",
+   "reason": "Tests the ground under old quays before turbine parts are stacked there.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "She lectures in geotechnics.",
+     "quote": "Dr Noor El-Amin Castellanos, senior lecturer, leads the soil testing for the pier study.",
+     "source": {
+      "name": "Pellingham engineering news",
+      "url": "https://pellingham.example.org/engineering/pier-study",
+      "date": "2026-02-17"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "Old fill limits what a quay can carry.",
+     "quote": "Under many New England quays lies loose fill that nobody has tested in fifty years.",
+     "source": {
+      "name": "Journal of Harbour Practice",
+      "url": "https://harbour-practice.example.net/vol12/fill",
+      "date": "2025-06-30"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 71,
+   "found_by": "web research",
+   "flags": [],
+   "replaces": "delacroix-hale"
+  },
+  {
+   "id": "oduya-price",
+   "name": "Ferdinand Oduya-Price",
+   "title": "Professor",
+   "role": "Professor of Fisheries Science",
+   "org": "Cranmere Institute of Marine Engineering",
+   "city": "Cambridge",
+   "region": "Massachusetts",
+   "lat": 42.3736,
+   "lon": -71.1097,
+   "kind": "researcher",
+   "verdict": "partly",
+   "reason": "Knows how wind areas affect fishing harbours. Little work on port building.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "He is professor of fisheries science.",
+     "quote": "Professor Ferdinand Oduya-Price has studied New England fishing grounds for more than twenty years.",
+     "source": {
+      "name": "Cranmere faculty page",
+      "url": "https://cranmere.example.org/faculty/oduya-price",
+      "date": "2026-09-01"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "He studies shared use of harbours.",
+     "quote": "Fishing boats and wind vessels will compete for the same berths unless someone plans for both.",
+     "source": {
+      "name": "The Tidewater Ledger",
+      "url": "https://tidewaterledger.example.com/2025/03/shared-berths",
+      "date": "2025-03-26"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 112,
+   "found_by": "people search",
+   "flags": [
+    "retires in June"
+   ],
+   "replaces": null
+  },
+  {
+   "id": "szabo-whitfield",
+   "name": "Robin Szabo-Whitfield",
+   "title": "Dr",
+   "role": "Research Fellow",
+   "org": "Front Range Hydrogen Laboratory",
+   "city": "Denver",
+   "region": "Colorado",
+   "lat": 39.7392,
+   "lon": -104.9903,
+   "kind": "researcher",
+   "verdict": "no",
+   "reason": "Wrote a known wind port study in 2022, now works on hydrogen in Colorado.",
+   "link": null,
+   "local": false,
+   "facts": [
+    {
+     "says": "Now works on hydrogen storage.",
+     "quote": "Robin Szabo-Whitfield has joined the laboratory to work on underground hydrogen storage.",
+     "source": {
+      "name": "Laboratory announcement",
+      "url": "https://frontrange-h2.example.org/news/szabo-whitfield",
+      "date": "2025-10-06"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "Wrote an early study of wind ports.",
+     "quote": "The 2022 survey of Atlantic ports remains the most cited count of usable quay space.",
+     "source": {
+      "name": "Journal of Harbour Practice",
+      "url": "https://harbour-practice.example.net/vol9/survey",
+      "date": "2022-11-30"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 156,
+   "found_by": "people search",
+   "flags": [
+    "moved in 2026"
+   ],
+   "replaces": null
+  },
+  {
+   "id": "pimentel-lucinda",
+   "name": "Lucinda Pimentel",
+   "title": "Ms",
+   "role": "Undersecretary",
+   "org": "Commonwealth Office of Harbour Economy",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "public_official",
+   "verdict": "yes",
+   "reason": "Allocates state money for wind port works. Speaks for the state on timing.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "She is undersecretary at the office.",
+     "quote": "Undersecretary Lucinda Pimentel announced the second round of port infrastructure grants on Friday.",
+     "source": {
+      "name": "Office press release",
+      "url": "https://harbour-economy.example.org/releases/round-two",
+      "date": "2026-10-16"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "Her office funds quay works.",
+     "quote": "The round sets aside money for quays, laydown yards and dredging tied to offshore wind.",
+     "source": {
+      "name": "Office press release",
+      "url": "https://harbour-economy.example.org/releases/round-two",
+      "date": "2026-10-16"
+     },
+     "state": "confirmed"
+    }
+   ],
+   "known": null,
+   "history": [
+    {
+     "event": "Autumn dinner on clean energy",
+     "date": "2024-11-20",
+     "outcome": "declined"
+    },
+    {
+     "event": "Reception for the Flemish trade week",
+     "date": "2025-05-14",
+     "outcome": "came"
+    }
+   ],
+   "found_at": 13,
+   "found_by": "people search",
+   "flags": [
+    "same family name as another guest"
+   ],
+   "replaces": null
+  },
+  {
+   "id": "achebe-fontaine",
+   "name": "Tobias Achebe-Fontaine",
+   "title": "Mr",
+   "role": "Director of Port and Waterfront",
+   "org": "South Coast Regional Planning Compact",
+   "city": "Fall River",
+   "region": "Massachusetts",
+   "lat": 41.7015,
+   "lon": -71.155,
+   "kind": "public_official",
+   "verdict": "yes",
+   "reason": "Plans port land across four towns. Knows which sites are free.",
+   "link": "Took planners to Zeebrugge on a study visit in 2024.",
+   "local": false,
+   "facts": [
+    {
+     "says": "He directs port and waterfront planning.",
+     "quote": "Tobias Achebe-Fontaine directs port and waterfront work for the compact and its four member towns.",
+     "source": {
+      "name": "Compact staff page",
+      "url": "https://southcoast-compact.example.org/staff",
+      "date": "2026-07-01"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "He led a visit to Zeebrugge.",
+     "quote": "Planners from the four towns spent a week in Zeebrugge studying how land is leased.",
+     "source": {
+      "name": "Compact newsletter",
+      "url": "https://southcoast-compact.example.org/newsletter/2024-06",
+      "date": "2024-06-28"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [
+    {
+     "event": "Lunch on dredging and coastal defence",
+     "date": "2025-10-08",
+     "outcome": "came"
+    }
+   ],
+   "found_at": 58,
+   "found_by": "your network",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "marchetti",
+   "name": "Saoirse Marchetti",
+   "title": "Ms",
+   "role": "Deputy Director for Offshore Energy",
+   "org": "Ocean State Energy Desk",
+   "city": "Providence",
+   "region": "Rhode Island",
+   "lat": 41.824,
+   "lon": -71.4128,
+   "kind": "public_official",
+   "verdict": "yes",
+   "reason": "Coordinates Rhode Island port and wind permits.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "She is deputy director for offshore energy.",
+     "quote": "Saoirse Marchetti, deputy director for offshore energy, told the hearing permits now take eleven months.",
+     "source": {
+      "name": "Bay Business Record",
+      "url": "https://baybusinessrecord.example.com/energy/permit-hearing",
+      "date": "2026-09-22"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "Her desk coordinates permits.",
+     "quote": "The desk is the single point of contact for port and offshore wind permits.",
+     "source": {
+      "name": "Ocean State Energy Desk website",
+      "url": "https://oceanstate-energy.example.org/about",
+      "date": "2026-01-15"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 76,
+   "found_by": "web research",
+   "flags": [],
+   "replaces": "pimentel-lucinda"
+  },
+  {
+   "id": "lindgren-okonjo",
+   "name": "Avery Lindgren-Okonjo",
+   "title": "Director",
+   "role": "Regional Director",
+   "org": "Atlantic Coastal Energy Liaison Office",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "public_official",
+   "verdict": "yes",
+   "reason": "Handles federal questions on lease areas and vessel routes into ports.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "Directs the regional office.",
+     "quote": "Regional director Avery Lindgren-Okonjo opened the public meeting on vessel routes.",
+     "source": {
+      "name": "Liaison office meeting record",
+      "url": "https://coastal-liaison.example.net/meetings/routes",
+      "date": "2026-06-03"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "The office reviews routes into ports.",
+     "quote": "The office will review proposed transit routes between lease areas and the staging ports.",
+     "source": {
+      "name": "Liaison office work plan",
+      "url": "https://coastal-liaison.example.net/plan-2027",
+      "date": "2026-12-01"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 93,
+   "found_by": "people search",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "bellweather",
+   "name": "Idris Bellweather",
+   "title": "Mr",
+   "role": "Senior Adviser, Freight",
+   "org": "Commonwealth Office of Harbour Economy",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "public_official",
+   "verdict": "partly",
+   "reason": "Advises on freight. Moved from port grants to road and rail in 2026.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "He now advises on freight.",
+     "quote": "Idris Bellweather moves to the freight team as senior adviser from 1 July.",
+     "source": {
+      "name": "Office staff notice",
+      "url": "https://harbour-economy.example.org/notices/july",
+      "date": "2026-06-24"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "He worked on the first port grants.",
+     "quote": "Bellweather managed the first round of port grants before joining the freight team.",
+     "source": {
+      "name": "Office staff notice",
+      "url": "https://harbour-economy.example.org/notices/july",
+      "date": "2026-06-24"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 127,
+   "found_by": "people search",
+   "flags": [
+    "moved in 2026"
+   ],
+   "replaces": null
+  },
+  {
+   "id": "sundaresan",
+   "name": "Harriet Sundaresan",
+   "title": "Ms",
+   "role": "Procurement Lead",
+   "org": "Commonwealth Office of Harbour Economy",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "public_official",
+   "verdict": "no",
+   "reason": "Runs an open port tender until May. She cannot accept hospitality from bidders' countries.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "She leads an open tender.",
+     "quote": "Questions on the terminal tender go only to procurement lead Harriet Sundaresan until award.",
+     "source": {
+      "name": "Tender notice",
+      "url": "https://harbour-economy.example.org/tenders/terminal-2027",
+      "date": "2026-11-30"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "The office limits hospitality during tenders.",
+     "quote": "Staff on an open tender may not accept meals from bidders or their governments.",
+     "source": {
+      "name": "Office conduct rules",
+      "url": "https://harbour-economy.example.org/conduct",
+      "date": "2025-01-08"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 162,
+   "found_by": "web research",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "arsenault-koh",
+   "name": "Delphine Arsenault-Koh",
+   "title": "Ms",
+   "role": "Ports Reporter",
+   "org": "The Tidewater Ledger",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "press",
+   "verdict": "yes",
+   "reason": "Covers ports and offshore wind every week. Knows the people at both.",
+   "link": "Reported a series from Ostend in 2025.",
+   "local": true,
+   "facts": [
+    {
+     "says": "She reports on ports.",
+     "quote": "Delphine Arsenault-Koh covers ports, shipping and offshore wind for the Ledger.",
+     "source": {
+      "name": "Ledger staff page",
+      "url": "https://tidewaterledger.example.com/staff/arsenault-koh",
+      "date": "2026-10-01"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "She reported from Ostend.",
+     "quote": "In Ostend, the turbines leave from a harbour that once mostly landed fish.",
+     "source": {
+      "name": "The Tidewater Ledger",
+      "url": "https://tidewaterledger.example.com/2025/07/ostend",
+      "date": "2025-07-12"
+     },
+     "state": "confirmed"
+    }
+   ],
+   "known": {
+    "by": "wouters",
+    "since": 2025,
+    "note": "Agree in advance what is off the record.",
+    "last": "2025-10-08"
+   },
+   "history": [
+    {
+     "event": "Lunch on dredging and coastal defence",
+     "date": "2025-10-08",
+     "outcome": "came"
+    }
+   ],
+   "found_at": 23,
+   "found_by": "people search",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "ferreira-whitcomb",
+   "name": "Jules Ferreira-Whitcomb",
+   "title": "Editor",
+   "role": "Editor",
+   "org": "The Quayside Letter",
+   "city": "Providence",
+   "region": "Rhode Island",
+   "lat": 41.824,
+   "lon": -71.4128,
+   "kind": "press",
+   "verdict": "yes",
+   "reason": "Edits a newsletter that port and wind staff read each Monday.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "Edits the newsletter.",
+     "quote": "The Quayside Letter is written and edited by Jules Ferreira-Whitcomb in Providence.",
+     "source": {
+      "name": "Newsletter masthead",
+      "url": "https://quaysideletter.example.net/about",
+      "date": "2026-09-07"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "It reaches people who work in ports.",
+     "quote": "About four thousand readers, most of them in ports, shipping and energy, get the letter.",
+     "source": {
+      "name": "Newsletter masthead",
+      "url": "https://quaysideletter.example.net/about",
+      "date": "2026-09-07"
+     },
+     "state": "not confirmed"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 84,
+   "found_by": "web research",
+   "flags": [],
+   "replaces": "arsenault-koh"
+  },
+  {
+   "id": "nyambura-holt",
+   "name": "Casper Nyambura-Holt",
+   "title": "Mr",
+   "role": "Business Columnist",
+   "org": "Bay Business Record",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "press",
+   "verdict": "partly",
+   "reason": "Writes on energy costs. Rarely on ports.",
+   "link": null,
+   "local": true,
+   "facts": [
+    {
+     "says": "He writes a business column.",
+     "quote": "Casper Nyambura-Holt writes on energy, property and the regional economy every other week.",
+     "source": {
+      "name": "Bay Business Record",
+      "url": "https://baybusinessrecord.example.com/columns/nyambura-holt",
+      "date": "2026-11-15"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "He wrote once on a port lease.",
+     "quote": "The lease is a bet that the turbines arrive before the money runs out.",
+     "source": {
+      "name": "Bay Business Record",
+      "url": "https://baybusinessrecord.example.com/columns/port-bet",
+      "date": "2025-04-19"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 139,
+   "found_by": "people search",
+   "flags": [],
+   "replaces": null
+  },
+  {
+   "id": "adebayo-claes",
+   "name": "Femke Adebayo-Claes",
+   "title": "Ms",
+   "role": "Photographer",
+   "org": "Independent",
+   "city": "Boston",
+   "region": "Massachusetts",
+   "lat": 42.3601,
+   "lon": -71.0589,
+   "kind": "artist_writer",
+   "verdict": "yes",
+   "reason": "Photographs dock workers in New Bedford as the port turns to wind.",
+   "link": "Born in Ghent, has lived in Boston since 2019.",
+   "local": true,
+   "facts": [
+    {
+     "says": "She photographs the New Bedford docks.",
+     "quote": "Femke Adebayo-Claes has spent two years photographing the crews who now handle turbine parts.",
+     "source": {
+      "name": "Harbor Arts Room exhibition note",
+      "url": "https://harbor-arts-room.example.org/exhibitions/crews",
+      "date": "2026-09-18"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "She was born in Ghent.",
+     "quote": "Born in Ghent, Adebayo-Claes moved to Boston in 2019 and works from a studio there.",
+     "source": {
+      "name": "Harbor Arts Room exhibition note",
+      "url": "https://harbor-arts-room.example.org/exhibitions/crews",
+      "date": "2026-09-18"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": {
+    "by": "claes-d",
+    "since": 2024,
+    "note": "No relation to our Claes. Brings good questions.",
+    "last": "2026-05-21"
+   },
+   "history": [
+    {
+     "event": "Book evening on port cities",
+     "date": "2026-05-21",
+     "outcome": "came"
+    }
+   ],
+   "found_at": 26,
+   "found_by": "your network",
+   "flags": [
+    "speaks Dutch"
+   ],
+   "replaces": null
+  },
+  {
+   "id": "marrowby",
+   "name": "Ezekiel Marrowby",
+   "title": "Mr",
+   "role": "Author",
+   "org": "Independent",
+   "city": "Gloucester",
+   "region": "Massachusetts",
+   "lat": 42.6159,
+   "lon": -70.662,
+   "kind": "artist_writer",
+   "verdict": "yes",
+   "reason": "Wrote a recent book on working waterfronts and what new industry changes.",
+   "link": "His book has a chapter on the Antwerp docks.",
+   "local": true,
+   "facts": [
+    {
+     "says": "He wrote a book on working waterfronts.",
+     "quote": "Ezekiel Marrowby's The Last Working Quay follows five harbours through a decade of change.",
+     "source": {
+      "name": "Saltbox Press catalogue",
+      "url": "https://saltboxpress.example.com/last-working-quay",
+      "date": "2025-10-01"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "One chapter is set in Antwerp.",
+     "quote": "The fourth chapter moves to Antwerp, where the author spent a winter among crane drivers.",
+     "source": {
+      "name": "Cape Ann Courier",
+      "url": "https://capeanncourier.example.com/books/marrowby",
+      "date": "2025-11-09"
+     },
+     "state": "one source"
+    }
+   ],
+   "known": null,
+   "history": [
+    {
+     "event": "Book evening on port cities",
+     "date": "2026-05-21",
+     "outcome": "spoke"
+    }
+   ],
+   "found_at": 67,
+   "found_by": "web research",
+   "flags": [],
+   "replaces": "adebayo-claes"
+  },
+  {
+   "id": "brennan-matsuda",
+   "name": "Odalys Brennan-Matsuda",
+   "title": "Ms",
+   "role": "Poet",
+   "org": "Independent",
+   "city": "New London",
+   "region": "Connecticut",
+   "lat": 41.3557,
+   "lon": -72.0995,
+   "kind": "artist_writer",
+   "verdict": "partly",
+   "reason": "Writes about harbour life. Lives two hours away and rarely travels in winter.",
+   "link": null,
+   "local": false,
+   "facts": [
+    {
+     "says": "Her latest collection is about harbours.",
+     "quote": "The poems in Slack Water return again and again to the piers of New London.",
+     "source": {
+      "name": "Saltbox Press catalogue",
+      "url": "https://saltboxpress.example.com/slack-water",
+      "date": "2024-04-12"
+     },
+     "state": "confirmed"
+    },
+    {
+     "says": "She seldom reads away from home in winter.",
+     "quote": "I keep the winters for writing and do my readings once the roads are clear.",
+     "source": {
+      "name": "Little Harbour Review",
+      "url": "https://littleharbourreview.example.org/brennan-matsuda",
+      "date": "2024-12-03"
+     },
+     "state": "not confirmed"
+    }
+   ],
+   "known": null,
+   "history": [],
+   "found_at": 115,
+   "found_by": "people search",
+   "flags": [],
+   "replaces": null
+  }
+ ],
+ "colleagues": [
+  {
+   "id": "maes",
+   "name": "Liesbet Maes-Verhulst",
+   "role": "Economic representative",
+   "until": "August 2027"
+  },
+  {
+   "id": "wouters",
+   "name": "Sander Wouters",
+   "role": "Communications officer",
+   "until": "June 2027"
+  },
+  {
+   "id": "claes-d",
+   "name": "Dries Claes",
+   "role": "Science and technology attaché",
+   "until": "September 2028"
+  },
+  {
+   "id": "goossens",
+   "name": "Nadia Goossens-Amrani",
+   "role": "Protocol officer",
+   "until": "March 2027"
+  }
+ ],
+ "past_events": [
+  {
+   "id": "clean-energy-2024",
+   "title": "Autumn dinner on clean energy",
+   "date": "2024-11-20",
+   "place": "Residence, New York",
+   "guests": 11
+  },
+  {
+   "id": "trade-week-2025",
+   "title": "Reception for the Flemish trade week",
+   "date": "2025-05-14",
+   "place": "Harbour Room, Boston",
+   "guests": 84
+  },
+  {
+   "id": "dredging-2025",
+   "title": "Lunch on dredging and coastal defence",
+   "date": "2025-10-08",
+   "place": "Private room, Providence",
+   "guests": 16
+  },
+  {
+   "id": "research-2026",
+   "title": "Evening on maritime research",
+   "date": "2026-03-19",
+   "place": "Faculty club, Cambridge",
+   "guests": 42
+  },
+  {
+   "id": "port-books-2026",
+   "title": "Book evening on port cities",
+   "date": "2026-05-21",
+   "place": "Reading room, Boston",
+   "guests": 37
+  }
+ ],
+ "old_list": [
+  {
+   "row": 2,
+   "name": "Marisela Thibodeaux-Arruda",
+   "title": "Ms",
+   "organisation": "Buzzards Reach Harbour Authority",
+   "city": "New Bedford",
+   "email": "director@buzzardsreach-harbour.example.org",
+   "remark": "met at trade week"
+  },
+  {
+   "row": 3,
+   "name": "Cornelius Amankwah",
+   "title": "Dr",
+   "organisation": "Salem Sound Port Commission",
+   "city": "Salem",
+   "email": "c.amankwah@salemsound-port.example.org",
+   "remark": ""
+  },
+  {
+   "row": 4,
+   "name": "Ingrid Oyelaran-Shaw",
+   "title": "Ms",
+   "organisation": "Northquay Offshore",
+   "city": "Boston",
+   "email": "ingrid.os@northquay.example.com",
+   "remark": "key contact!!"
+  },
+  {
+   "row": 5,
+   "name": "Tobias Achebe-Fontaine",
+   "title": "Mr",
+   "organisation": "South Coast Port Council",
+   "city": "Fall River",
+   "email": "tobias@southcoast-council.example.org",
+   "remark": ""
+  },
+  {
+   "row": 6,
+   "name": "Delphine Arsenault-Koh",
+   "title": "Ms",
+   "organisation": "The Tidewater Ledger",
+   "city": "Boston",
+   "email": "darsenault@tidewaterledger.example.com",
+   "remark": "press - ask S."
+  },
+  {
+   "row": 7,
+   "name": "Lucinda Pimentel",
+   "title": "Ms",
+   "organisation": "Commonwealth Office of Harbour Economy",
+   "city": "Boston",
+   "email": "lucinda.pimentel@harbour-economy.example.org",
+   "remark": "invite early"
+  },
+  {
+   "row": 8,
+   "name": "Pimentel Declan",
+   "title": "Mr",
+   "organisation": "Cape Ann Marine Terminal",
+   "city": "Gloucester",
+   "email": "dpimentel@capeann-terminal.example.com",
+   "remark": ""
+  },
+  {
+   "row": 9,
+   "name": "Joris Van Hauwermeiren",
+   "title": "Dr",
+   "organisation": "",
+   "city": "Falmouth",
+   "email": "joris.vh@mail.example.net",
+   "remark": "PhD Ghent??"
+  },
+  {
+   "row": 10,
+   "name": "Wilhelmina Ashgrove-Tan",
+   "title": "Ms",
+   "organisation": "Longswell Renewables",
+   "city": "Cambridge",
+   "email": "w.ashgrove@longswell.example.com",
+   "remark": "came 2024"
+  },
+  {
+   "row": 11,
+   "name": "Benedikt Obi-Larsen",
+   "title": "Mr",
+   "organisation": "Tern Ridge Energy",
+   "city": "Providence",
+   "email": "bobi@ternridge.example.com",
+   "remark": ""
+  },
+  {
+   "row": 12,
+   "name": "Rosalind Ketteridge",
+   "title": "Professor",
+   "organisation": "Pellingham University",
+   "city": "Boston",
+   "email": "r.ketteridge@pellingham.example.org",
+   "remark": "dean's office books diary"
+  },
+  {
+   "row": 13,
+   "name": "Rosalind Ketridge",
+   "title": "Prof.",
+   "organisation": "Pellingham Univ.",
+   "city": "Boston",
+   "email": "",
+   "remark": "from business card"
+  },
+  {
+   "row": 14,
+   "name": "Mateo Ibarra-Sinclair",
+   "title": "Mr",
+   "organisation": "Cranmere Institute of Marine Engineering",
+   "city": "Cambridge",
+   "email": "mibarra@cranmere.example.org",
+   "remark": ""
+  },
+  {
+   "row": 15,
+   "name": "Anneliese Grootaert",
+   "title": "Ms",
+   "organisation": "Flemish-American Maritime Circle",
+   "city": "Boston",
+   "email": "anneliese@maritime-circle.example.org",
+   "remark": "volunteer, very helpful"
+  },
+  {
+   "row": 16,
+   "name": "Kwabena Forsythe",
+   "title": "Mr",
+   "organisation": "Saltmarsh Point Terminal Company",
+   "city": "Quincy",
+   "email": "kforsythe@saltmarsh-terminal.example.com",
+   "remark": ""
+  },
+  {
+   "row": 17,
+   "name": "Gwendolyn Sato-Mercer",
+   "title": "Ms",
+   "organisation": "Narrows Bay Port Corporation",
+   "city": "Providence",
+   "email": "gsato@narrowsbay-port.example.org",
+   "remark": "CEO - top table"
+  },
+  {
+   "row": 18,
+   "name": "Leopold Brannigan",
+   "title": "Mr",
+   "organisation": "Casco Pier Trust",
+   "city": "Portland",
+   "email": "lbrannigan@cascopier-trust.example.org",
+   "remark": ""
+  },
+  {
+   "row": 19,
+   "name": "Augustin Fairweather",
+   "title": "Professor",
+   "organisation": "Cranmere Institute of Marine Engineering",
+   "city": "Cambridge",
+   "email": "afairweather@cranmere.example.org",
+   "remark": "always comes"
+  },
+  {
+   "row": 20,
+   "name": "J. Morrow",
+   "title": "",
+   "organisation": "Atlantic Wind Group",
+   "city": "New York",
+   "email": "jm@windgroup.example.net",
+   "remark": "card from reception"
+  },
+  {
+   "row": 21,
+   "name": "Priscilla Vantongeren",
+   "title": "Ms",
+   "organisation": "Harbor Link LLC",
+   "city": "Boston",
+   "email": "priscilla@harborlink.example.com",
+   "remark": "??"
+  }
+ ],
+ "old_list_check": [
+  {
+   "row": 2,
+   "state": "right",
+   "field": null,
+   "now": null,
+   "because": "Still executive director.",
+   "source": {
+    "name": "Harbour authority board page",
+    "url": "https://buzzardsreach-harbour.example.org/board",
+    "date": "2026-10-02"
+   },
+   "replacement": null
+  },
+  {
+   "row": 3,
+   "state": "fixed",
+   "field": "title",
+   "now": "Mr",
+   "because": "The commission writes Mr. No doctorate found.",
+   "source": {
+    "name": "Commission meeting minutes",
+    "url": "https://salemsound-port.example.org/minutes/2026-11",
+    "date": "2026-11-10"
+   },
+   "replacement": null
+  },
+  {
+   "row": 4,
+   "state": "changed",
+   "field": "organisation",
+   "now": "Greyseal Wind",
+   "because": "Joined Greyseal Wind in March 2026.",
+   "source": {
+    "name": "Greyseal Wind news",
+    "url": "https://greysealwind.example.com/news/oyelaran-shaw",
+    "date": "2026-03-02"
+   },
+   "replacement": null
+  },
+  {
+   "row": 5,
+   "state": "changed",
+   "field": "organisation",
+   "now": "South Coast Regional Planning Compact",
+   "because": "The council was renamed in January 2025.",
+   "source": {
+    "name": "Compact newsletter",
+    "url": "https://southcoast-compact.example.org/newsletter/2025-01",
+    "date": "2025-01-10"
+   },
+   "replacement": null
+  },
+  {
+   "row": 6,
+   "state": "right",
+   "field": null,
+   "now": null,
+   "because": "Still covers ports for the Ledger.",
+   "source": {
+    "name": "Ledger staff page",
+    "url": "https://tidewaterledger.example.com/staff/arsenault-koh",
+    "date": "2026-10-01"
+   },
+   "replacement": null
+  },
+  {
+   "row": 7,
+   "state": "right",
+   "field": null,
+   "now": null,
+   "because": "Still undersecretary.",
+   "source": {
+    "name": "Office press release",
+    "url": "https://harbour-economy.example.org/releases/round-two",
+    "date": "2026-10-16"
+   },
+   "replacement": null
+  },
+  {
+   "row": 8,
+   "state": "fixed",
+   "field": "name",
+   "now": "Declan Pimentel",
+   "because": "First and last name were swapped.",
+   "source": {
+    "name": "Cape Ann Courier",
+    "url": "https://capeanncourier.example.com/first-lift",
+    "date": "2026-07-21"
+   },
+   "replacement": null
+  },
+  {
+   "row": 9,
+   "state": "fixed",
+   "field": "organisation",
+   "now": "Woods Neck Oceanographic Laboratory",
+   "because": "Empty in the list. Found on the staff page.",
+   "source": {
+    "name": "Laboratory staff page",
+    "url": "https://woodsneck-lab.example.org/staff/van-hauwermeiren",
+    "date": "2026-05-30"
+   },
+   "replacement": null
+  },
+  {
+   "row": 10,
+   "state": "right",
+   "field": null,
+   "now": null,
+   "because": "Still listed as finance director.",
+   "source": {
+    "name": "Longswell leadership page",
+    "url": "https://longswell.example.com/leadership",
+    "date": "2026-09-12"
+   },
+   "replacement": null
+  },
+  {
+   "row": 11,
+   "state": "right",
+   "field": null,
+   "now": null,
+   "because": "Still listed as general counsel.",
+   "source": {
+    "name": "Tern Ridge team page",
+    "url": "https://ternridge.example.com/team",
+    "date": "2026-08-20"
+   },
+   "replacement": null
+  },
+  {
+   "row": 12,
+   "state": "right",
+   "field": null,
+   "now": null,
+   "because": "Still dean of engineering.",
+   "source": {
+    "name": "Pellingham faculty page",
+    "url": "https://pellingham.example.org/people/ketteridge",
+    "date": "2026-08-28"
+   },
+   "replacement": null
+  },
+  {
+   "row": 13,
+   "state": "duplicate",
+   "field": "name",
+   "now": "Rosalind Ketteridge",
+   "because": "Same person as row 12, spelled differently.",
+   "source": null,
+   "replacement": null
+  },
+  {
+   "row": 14,
+   "state": "right",
+   "field": null,
+   "now": null,
+   "because": "Still directs industry partnerships.",
+   "source": {
+    "name": "Cranmere staff directory",
+    "url": "https://cranmere.example.org/staff/ibarra-sinclair",
+    "date": "2026-09-01"
+   },
+   "replacement": null
+  },
+  {
+   "row": 15,
+   "state": "right",
+   "field": null,
+   "now": null,
+   "because": "Still secretary of the circle.",
+   "source": {
+    "name": "Circle committee page",
+    "url": "https://maritime-circle.example.org/committee",
+    "date": "2026-07-04"
+   },
+   "replacement": null
+  },
+  {
+   "row": 16,
+   "state": "right",
+   "field": null,
+   "now": null,
+   "because": "Still chief executive.",
+   "source": {
+    "name": "Company news",
+    "url": "https://saltmarsh-terminal.example.com/news/2026-outlook",
+    "date": "2026-01-09"
+   },
+   "replacement": null
+  },
+  {
+   "row": 17,
+   "state": "changed",
+   "field": "organisation",
+   "now": "Northquay Offshore",
+   "because": "Left the port for a developer in 2026.",
+   "source": {
+    "name": "Bay Business Record",
+    "url": "https://baybusinessrecord.example.com/people/sato-mercer",
+    "date": "2026-04-02"
+   },
+   "replacement": "vasquez-lindqvist"
+  },
+  {
+   "row": 18,
+   "state": "left",
+   "field": "organisation",
+   "now": "Retired",
+   "because": "Retired in summer 2025.",
+   "source": {
+    "name": "Trust annual letter",
+    "url": "https://cascopier-trust.example.org/letter-2025",
+    "date": "2025-12-19"
+   },
+   "replacement": "amankwah"
+  },
+  {
+   "row": 19,
+   "state": "died",
+   "field": "name",
+   "now": null,
+   "because": "Died in February 2026. Remove before any mailing.",
+   "source": {
+    "name": "Cranmere Institute obituary",
+    "url": "https://cranmere.example.org/news/fairweather-obituary",
+    "date": "2026-02-09"
+   },
+   "replacement": "delacroix-hale"
+  },
+  {
+   "row": 20,
+   "state": "not found",
+   "field": null,
+   "now": null,
+   "because": "No person or organisation matched these details.",
+   "source": null,
+   "replacement": null
+  },
+  {
+   "row": 21,
+   "state": "not found",
+   "field": null,
+   "now": null,
+   "because": "No current trace of her or the firm.",
+   "source": null,
+   "replacement": null
+  }
+ ],
+ "progress": [
+  {
+   "at": 2,
+   "text": "Reading the question and the five past events of your office"
+  },
+  {
+   "at": 6,
+   "text": "Searching for people who run ports within reach of Boston"
+  },
+  {
+   "at": 12,
+   "text": "Checking your old guest list against what is public today"
+  },
+  {
+   "at": 24,
+   "text": "Looking for wind developers with projects that need a port"
+  },
+  {
+   "at": 37,
+   "text": "Reading the board page of the harbour authority in New Bedford"
+  },
+  {
+   "at": 55,
+   "text": "Reading the staff pages of two institutes for researchers on quays"
+  },
+  {
+   "at": 79,
+   "text": "Looking for public officials who fund or permit port works"
+  },
+  {
+   "at": 101,
+   "text": "Checking which reporters and writers have covered working harbours lately"
+  },
+  {
+   "at": 131,
+   "text": "Checking job changes and departures among the people found"
+  },
+  {
+   "at": 158,
+   "text": "Looking for reasons not to invite, such as an open tender"
+  }
+ ]
+}

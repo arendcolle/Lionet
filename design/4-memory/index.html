@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lionet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;1,400&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="room" data-stage="first">
+  <section class="side" aria-label="Answer and desk">
+    <header class="top">
+      <p class="mark">Lionet</p>
+      <nav id="nav" aria-label="Main"></nav>
+    </header>
+    <div id="answer">
+      <h1 id="big" aria-live="polite" tabindex="-1"></h1>
+      <p id="small"></p>
+    </div>
+    <div id="desk"></div>
+    <div id="bar"></div>
+    <div id="last" role="status"></div>
+  </section>
+  <section class="cabinet" aria-label="The drawer">
+    <div class="stage" id="stage">
+      <div class="well" aria-hidden="true"></div>
+      <ol class="stack" id="stack"></ol>
+      <div id="question"></div>
+    </div>
+    <p id="down"></p>
+    <div class="front" id="front">
+      <div class="lip" aria-hidden="true"></div>
+      <button type="button" class="fold" id="fold" data-do="fold"></button>
+      <p class="holder" id="holder"></p>
+      <form id="ask" data-form="say"><label for="say" class="hide">Ask the drawer</label><input id="say" autocomplete="off" spellcheck="false" placeholder="A name, a year, regrets"><button>Ask</button></form>
+      <p id="lost" role="status"></p>
+      <div id="keys" role="toolbar" aria-label="Which cards should stand up?"></div>
+    </div>
+  </section>
+</main>
+<footer id="line" hidden></footer>
+<div id="paper" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
