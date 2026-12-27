@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from lionet import deepen
 from lionet import evidence as ev
-from lionet import identity, importer, network, orgs, parse, rank
+from lionet import guests, identity, importer, network, orgs, parse, rank
 from lionet.contracts import (
     AsideGroup,
     Candidate,
@@ -27,6 +27,7 @@ from lionet.contracts import (
     Event,
     FactGroup,
     FoldView,
+    GuestFacts,
     Identifier,
     ImportPreview,
     ImportRow,
@@ -934,7 +935,8 @@ def card_view(store: Store, search: Search, candidate: Candidate, view: PersonVi
     shown = view.model_copy(update={"place": None}) if line else view
     base = {"key": candidate.person_id, "section": candidate.section, "reason": reason, "fit": fit,
             "person": shown, "aside_line": line, "old_year": old,
-            "why": next((why for p, why in store.last_fit(search.id).reasons.items() if p in candidate.person_ids), None)}
+            "why": next((why for p, why in store.last_fit(search.id).reasons.items() if p in candidate.person_ids), None),
+            "asked_before": guests.asked_before(store, identity.on_card(store, candidate), today)}
     event = latest(store, view.person_id)
     if skipped:
         undo = LastView(event_id=event.id, kind="skip", words=DONE["skip"]) if event and event.kind == "skip" else None
@@ -951,6 +953,33 @@ def card_view(store: Store, search: Search, candidate: Candidate, view: PersonVi
 def card(store: Store, search: Search, candidate: Candidate, today: date) -> CardView:
     """The card of one candidate, as the results page shows it."""
     return card_view(store, search, candidate, candidate_view(store, candidate, today), is_skipped(store, candidate), today)
+
+
+def job_source(store: Store, candidate: Candidate) -> ClaimView | None:
+    """The newest claim on what the candidate does, for a card without a reason line."""
+    claim = newest([c for c in store.claims_of(identity.on_card(store, candidate)) if c.kind in ("role", "affiliation")])
+    return claim_view(claim, store.get_sources([claim.source_id])[claim.source_id], None) if claim else None
+
+
+def checked_people(store: Store, search: Search, today: date) -> list[GuestFacts]:
+    """The search's kept people with a verdict of the check, in list order, with the facts and the source of their cards.
+
+    Nobody for a search that was checked without reasons, because a guest list says why it names someone.
+    """
+    checked = store.last_fit(search.id)
+    found: dict[str, GuestFacts] = {}
+    for candidate in store.list_candidates(search.id, kept_only=True) if checked.whole else []:
+        key = next((p for p in candidate.person_ids if p in checked.verdicts), None)
+        view = candidate_view(store, candidate, today) if key else None
+        if view is None or view.person_id in found:
+            continue
+        cite = view.evidence or job_source(store, candidate)
+        found[view.person_id] = GuestFacts(
+            person_id=view.person_id, rank=len(found) + 1, fit=checked.verdicts[key], reason=checked.reasons.get(key, ""),
+            role=view.role, employer=view.employer, place=view.place, lat=view.lat, lon=view.lon,
+            tie=view.tie if search.chips and search.chips.tie else None, source=cite.source if cite else None,
+            source_href=cite.href if cite else None, source_date=cite.date if cite else None)
+    return list(found.values())
 
 
 def why_view(store: Store, search: Search, candidate: Candidate, today: date) -> WhyView:

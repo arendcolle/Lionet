@@ -157,12 +157,14 @@ def with_back(href: str, back: str | None) -> str:
 
 def person_card(view: PersonView, search_id: str | None = None, acts: object = None, card_id: str | None = None,
                 reason: ReasonView | None = None, fit: str | None = None, shown: int = RESULTS_STEP,
-                back: str | None = None, aside: ReasonView | None = None, old: int | None = None) -> Safe:
+                back: str | None = None, aside: ReasonView | None = None, old: int | None = None,
+                asked: str | None = None) -> Safe:
     """The person's card: the name linking to their page, role and place, the line that set the person aside, the
     reason line, the tie and place line, the old-record line and the combined line.
 
     search_id is the search the card shows on and shown its shown count, which the Person page links back to; acts
-    follow the combined line; back is the page the source links return to; old is the year of an old first record.
+    follow the combined line; back is the page the source links return to; old is the year of an old first record;
+    asked is the last event they were asked for.
     """
     key = card_id.removeprefix("card-") if card_id else None
     href = person_href(view.person_id, search_id, shown, key, "card")
@@ -179,6 +181,7 @@ def person_card(view: PersonView, search_id: str | None = None, acts: object = N
         h.p(fit, class_="lionet-card__fit text-small") if fit else None,
         h.p(before, h.span(str(old), class_="text-year"), after, class_="lionet-card__fit text-small") if old else None,
         combined,
+        h.p(asked, class_="lionet-card__reason text-strong") if asked else None,
         acts,
         class_="lionet-card", id=card_id, data_person=view.person_id,
     )
@@ -259,7 +262,7 @@ def result_card(card: CardView, search_id: str, here: str, shown: int = RESULTS_
                 undo_form(card.undo_event, done, "lionet-card__acts", anchored) if card.undo_event
                 else h.div(done, class_="lionet-card__acts")]
     return person_card(view, search_id, acts, card_id, card.reason, card.fit, shown, anchored, card.aside_line,
-                       card.old_year)
+                       card.old_year, card.asked_before)
 
 
 def network_href(flt: NetworkFilter, limit: int = NETWORK_STEP, view: str = "list", path: str = "/people") -> str:

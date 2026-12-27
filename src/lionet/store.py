@@ -7,13 +7,14 @@ import threading
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import get_args
 
 from lionet import db, identity
 from lionet.contracts import (
     CONTRACTS_VERSION,
+    AskedBefore,
     Candidate,
     CardFit,
     ChipOrigin,
@@ -23,6 +24,11 @@ from lionet.contracts import (
     Event,
     EventKind,
     FitOut,
+    Guest,
+    GuestChange,
+    GuestFacts,
+    GuestList,
+    GuestStatus,
     Identifier,
     IdentifierScheme,
     ImportRecord,
@@ -52,6 +58,7 @@ PERSON_COLUMNS = list(Person.model_fields)
 SOURCE_COLUMNS = list(Source.model_fields)
 CLAIM_COLUMNS = [*(c for c in Claim.model_fields if c != "years"), "years_json"]
 ORG_COLUMNS = list(Org.model_fields)
+GUEST_COLUMNS = list(GuestFacts.model_fields)
 EVENT_KINDS = get_args(EventKind)
 EVENT_COLUMNS = [*(c for c in Event.model_fields if c != "detail"), "detail_json"]
 # Contact claims never make a person a search hit.
@@ -969,3 +976,81 @@ class Store:
             "confirmed_at = COALESCE(?, confirmed_at) WHERE id = ?",
             (status, json.dumps(summary) if summary is not None else None, _iso(confirmed_at), import_id),
         )
+
+    # Guest lists: an event, its guests with a status, the changes of that status and the searches that fed it.
+    def add_guest_list(self, found: GuestList) -> None:
+        row = found.model_dump(mode="json") | {"created_at": _iso(found.created_at)}
+        self.conn.execute(
+            f"INSERT INTO guest_lists ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values()))
+
+    def guest_lists(self) -> list[GuestList]:
+        """Every guest list, the latest event first."""
+        rows = self.conn.execute("SELECT * FROM guest_lists ORDER BY day DESC, created_at DESC")
+        return [GuestList.model_validate(dict(r)) for r in rows]
+
+    def get_guest_list(self, list_id: str) -> GuestList | None:
+        row = self.conn.execute("SELECT * FROM guest_lists WHERE id = ?", (list_id,)).fetchone()
+        return GuestList.model_validate(dict(row)) if row else None
+
+    def delete_guest_list(self, list_id: str) -> None:
+        """Delete the list; its guests, their changes and its links to searches go with it."""
+        self.conn.execute("DELETE FROM guest_lists WHERE id = ?", (list_id,))
+
+    def delete_guest_lists_past(self, today: date) -> int:
+        """Delete every list whose keep_until is before today; returns how many."""
+        return self.conn.execute("DELETE FROM guest_lists WHERE keep_until < ?", (today.isoformat(),)).rowcount
+
+    def add_guests(self, list_id: str, people: list[GuestFacts]) -> None:
+        self.conn.executemany(
+            f"INSERT INTO guests (list_id, {', '.join(GUEST_COLUMNS)}) VALUES (?, {', '.join('?' * len(GUEST_COLUMNS))})",
+            [(list_id, *(getattr(p, c) for c in GUEST_COLUMNS)) for p in people])
+
+    def guests_of(self, list_id: str) -> list[Guest]:
+        """The list's guests by rank, under the name and with the skip of the person each record is merged into now."""
+        history: dict[str, list[GuestChange]] = {}
+        for r in self.conn.execute("SELECT id, person_id, at, before, after FROM guest_changes "
+                                   "WHERE list_id = ? AND undone_at IS NULL ORDER BY at, rowid", (list_id,)):
+            history.setdefault(r["person_id"], []).append(GuestChange.model_validate(dict(r)))
+        rows = self.conn.execute(
+            f"SELECT {', '.join(f'g.{c}' for c in GUEST_COLUMNS)}, g.status, g.in_place_of, g.chosen, "
+            "COALESCE(m.display_name, p.display_name) AS name, "
+            "COALESCE(m.list_status, p.list_status) = 'skipped' AS skipped "
+            "FROM guests g JOIN persons p ON p.id = g.person_id LEFT JOIN persons m ON m.id = p.merged_into "
+            "WHERE g.list_id = ? ORDER BY g.rank", (list_id,))
+        return [Guest.model_validate(dict(r) | {"history": history.get(r["person_id"], [])}) for r in rows]
+
+    def set_guest(self, list_id: str, person_id: str, status: GuestStatus, in_place_of: str | None, chosen: str | None) -> None:
+        self.conn.execute("UPDATE guests SET status = ?, in_place_of = ?, chosen = ? WHERE list_id = ? AND person_id = ?",
+                          (status, in_place_of, chosen, list_id, person_id))
+
+    def add_guest_change(self, list_id: str, change: GuestChange) -> None:
+        self.conn.execute("INSERT INTO guest_changes (id, list_id, person_id, at, before, after) VALUES (?, ?, ?, ?, ?, ?)",
+                          (change.id, list_id, change.person_id, _iso(change.at), change.before, change.after))
+
+    def undo_guest_change(self, change_id: str, at: datetime) -> None:
+        self.conn.execute("UPDATE guest_changes SET undone_at = ? WHERE id = ?", (_iso(at), change_id))
+
+    def asked_before(self, person_ids: list[str], today: date) -> list[AskedBefore]:
+        """The events kept today that any of the people, or a record merged with them, was asked for, the latest first."""
+        rows = self.conn.execute(
+            "WITH whole AS (SELECT COALESCE(merged_into, id) AS id FROM persons WHERE id IN (SELECT value FROM json_each(?))) "
+            "SELECT DISTINCT l.id, l.title, l.day, g.status FROM guests g JOIN persons p ON p.id = g.person_id "
+            "JOIN guest_lists l ON l.id = g.list_id "
+            "WHERE g.status != 'to_ask' AND l.keep_until >= ? AND COALESCE(p.merged_into, p.id) IN (SELECT id FROM whole) "
+            "ORDER BY l.day DESC, l.created_at DESC", (json.dumps(person_ids), today.isoformat()))
+        return [AskedBefore(list_id=r["id"], title=r["title"], day=r["day"], status=r["status"]) for r in rows]
+
+    def add_guest_search(self, list_id: str, search_id: str) -> None:
+        self.conn.execute("INSERT OR IGNORE INTO guest_searches (list_id, search_id) VALUES (?, ?)", (list_id, search_id))
+
+    def guest_searches(self, list_id: str) -> list[Search]:
+        """The further searches staff started for the list, the newest first."""
+        rows = self.conn.execute("SELECT s.* FROM guest_searches g JOIN searches s ON s.id = g.search_id "
+                                 "WHERE g.list_id = ? ORDER BY s.created_at DESC", (list_id,))
+        return [self._search(r) for r in rows]
+
+    def guest_list_of(self, search_id: str) -> GuestList | None:
+        """The guest list staff started this further search for, if any."""
+        row = self.conn.execute("SELECT l.* FROM guest_searches g JOIN guest_lists l ON l.id = g.list_id WHERE g.search_id = ?",
+                                (search_id,)).fetchone()
+        return GuestList.model_validate(dict(row)) if row else None

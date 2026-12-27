@@ -1,0 +1,102 @@
+/* The events pages and the record to print. */
+.lionet-event > *, .lionet-record > * { max-width: 896px; }
+.lionet-event__title { margin: 0 0 var(--space-1); font: 600 28px/34px var(--font-serif); overflow-wrap: anywhere; }
+.lionet-event__head p { margin: 0; }
+.lionet-event__from { margin: var(--space-1) 0 0; color: var(--muted); overflow-wrap: anywhere; }
+
+/* The places: a filled one is solid, an asked one outlined, an open one dashed. */
+.lionet-seats { list-style: none; counter-reset: seat; display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: var(--space-2); margin: var(--space-6) 0 var(--space-3); padding: 0; }
+.lionet-seat { counter-increment: seat; display: flex; flex-direction: column; min-height: 76px; padding: var(--space-2) var(--space-3); border: 1px solid var(--field); border-radius: var(--radius-lg); background: var(--raised); }
+.lionet-seat::before { content: counter(seat); color: var(--muted); font: 400 13px/1.4 var(--font-mono); }
+.lionet-seat__name { overflow-wrap: anywhere; }
+.lionet-seat .text-small { color: var(--muted); }
+.lionet-seat--yes, .lionet-seat--came { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.lionet-seat--yes::before, .lionet-seat--came::before, .lionet-seat--yes .text-small, .lionet-seat--came .text-small { color: var(--on-accent); }
+.lionet-seat--open { border-style: dashed; background: transparent; }
+.lionet-seat--open .lionet-seat__name { color: var(--muted); font-weight: 400; }
+
+.lionet-event__counts { margin: 0; }
+.lionet-event__rate { margin: var(--space-1) 0 0; max-width: var(--measure); }
+.lionet-event__last { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); align-items: baseline; margin-top: var(--space-3); scroll-margin-top: var(--space-6); }
+.lionet-event__last:focus { outline: none; }
+.lionet-event > section { margin-top: var(--space-8); }
+.lionet-event .lionet-section { color: var(--ink); }
+.lionet-event .lionet-section span { color: var(--muted); }
+.lionet-event__short { margin: var(--space-3) 0 0; }
+
+/* A person: what they do and why, with the buttons beside it. */
+.lionet-guests { list-style: none; margin: 0; padding: 0; }
+.lionet-guest { display: flex; gap: var(--space-4) var(--space-6); justify-content: space-between; align-items: flex-start; padding: var(--space-4) 0; border-top: 1px solid var(--rule); }
+.lionet-guest:last-child { border-bottom: 1px solid var(--rule); }
+.lionet-guest__main { flex: 1; min-width: 0; max-width: var(--measure); overflow-wrap: anywhere; }
+.lionet-guest__main p { margin: 0; }
+.lionet-guest__main .lionet-guest__top { color: var(--muted); }
+.lionet-guest__main .lionet-guest__why { margin-top: var(--space-2); }
+.lionet-guest__main .lionet-guest__reason { margin-top: var(--space-2); }
+.lionet-guest__main .lionet-guest__why + .lionet-guest__reason { margin-top: var(--space-1); color: var(--muted); }
+.lionet-guest__main .lionet-guest__before { margin-top: var(--space-2); }
+.lionet-event__answered .lionet-guest__main .lionet-guest__reason, .lionet-event__answered .lionet-guest__main .lionet-guest__why { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.lionet-guest__acts { display: flex; flex: none; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: flex-end; }
+.lionet-guest__undo { padding: 0 var(--space-1); }
+
+.lionet-event__rest { margin-top: var(--space-8); }
+.lionet-event__rest > .lionet-aside > form { margin-top: var(--space-2); }
+.lionet-event__more { max-width: var(--measure); padding-bottom: var(--space-3); }
+.lionet-event__more .lionet-input { max-height: none; margin: var(--space-2) 0 var(--space-3); }
+.lionet-event__searches { list-style: none; margin: 0 0 var(--space-4); padding: 0; }
+.lionet-event__searches li { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); justify-content: space-between; align-items: center; padding: var(--space-3) 0; border-top: 1px solid var(--rule); }
+.lionet-event__searches li > a { flex: 1 1 280px; overflow-wrap: anywhere; }
+.lionet-event__delete { margin-top: var(--space-1); color: var(--failed); border-color: var(--failed); }
+.lionet-event__delete + .lionet-field__hint { margin-top: var(--space-2); }
+
+/* The record: one page of A4 for an event of about ten places. */
+.lionet-record__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-5); margin: var(--space-4) 0 var(--space-5); }
+.lionet-record__facts dt { color: var(--muted); }
+.lionet-record__facts dd { margin: 0; overflow-wrap: anywhere; }
+.lionet-record__table { width: 100%; border-collapse: collapse; }
+.lionet-record .lionet-record__table :is(th, td) { padding: var(--space-2) var(--space-4) var(--space-2) 0; border: 0; border-top: 1px solid var(--rule); color: var(--ink); font-size: 13px; line-height: 1.4; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.lionet-record .lionet-record__table thead th { border-top: 0; color: var(--muted); font-weight: 500; }
+.lionet-record .lionet-record__table tbody th { width: 24%; font-weight: 600; }
+.lionet-record__table td:nth-child(2) { width: 17%; }
+.lionet-record__table td:nth-child(4) { width: 19%; }
+.lionet-record__job { display: block; color: var(--muted); font-weight: 400; }
+.lionet-record__chosen { color: var(--muted); }
+.lionet-record__heading { margin: var(--space-6) 0 var(--space-2); font: 600 15px/1.4 var(--font-sans); }
+.lionet-record__rest { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: var(--space-6); font-size: 13px; line-height: 1.4; }
+.lionet-record__rest li { break-inside: avoid; padding-bottom: var(--space-2); overflow-wrap: anywhere; }
+.lionet-record__foot { margin-top: var(--space-6); color: var(--muted); font-size: 13px; }
+
+@media (max-width: 899px) {
+  .lionet-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lionet-guest { flex-direction: column; }
+  .lionet-guest__acts { justify-content: flex-start; }
+  .lionet-record__rest { columns: 1; }
+}
+
+/* On a phone each person is a block, in the order of the columns. */
+@media screen and (max-width: 899px) {
+  .lionet-record__table, .lionet-record__table :is(tbody, tr, th, td) { display: block; }
+  .lionet-record__table thead { display: none; }
+  .lionet-record__table tr { padding: var(--space-3) 0; border-top: 1px solid var(--rule); }
+  .lionet-record .lionet-record__table tbody :is(th, td) { width: auto; padding: 0 0 var(--space-1); border: 0; }
+}
+
+@media print {
+  @page { size: A4; margin: 10mm 13mm; }
+  body:has(.lionet-record) { background: none; }
+  body:has(.lionet-record) .lionet-header, .lionet-record .lionet-record__screen { display: none; }
+  .lionet-record > * { max-width: none; }
+  .lionet-header + .lionet-page.lionet-record { padding: 0; border: 0; margin: 0; }
+  .lionet-record .lionet-event__title { font-size: 20px; line-height: 24px; }
+  .lionet-record__facts { margin: 6px 0 10px; gap: 1px 14px; font-size: 11px; line-height: 1.35; }
+  .lionet-record .lionet-record__table :is(th, td) { padding: 3px 10px 3px 0; font-size: 9.5px; line-height: 1.3; }
+  .lionet-record .lionet-record__table tbody th { width: 21%; }
+  .lionet-record__table td:nth-child(2) { width: 15%; }
+  .lionet-record__table td:nth-child(4) { width: 16%; }
+  .lionet-record__table td:nth-child(3) div { display: inline; }
+  .lionet-record__table tr { break-inside: avoid; }
+  .lionet-record__heading { margin: 10px 0 3px; font-size: 11px; break-after: avoid; }
+  .lionet-record .lionet-record__rest { columns: 2; font-size: 9px; line-height: 1.3; }
+  .lionet-record__rest li { padding-bottom: 3px; }
+  .lionet-record__foot { margin: 8px 0 0; font-size: 9px; }
+}
