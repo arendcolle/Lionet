@@ -12,6 +12,7 @@ import httpx
 from pydantic import (
     BaseModel,
     ConfigDict,
+    Field,
     ValidationInfo,
     field_validator,
     model_validator,
@@ -36,7 +37,9 @@ SourceKind = Literal["page", "record", "seed_page", "import", "vendor_record", "
 StepStatus = Literal["running", "ok", "error", "skipped", "interrupted"]
 SearchStatus = Literal["queued", "running", "done", "failed", "interrupted"]
 SearchKind = Literal["search", "job"]
-LaneName = Literal["seeds", "openalex", "web", "web_topic", "scout", "linkedin"]
+LaneName = Literal["seeds", "openalex", "web", "web_topic", "scout", "linkedin", "profiles"]
+# The lanes whose model picked its people on the whole question, which word matching cannot do.
+PICKED_LANES: frozenset[LaneName] = frozenset({"scout", "profiles"})
 ChipOrigin = Literal["parsed", "edited"]
 Depth = Literal["quick"]
 IdentifierScheme = Literal["seed", "openalex", "orcid", "profile_url", "mention", "email", "import"]
@@ -142,6 +145,10 @@ class Chips(Model):
     tie: Chip | None = None
     version: int = 1
     queries: list[WebQuery] = []
+
+
+# What a lane gets that starts before the question is parsed.
+UNPARSED = Chips(version=2)
 
 
 class Search(Model):
@@ -847,6 +854,8 @@ class LaneIn(Model):
     depth: Depth = "quick"
     first_heading: int | None = None
     question: str = ""
+    # The names the first round found, for a second round that looks for others.
+    found: list[str] | None = None
 
 
 class ScoutLead(Model):
@@ -860,6 +869,23 @@ class ScoutLead(Model):
 class ScoutLeads(Model):
     searches: list[str] = []
     people: list[ScoutLead] = []
+
+
+class SearchDescriptions(Model):
+    descriptions: list[str] = Field(min_length=1, max_length=6)
+
+
+class PickedProfile(Model):
+    number: int
+    role: str = ""
+    employer: str = ""
+    place: str = ""
+    belgium: str = ""
+    studied: bool = False
+
+
+class PickedProfiles(Model):
+    people: list[PickedProfile]
 
 
 class LaneOut(Model):
@@ -895,6 +921,8 @@ class RankOut(Model):
 class FitIn(Model):
     question: str
     chips: Chips
+    # Whether a lane still runs, so more people and pages will follow.
+    ahead: bool = False
 
 
 class FitOut(Model):
@@ -918,6 +946,16 @@ class FitAnswer(Model):
 class CheckAnswer(Model):
     fit: FitVerdict
     reason: str = ""
+
+
+class FactsCheck(Model):
+    number: int
+    fit: Literal["yes", "partly", "no", "unsure"]
+    reason: str = ""
+
+
+class FactsAnswer(Model):
+    people: list[FactsCheck]
 
 
 class SaveIn(Model):

@@ -22,14 +22,15 @@ PROMPTS = Path(__file__).parent / "prompts"
 CLI_ENV = ("PATH", "HOME", "USER", "LANG", "TMPDIR")
 TIMEOUT_S = 60
 TIMEOUTS = {"extract": 120, "extract_leads": 120, "scout": 150, "lookup": 150, "extract_person": 120}
-BASES = {"extract_leads": "extract", "extract_person": "extract"}
+BASES = {"extract_leads": "extract", "extract_person": "extract", "check_facts": "check",
+         "research_again": "research"}
 TOOLS = {"scout": "WebSearch", "lookup": "WebSearch"}
 MODEL = "haiku"
 DATA_NAME = re.compile(r"[a-z][a-z_]*")
 
 
 class Agent(NamedTuple):
-    """A task that searches and opens web pages on its own, on a stronger model than MODEL."""
+    """A task on a stronger model than MODEL, with the web tools it may use on its own."""
 
     model: str
     tools: str
@@ -37,8 +38,11 @@ class Agent(NamedTuple):
 
 
 AGENTS = {
-    "research": Agent("opus", "WebSearch,WebFetch", 240),
-    "check": Agent("sonnet", "WebSearch,WebFetch", 120),
+    "research": Agent("opus/low", "WebSearch,WebFetch", 240),
+    "research_again": Agent("opus/low", "WebSearch,WebFetch", 120),
+    "check": Agent("sonnet/low", "WebSearch,WebFetch", 120),
+    "check_facts": Agent("sonnet/low", "", 60),
+    "profiles": Agent("haiku/low", "", 90),
 }
 
 
@@ -116,8 +120,10 @@ class ClaudeCli:
         self.api_key, self.secrets = settings.anthropic_api_key, settings.secrets()
 
     def argv(self, system: str, schema_text: str, tools: str = "", model: str | None = None) -> list[str]:
+        """The call's command line; a model such as "opus/low" also names the effort."""
+        name, _, effort = (model or self.model).partition("/")
         return [
-            "claude", "-p", "--model", model or self.model, "--output-format", "json", f"--json-schema={schema_text}",
+            "claude", "-p", "--model", name, *(["--effort", effort] if effort else []), "--output-format", "json", f"--json-schema={schema_text}",
             f"--tools={tools}", *(["--allowedTools", *tools.split(",")] if tools else []),
             "--setting-sources=", "--strict-mcp-config", "--no-session-persistence",
             f"--system-prompt={system}",

@@ -1,10 +1,13 @@
 """Reciprocal rank fusion over the lane lists and the evidence lists, the order by evidence and the cuts."""
 import math
 import re
+from collections import Counter
+from itertools import groupby
 from typing import NamedTuple
 
 from lionet import evidence, geo, orgs, parse
 from lionet.contracts import (
+    PICKED_LANES,
     Aside,
     Candidate,
     CardFit,
@@ -29,6 +32,7 @@ UNDATED = "undated"
 TOP = 20
 EXEMPT_CAP = 20
 OPENALEX_CAP = 5
+EMPLOYER_CAP = 2
 TIED = ("strong", "medium")
 ROLES = ("met", "unknown", "fails")
 FITS = ("inside", "unknown", "none")
@@ -44,6 +48,8 @@ OLD_YEARS = 60
 RETIRED_YEARS = 45
 # The last tier under each heading, where an old first record sorts.
 LAST_TIER = {1: 2, 2: 4, 3: 6, 4: 7}
+# The parts of order_key that put a person in a tier and at its end; the parts behind them order the people within it.
+SAME_TIER = 6
 
 
 def year(value: str | None) -> int | None:
@@ -286,13 +292,14 @@ def order_key(found: "evidence.Evidence | None", question: Question | None, leve
 
 
 def aside(section: Section, found: "evidence.Evidence | None", question: Question | None,
-          verdict: FitVerdict | None) -> Aside | None:
+          verdict: FitVerdict | None, sure: bool = False) -> Aside | None:
     """Why a person stands outside the open list: outside a required area, abroad under a US place, or a fit check
-    "no". In the network section only a "no" does. None without evidence or on chips stored before version 2."""
+    "no". In the network section only a "no" does, and with sure, when a check on the whole question confirmed others, a
+    "partly" too, since that section opens the page. None without evidence or on chips stored before version 2."""
     if found is None or question is None or question.chips.version < 2:
         return None
     if section == "network":
-        return "unfit" if verdict == "no" else None
+        return "unfit" if verdict == "no" or (sure and verdict == "partly") else None
     place = place_fit(found, question)
     if place == "outside" and parse.place_must(question.chips):
         return "outside"
@@ -387,6 +394,23 @@ def capped(kept: list[Row], question: Question | None) -> list[Row]:
     return kept
 
 
+def spread(kept: list[Row], question: Question | None) -> list[Row]:
+    """Moves the third and later person of one employer behind the others of the same tier, unless the question names an
+    institution: an organizer invites two people of one newspaper, seldom five."""
+    if question is not None and question.chips.institutions:
+        return kept
+    out = []
+    for _, tier_rows in groupby(kept, key=lambda r: r.key[0]):
+        seen: Counter[str] = Counter()
+        first, later = [], []
+        for r in tier_rows:
+            at = r.found.employers if r.found else ()
+            (later if any(seen[e] >= EMPLOYER_CAP for e in at) else first).append(r)
+            seen.update(at)
+        out += first + later
+    return out
+
+
 def over_cap(kept: list[Row], question: Question | None) -> set[int]:
     """The indexes of the people past the first HEADING_CAP of each heading in CAPPED; none on chips before version 2."""
     if question is None or question.chips.version < 2:
@@ -416,6 +440,9 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
     Kept people set aside stand after the open ones, by ASIDES; headings 3 and 4 keep HEADING_CAP people each.
     """
     belgian, found, verdicts, unsure = belgian or {}, found or {}, verdicts or {}, unsure or []
+    # Without an answer or a person a model picked, the word matches are all there is to order by.
+    whole = whole and (bool(verdicts) or any(not PICKED_LANES.isdisjoint(e.lane_ranks) for e in entries))
+    sure = whole and "yes" in verdicts.values()
     extra = evidence_lists(found)
     rows = []
     for e in entries:
@@ -426,14 +453,21 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
         # A merge can change a card's first record, so any of its records may carry the answer.
         verdict = next((verdicts[p] for p in e.person_ids if p in verdicts), None)
         checked = bool(verdicts) and section == "new" and not any(p in unsure for p in e.person_ids)
-        passed = whole and section == "new" and verdict in ("yes", "partly")
-        level = tier(ev, question, "scout" in e.lane_ranks, verdict, checked)
+        picked = not PICKED_LANES.isdisjoint(e.lane_ranks)
+        # Before the first answer, the model that picked someone has judged the place and the tie.
+        passed = whole and section == "new" and (verdict in ("yes", "partly") or (picked and not verdicts))
+        level = tier(ev, question, picked, verdict, checked)
         if whole:
-            # Once the check ran, nobody it did not confirm and the researcher did not name stands in the open list.
-            level = whole_tier(ev, verdict) if passed or level <= 4 else 7
+            # Nobody stands on top on word matches alone: a model picked them, or the check was asked and could not say.
+            known = picked or any(p in unsure for p in e.person_ids)
+            level = whole_tier(ev, verdict) if passed or (known and level <= 4) else 7
         reason = None if passed else cut_reason(section, ev, question) if ev else unread_cut(section, e, entry_parts)
-        rows.append(Row(BLANK if section == "network" else order_key(ev, question, level, verdict, passed), e, section, entry_parts, ev,
-                        level, reason, None if passed else aside(section, ev, question, verdict), passed))
+        key = BLANK if section == "network" else order_key(ev, question, level, verdict, passed)
+        if whole and section == "new":
+            # Most guests who were really invited come from the researcher, so its people lead their tier.
+            key = (*key[:SAME_TIER], "scout" not in e.lane_ranks, *key[SAME_TIER:])
+        rows.append(Row(key, e, section, entry_parts, ev,
+                        level, reason, None if passed else aside(section, ev, question, verdict, sure), passed))
     rows.sort(key=lambda r: (*r.key, -score(r.parts), r.entry.person_ids[0]))
     back = exempt(rows, question)
     rows = [r._replace(reason=(None if n in back or r.passed else r.reason or no_tie(r.section, r.found, question))
@@ -441,7 +475,8 @@ def fuse(search_id: str, entries: list[Entry], statuses: dict[str, ListStatus],
             for n, r in enumerate(rows)]
     rows.sort(key=lambda r: 0 if r.reason else ASIDES.index(r.aside))
     spots = [n for n, r in enumerate(rows) if r.section == "new" and not r.reason and not r.aside]
-    for n, r in zip(spots, capped([rows[n] for n in spots], question), strict=True):
+    kept = capped([rows[n] for n in spots], question)
+    for n, r in zip(spots, spread(kept, question) if whole else kept, strict=True):
         rows[n] = r
     for n in over_cap([rows[n] for n in spots], question):
         rows[spots[n]] = rows[spots[n]]._replace(reason="over_cap")

@@ -304,7 +304,7 @@ def mentions(address: str, who: str) -> list[Identifier]:
 
 
 def people(ctx: StepContext, profiles: list[dict], considered: list[Considered],
-           numbers: list[int] | None = None) -> list[LaneHit]:
+           numbers: list[int] | None = None, lane: LaneName = name) -> list[LaneHit]:
     """One hit per person in the profiles, in the actor's order, with every profile's source and claims stored.
 
     A profile without a linkedinUrl, or whose name has fewer than two words, is skipped. One URL twice is one
@@ -340,7 +340,7 @@ def people(ctx: StepContext, profiles: list[dict], considered: list[Considered],
             where = f"result {rank}, {source.url}"
             if profile.get("headline"):
                 where = f"result {rank}, {profile['headline']}, {source.url}"
-            hit = hits.get(person.id) or LaneHit(person_id=person.id, name_key=person.name_key, lane=name,
+            hit = hits.get(person.id) or LaneHit(person_id=person.id, name_key=person.name_key, lane=lane,
                                                  rank=len(hits) + 1, score=1 / rank, matched_on=where)
             ids = list(dict.fromkeys([*hit.claim_ids, *(c.id for c in claims)]))
             hits[person.id] = hit.model_copy(update={"claim_ids": ids})
